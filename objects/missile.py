@@ -3,8 +3,6 @@ import math
 from objects.asteroid import Asteroid
 from config.constants import *
 
-import pygame
-
 from objects.base import WorldObject
 from objects.ship import Ship
 
@@ -24,7 +22,6 @@ class Missile(WorldObject):
         self.owner = owner  # player_id of whoever fired it
 
         self.heading = 0
-        self.has_solution = False
         self.alive = True
         self.reached_target = False
         self.radar_cross_section = 30
@@ -41,13 +38,10 @@ class Missile(WorldObject):
         """authoritative=False is a client guessing between snapshots: it flies the
         same way but never decides a hit (the server does, and tells us)."""
 
-        if self.target is not None:
-            self.has_solution = True
-
         if self.fuel > 0:
             self.propel(dt)
 
-        if self.has_solution:
+        if self.target is not None:
             self.steer(asteroids, authoritative)
 
         self.move(dt)

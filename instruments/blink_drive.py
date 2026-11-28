@@ -1,4 +1,4 @@
-from config.constants import BLINK_FUEL_THRESHOLD
+from config.constants import BLINK_FUEL_THRESHOLD, CHARGE_SECONDS, ARRIVAL_SECONDS
 from instruments.instrument import Instrument
 from utility.timer import Timer
 
@@ -11,8 +11,17 @@ class BlinkDrive(Instrument):
     HELM bank of the control banks and reads `busy`.
     """
 
-    CHARGE_SECONDS = 5.5  # was 3: 2.5 seconds longer
-    ARRIVAL_SECONDS = 2
+    def update(self, dt, held_button):
+        if self.charge.update(dt):
+            self.arrival.start(ARRIVAL_SECONDS)
+            # The world does the actual jump (on the server, in multiplayer)
+            self.shared_references.outbox.append({'type': 'blink'})
+        self.arrival.update(dt)
+
+        if self.arriving:
+            self.shared_references.sfx('blink_arrival')
+        else:
+            self.shared_references.stop_sfx('blink_arrival')
 
     def __init__(self, shared_references):
         super().__init__(shared_references)
@@ -39,24 +48,12 @@ class BlinkDrive(Instrument):
 
     def press(self):
         if not self.charging and self.ship.fuel > BLINK_FUEL_THRESHOLD:
-            self.charge.start(self.CHARGE_SECONDS)  # start() with no duration would reset it to 0
+            self.charge.start(CHARGE_SECONDS)  # start() with no duration would reset it to 0
             self.ship.drop_lock = True  # a blink breaks any lock on us
             self.shared_references.sfx('blink')
 
         if self.ship.fuel <= BLINK_FUEL_THRESHOLD:
             self.shared_references.sfx('blink_denied')
-
-    def update(self, dt, held_button):
-        if self.charge.update(dt):
-            self.arrival.start(self.ARRIVAL_SECONDS)
-            # The world does the actual jump (on the server, in multiplayer)
-            self.shared_references.outbox.append({'type': 'blink'})
-        self.arrival.update(dt)
-
-        if self.arriving:
-            self.shared_references.sfx('blink_arrival')
-        else:
-            self.shared_references.stop_sfx('blink_arrival')
 
     def draw_effects(self, draw_game, camera_x, camera_y):
         if self.charging:

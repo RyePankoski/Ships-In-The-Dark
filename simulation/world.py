@@ -263,7 +263,6 @@ class World:
 
     def do_action(self, ship, action):
         kind = action.get('type')
-
         if kind == 'fire':
             target = self.find(action.get('target'))
             if target is not None and target is not ship and ship.can_fire_missile():
@@ -273,7 +272,7 @@ class World:
         elif kind == 'decoy':
             if ship.can_deploy_decoy():
                 ship.deploy_decoy()
-                decoy = Decoy(ship.rect.center[0], ship.rect.center[1],self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25))
+                decoy = Decoy(ship.rect.center[0], ship.rect.center[1], self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25))
                 decoy.net_id = self.new_id()
                 self.decoys.append(decoy)
 
@@ -286,7 +285,13 @@ class World:
         elif kind == 'blink':
             ship.pos_x, ship.pos_y = self.random_clear_ship_spot()
             ship.update_rect()
-            ship.drop_lock = False  # they've jumped: locks on them can hold again
+            ship.drop_lock = False
+
+            for missile in self.missiles:
+                if isinstance(missile.target, Ship):
+                    if missile.target.player_id == ship.player_id:
+                        missile.target = None
+                        missile.alive = False
 
         elif kind == 'dfs_scan':
             # Only the pilot who was swept hears about it
@@ -483,8 +488,6 @@ class World:
         if is_clear_ship_spot(self.asteroids, spot[0], spot[1]):
             return spot
         return self.random_clear_ship_spot()
-
-
 
     def _generate_asteroid_belt(self, rng):
         points_on_belt = 20

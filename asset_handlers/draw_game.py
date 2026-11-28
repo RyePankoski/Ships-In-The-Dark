@@ -5,11 +5,12 @@ import sys
 import os
 
 from config import theme
-from config.constants import SELF_MIN_ALPHA
+from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM
 from asset_handlers import fonts
 from asset_handlers.ui_scale import px
 from config import ui_constants as ui
 from objects.explosion import FLASH_COLOR, phosphor_color
+from utility.geometry import world_to_view
 from pathlib import Path
 
 # Below this speed a turning ship uses the rotate-in-place sprites
@@ -36,7 +37,12 @@ def generate_stars(star_count=100000, world_width=100000, world_height=100000):
     return stars
 
 
-def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height):
+# Sprites are drawn for a zoom of 1, so they are shrunk once here as they load
+def load_sprite(path):
+    return pygame.transform.rotozoom(pygame.image.load(path), 0, VIEW_ZOOM)
+
+
+def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height, extra_margin=0):
     # Get object position
     if hasattr(obj, 'rect'):
         obj_x, obj_y = obj.rect.center
@@ -45,8 +51,8 @@ def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height):
 
     # Viewport bounds: the console panels, less a 100 px margin so that objects partly
     # showing past a panel edge are still drawn
-    panel_width = px(ui.PANEL_WIDTH) - 100
-    thin_height = px(ui.THIN_HEIGHT) - 100
+    panel_width = px(ui.PANEL_WIDTH) - 100 + extra_margin
+    thin_height = px(ui.THIN_HEIGHT) - 100 + extra_margin
 
     world_left = panel_width
     world_right = screen_width - panel_width
@@ -54,8 +60,7 @@ def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height):
     world_bottom = screen_height - thin_height
 
     # Convert to screen space
-    screen_x = obj_x - camera_x
-    screen_y = obj_y - camera_y
+    screen_x, screen_y = world_to_view(obj_x, obj_y, camera_x, camera_y)
 
     # Check if within the viewport
     return (world_left < screen_x < world_right and
@@ -74,30 +79,30 @@ class DrawGame:
             base_path = Path(__file__).resolve().parent.parent
 
         asset_path = base_path / "assets"
-        self.ship_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship.png"))
-        self.ship_forward_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_forward.png"))
-        self.ship_backward_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_backward.png"))
-        self.ship_forward_left_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_forward_left.png"))
-        self.ship_forward_right_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_forward_right.png"))
-        self.ship_backward_left_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_backward_left.png"))
-        self.ship_backward_right_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_backward_right.png"))
-        self.ship_rotate_right_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_rotate_right.png"))
-        self.ship_rotate_left_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_rotate_left.png"))
-        self.ship_translate_left = pygame.image.load(os.path.join(asset_path, "pngs/ship_translate_left.png"))
-        self.ship_translate_right = pygame.image.load(os.path.join(asset_path, "pngs/ship_translate_right.png"))
-        self.ship_invisible_sprite = pygame.image.load(os.path.join(asset_path, "pngs/ship_invisible.png"))
+        self.ship_sprite = load_sprite(os.path.join(asset_path, "pngs/ship.png"))
+        self.ship_forward_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_forward.png"))
+        self.ship_backward_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_backward.png"))
+        self.ship_forward_left_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_forward_left.png"))
+        self.ship_forward_right_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_forward_right.png"))
+        self.ship_backward_left_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_backward_left.png"))
+        self.ship_backward_right_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_backward_right.png"))
+        self.ship_rotate_right_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_rotate_right.png"))
+        self.ship_rotate_left_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_rotate_left.png"))
+        self.ship_translate_left = load_sprite(os.path.join(asset_path, "pngs/ship_translate_left.png"))
+        self.ship_translate_right = load_sprite(os.path.join(asset_path, "pngs/ship_translate_right.png"))
+        self.ship_invisible_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_invisible.png"))
 
-        self.ship_debris = pygame.image.load(os.path.join(asset_path, "pngs/ship_debris.png"))
+        self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/ship_debris.png"))
 
-        self.enemy_ship_sprite = pygame.image.load(os.path.join(asset_path, "pngs/enemy_ship.png"))
-        self.missile_sprite = pygame.image.load(os.path.join(asset_path, "pngs/missile.png"))
-        self.drone_sprite = pygame.image.load(os.path.join(asset_path, "pngs/drone.png"))
-        self.drone_mining_sprite = pygame.image.load(os.path.join(asset_path, "pngs/drone_mining.png"))
-        self.decoy_sprite = pygame.image.load(os.path.join(asset_path, "pngs/decoy.png"))
-        self.pirate_sprite = pygame.image.load(os.path.join(asset_path, "pngs/pirate.png"))
-        self.pirate_ambushing_sprite = pygame.image.load(os.path.join(asset_path, "pngs/pirate_ambushing.png"))
+        self.enemy_ship_sprite = load_sprite(os.path.join(asset_path, "pngs/enemy_ship.png"))
+        self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/missile.png"))
+        self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/drone.png"))
+        self.drone_mining_sprite = load_sprite(os.path.join(asset_path, "pngs/drone_mining.png"))
+        self.decoy_sprite = load_sprite(os.path.join(asset_path, "pngs/decoy.png"))
+        self.pirate_sprite = load_sprite(os.path.join(asset_path, "pngs/pirate.png"))
+        self.pirate_ambushing_sprite = load_sprite(os.path.join(asset_path, "pngs/pirate_ambushing.png"))
 
-        self.derelict_ship = pygame.image.load(os.path.join(asset_path, "pngs/derelict.png"))
+        self.derelict_ship = load_sprite(os.path.join(asset_path, "pngs/derelict.png"))
         self.font_asteroid_name = fonts.font(14)
 
         # Generate starfield
@@ -111,8 +116,7 @@ class DrawGame:
         screen_height = self.screen.get_height()
 
         for star_x, star_y, brightness, size in self.stars:
-            screen_x = star_x - camera_x
-            screen_y = star_y - camera_y
+            screen_x, screen_y = world_to_view(star_x, star_y, camera_x, camera_y)
 
             # Only draw if on screen
             if -10 < screen_x < screen_width + 10 and -10 < screen_y < screen_height + 10:
@@ -127,11 +131,10 @@ class DrawGame:
             if not is_visible_to_camera(asteroid, camera_x, camera_y, self.screen.get_width(), self.screen.get_height()):
                 continue
 
-            screen_x = asteroid.pos_x - camera_x
-            screen_y = asteroid.pos_y - camera_y
+            screen_x, screen_y = world_to_view(asteroid.pos_x, asteroid.pos_y, camera_x, camera_y)
             outline_color, fill_color = ASTEROID_COLORS.get(
                 asteroid.material, (theme.ASTEROID, theme.ASTEROID_FILL))
-            points = [(screen_x + ox, screen_y + oy) for ox, oy in asteroid.outline]
+            points = [(screen_x + ox * VIEW_ZOOM, screen_y + oy * VIEW_ZOOM) for ox, oy in asteroid.outline]
             pygame.draw.polygon(self.screen, fill_color, points)
             pygame.draw.polygon(self.screen, outline_color, points, 2)
 
@@ -144,26 +147,25 @@ class DrawGame:
         if not show:
             return
         for explosion in explosions:
-            centre = (explosion.x - camera_x, explosion.y - camera_y)
-            flash_radius = explosion.flash_radius()
+            centre = world_to_view(explosion.x, explosion.y, camera_x, camera_y)
+            flash_radius = explosion.flash_radius() * VIEW_ZOOM
             if flash_radius >= 1:
                 pygame.draw.circle(self.screen, FLASH_COLOR, centre, int(flash_radius))
             ring_color = phosphor_color(explosion.colour, explosion.fade)
             for radius in explosion.ring_radii():
                 if radius >= 1:
-                    pygame.draw.circle(self.screen, ring_color, centre, int(radius), 1)
+                    pygame.draw.circle(self.screen, ring_color, centre, int(radius * VIEW_ZOOM), 1)
             for x, y, tail_x, tail_y, piece_fade in explosion.debris_points():
                 color = phosphor_color(explosion.colour, piece_fade)
                 pygame.draw.line(self.screen, color,
-                                 (tail_x - camera_x, tail_y - camera_y),
-                                 (x - camera_x, y - camera_y))
+                                 world_to_view(tail_x, tail_y, camera_x, camera_y),
+                                 world_to_view(x, y, camera_x, camera_y))
 
     def draw_missiles(self, missiles, camera_x, camera_y, show=True):
         if not show:
             return
         for missile in missiles:
-            screen_x = missile.pos_x - camera_x
-            screen_y = missile.pos_y - camera_y
+            screen_x, screen_y = world_to_view(missile.pos_x, missile.pos_y, camera_x, camera_y)
             rotated_sprite = pygame.transform.rotate(self.missile_sprite, missile.heading)
             rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
             self.screen.blit(rotated_sprite, rotated_rect)
@@ -173,8 +175,7 @@ class DrawGame:
             return
         for drone in drones:
             if is_visible_to_camera(drone, camera_x, camera_y, self.screen.get_width(), self.screen.get_height()):
-                screen_x = drone.pos_x - camera_x
-                screen_y = drone.pos_y - camera_y
+                screen_x, screen_y = world_to_view(drone.pos_x, drone.pos_y, camera_x, camera_y)
 
                 if drone.am_mining:
                     self.screen.blit(self.drone_mining_sprite, (screen_x, screen_y))
@@ -185,17 +186,16 @@ class DrawGame:
         if not show:
             return
         for decoy in decoys:
-            screen_x = decoy.pos_x - camera_x
-            screen_y = decoy.pos_y - camera_y
+            screen_x, screen_y = world_to_view(decoy.pos_x, decoy.pos_y, camera_x, camera_y)
             self.screen.blit(self.decoy_sprite, (screen_x, screen_y))
 
     def draw_derelicts(self, derelicts, camera_x, camera_y, show=True):
         if not show:
             return
         for derelict in derelicts:
-            if is_visible_to_camera(derelict, camera_x, camera_y, self.screen.get_width(), self.screen.get_height()):
-                screen_x = derelict.pos_x - camera_x
-                screen_y = derelict.pos_y - camera_y
+            # add some extra width and height so the derelict doesn't pop in and out of existence since its so large
+            if is_visible_to_camera(derelict, camera_x, camera_y, self.screen.get_width(), self.screen.get_height(), -600):
+                screen_x, screen_y = world_to_view(derelict.pos_x, derelict.pos_y, camera_x, camera_y)
                 rect = self.derelict_ship.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(self.derelict_ship, rect)
 
@@ -238,8 +238,7 @@ class DrawGame:
         if not show:
             return
         for ship in ships:
-            screen_x = ship.rect.center[0] - camera_x
-            screen_y = ship.rect.center[1] - camera_y
+            screen_x, screen_y = world_to_view(*ship.rect.center, camera_x, camera_y)
             if not ship.alive:
                 sprite = pygame.transform.rotate(self.ship_debris, ship.heading)
                 rotated_rect = sprite.get_rect(center=(screen_x, screen_y))
@@ -266,8 +265,7 @@ class DrawGame:
         if not show:
             return
         for pirate in pirates:
-            screen_x = pirate.rect.center[0] - camera_x
-            screen_y = pirate.rect.center[1] - camera_y
+            screen_x, screen_y = world_to_view(*pirate.rect.center, camera_x, camera_y)
 
             if pirate.resting:
                 rotated_sprite = pygame.transform.rotate(self.pirate_ambushing_sprite, pirate.heading)
@@ -282,13 +280,12 @@ class DrawGame:
         if not show:
             return
         for bullet in bullets:
-            screen_x = bullet.pos_x - camera_x
-            screen_y = bullet.pos_y - camera_y
+            screen_x, screen_y = world_to_view(bullet.pos_x, bullet.pos_y, camera_x, camera_y)
             # Phosphor persistence: a short tracer trail that dims toward black behind the round
             speed = math.hypot(bullet.vel_x, bullet.vel_y)
             if speed > 0:
                 ux, uy = -bullet.vel_x / speed, -bullet.vel_y / speed
-                length = theme.BULLET_TRAIL_LENGTH
+                length = theme.BULLET_TRAIL_LENGTH * VIEW_ZOOM
                 steps = 3
                 for k in range(steps):
                     near = length * k / steps
@@ -393,8 +390,7 @@ class DrawGame:
 
         progress = max(0.0, min(1.0, arrival_timer / max_duration))
 
-        sx = int(ship_position[0] - camera_x)
-        sy = int(ship_position[1] - camera_y)
+        sx, sy = world_to_view(*ship_position, camera_x, camera_y)
 
         alpha = int(255 * (1.0 - progress))
         if alpha <= 0:
@@ -473,8 +469,7 @@ class DrawGame:
 
         progress = max(0.0, min(1.0, arrival_timer / max_duration))
 
-        sx = int(ship_position[0] - camera_x)
-        sy = int(ship_position[1] - camera_y)
+        sx, sy = world_to_view(*ship_position, camera_x, camera_y)
 
         alpha = int(255 * (1.0 - progress))
         if alpha <= 0:
@@ -546,10 +541,8 @@ class DrawGame:
         for laser in lasers:
             ship, end, t = laser.vessel, laser.end, laser.time_left
 
-            sx = int(ship.rect.center[0] - camera_x)
-            sy = int(ship.rect.center[1] - camera_y)
-            ex = int(end[0] - camera_x)
-            ey = int(end[1] - camera_y)
+            sx, sy = world_to_view(*ship.rect.center, camera_x, camera_y)
+            ex, ey = world_to_view(*end, camera_x, camera_y)
 
             # Beam: 3 layers for a richer, more intense gradient
             pygame.draw.line(self.screen, LASER_GLOW_OUTER, (sx, sy), (ex, ey), 8)

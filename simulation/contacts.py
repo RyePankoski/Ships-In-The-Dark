@@ -18,7 +18,7 @@ class Contacts:
         self.world = world
 
     def _lists(self):
-        return self.world.ships, self.world.missiles, self.world.decoys
+        return self.world.ships, self.world.missiles, self.world.decoys, self.world.derelicts
 
     def _grids(self):
         return self.world.asteroids, self.world.drones, self.world.pirates

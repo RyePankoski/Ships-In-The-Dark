@@ -3,11 +3,17 @@
 
 
 # ---------------------------------------------------------------------------
+# Flight window
+# ---------------------------------------------------------------------------
+VIEW_ZOOM = 0.8  # screen pixels per world unit in the flight window; smaller shows more space
+
+# ---------------------------------------------------------------------------
 # Ship handling
 # ---------------------------------------------------------------------------
 SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at its top-left, and collisions use its centre
-SHIP_THRUST = 20  # acceleration along the nose while thrusting
-SHIP_MAX_SPEED = 80
+SHIP_THRUST = 40  # acceleration along the nose while thrusting
+SHIP_MAX_SPEED = 120
+THROTTLED_SPEED = 60
 RETRO_THRUST_FRACTION = 0.5  # reverse burn (down key) as a fraction of forward thrust
 
 SHIP_TURN_RATE = 150  # top turn rate, degrees per second
@@ -23,7 +29,6 @@ BRAKE_DRAG = 1.0  # per second while braking (tab)
 # ---------------------------------------------------------------------------
 SHIP_MAX_FUEL = 501
 SHIP_MAX_HEALTH = 100
-THROTTLED_SPEED = 40  # top speed while the hull is badly damaged
 LOW_FUEL_FRACTION = 0.1  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
 BLINK_FUEL_THRESHOLD = 50
 HIGH_USE = 4
@@ -130,9 +135,12 @@ CORRIDOR_WIDTH = 2000
 
 LASER_RANGE = 5000  # laser assessor
 LASER_STEP = 4  # laser assessor sampling step
-LASER_DWELL_TIME = 0.3
+LASER_DWELL_TIME = 0.4
 
 DECOY_LIFETIME = 30
+
+CHARGE_SECONDS = 5.5  # was 3: 2.5 seconds longer
+ARRIVAL_SECONDS = 2
 
 # ---------------------------------------------------------------------------
 # World

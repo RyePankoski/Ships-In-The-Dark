@@ -10,13 +10,13 @@ from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
 from config.constants import (BLINK_RECORD_MARK, GRID_SIZE, HIGH_USE, LASER_RANGE, LOW_FUEL_FRACTION,
-                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_MISSILES)
+                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_MISSILES, VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
 from asset_handlers.grime import build_panel
 from asset_handlers.ui_scale import px, ui_font, ui_legacy_font
 from simulation.settings import WorldSettings
-from utility.geometry import map_to_range_linear
+from utility.geometry import map_to_range_linear, world_to_view
 from utility.text_input import blink_cursor
 
 LEADER_RE = re.compile(r"^(.*?)\.{3,}\s*(.*)$")  # "LABEL.......STATUS" boot lines
@@ -1218,7 +1218,7 @@ class DrawUI:
         self._box_title(rect, "CLOAKING")
 
         value = ui_font(15).render(f"VISIBILITY: {visible_percent}%", True,
-                                      theme.GREEN if visible_percent else theme.AMBER_DIM)
+                                   theme.GREEN if visible_percent else theme.AMBER_DIM)
         self.screen.blit(value, value.get_rect(topright=(rect.right - px(22), rect.top + px(6))))
 
         # One row: DECLOAK | five level cells | CLOAK. The buttons register their own clicks.
@@ -1343,13 +1343,12 @@ class DrawUI:
     def draw_ship_vectors(self, ship, camera_x, camera_y, show=True):
         if not show:
             return
-        cx = ship.rect.center[0] - camera_x
-        cy = ship.rect.center[1] - camera_y
+        cx, cy = world_to_view(*ship.rect.center, camera_x, camera_y)
         old_clip = self.screen.get_clip()
         self.screen.set_clip(self._viewport_rect())
 
         font = ui_font(16)
-        start_gap = 44  # world pixels, like the ship sprite: start outside the ship sprite
+        start_gap = 44 * VIEW_ZOOM  # scales with the ship sprite: start outside it
 
         # Heading: where the nose points
         fx, fy = ship.facing()
@@ -1433,8 +1432,8 @@ class DrawUI:
         start_y = int(camera_y / GRID_SIZE) * GRID_SIZE
 
         x = start_x
-        while x < camera_x + screen_width:
-            screen_x = x - camera_x
+        while x < camera_x + screen_width / VIEW_ZOOM:
+            screen_x = (x - camera_x) * VIEW_ZOOM
             if world_left < screen_x < world_right:
                 pygame.draw.line(self.screen, k.SCOPE_GRID, (screen_x, world_top), (screen_x, world_bottom), 1)
                 label = ui_legacy_font(k.FONT_SIZE_GRID).render(str(int(x)), True, k.SCOPE_GRID_TEXT)
@@ -1442,8 +1441,8 @@ class DrawUI:
             x += GRID_SIZE
 
         y = start_y
-        while y < camera_y + screen_height:
-            screen_y = y - camera_y
+        while y < camera_y + screen_height / VIEW_ZOOM:
+            screen_y = (y - camera_y) * VIEW_ZOOM
             if world_top < screen_y < world_bottom:
                 pygame.draw.line(self.screen, k.SCOPE_GRID, (world_left, screen_y), (world_right, screen_y), 1)
                 label = ui_legacy_font(k.FONT_SIZE_GRID).render(str(int(y)), True, k.SCOPE_GRID_TEXT)
@@ -1530,9 +1529,9 @@ class DrawUI:
             text_y = box_y + box_h - text.get_height() - px(6)
             self.screen.blit(text, (text_x, text_y))
 
-    # Blinking yellow box with a warning while the ship's shrink value is above 0.
-    def draw_radiation_warning(self, shrink, show=True):
-        if not show or shrink <= 0:
+    # Blinking yellow box with a warning while any living ship's shrink value is above 0.
+    def draw_radiation_warning(self, ships, show=True):
+        if not show or not any(ship.alive and ship.shrink > 0 for ship in ships):
             return
 
         world_left, world_right, world_top, _ = self._get_world_bounds()
@@ -1860,8 +1859,8 @@ class DrawUI:
         # --- 1. Flight window beam ---
         self.screen.set_clip(viewport)
 
-        screen_origin = (origin_x - camera_x, origin_y - camera_y)
-        screen_end = (end_x - camera_x, end_y - camera_y)
+        screen_origin = world_to_view(origin_x, origin_y, camera_x, camera_y)
+        screen_end = world_to_view(end_x, end_y, camera_x, camera_y)
 
         # Retro glowing laser effect: thick coloured base with a hot white core
         pygame.draw.line(self.screen, beam_color, screen_origin, screen_end, 3)
@@ -1916,10 +1915,8 @@ class DrawUI:
         viewport = self._viewport_rect()
         self.screen.set_clip(viewport)
 
-        sx = int(ship.center[0] - camera_x)
-        sy = int(ship.center[1] - camera_y)
-        ex = int(rock.pos_x - camera_x)
-        ey = int(rock.pos_y - camera_y)
+        sx, sy = world_to_view(*ship.center, camera_x, camera_y)
+        ex, ey = world_to_view(rock.pos_x, rock.pos_y, camera_x, camera_y)
 
         # Same three layers as the laser: glow, inner, hot core
         pygame.draw.line(self.screen, theme.RED_DIM, (sx, sy), (ex, ey), 8)
@@ -1939,7 +1936,7 @@ class DrawUI:
         self.screen.blit(ring, (ex - 20, ey - 20))
 
         label = ui_legacy_font(k.FONT_SIZE_SCAN_BODY).render(f"{rock.material.upper()} {progress * 100:.0f}%", True, theme.RED_BRIGHT)
-        label_rect = label.get_rect(midleft=(ex + rock.size + px(8), ey))
+        label_rect = label.get_rect(midleft=(ex + rock.size * VIEW_ZOOM + px(8), ey))
         label_rect.clamp_ip(viewport)
         pygame.draw.rect(self.screen, theme.BG, label_rect.inflate(px(6), px(2)))
         self.screen.blit(label, label_rect)
@@ -2138,10 +2135,11 @@ class DrawUI:
 
         # Faint baseline so the sweep edge is still visible
         pygame.draw.line(self.screen, orange_color,
-                         (start_x - camera_x, start_y - camera_y), (end_x - camera_x, end_y - camera_y), 1)
+                         world_to_view(start_x, start_y, camera_x, camera_y),
+                         world_to_view(end_x, end_y, camera_x, camera_y), 1)
 
-        sx, sy = origin_x - camera_x, origin_y - camera_y
-        h = max(player_ship.rect.width, player_ship.rect.height) * 0.5 + 10
+        sx, sy = world_to_view(origin_x, origin_y, camera_x, camera_y)
+        h = (max(player_ship.rect.width, player_ship.rect.height) * 0.5 + 10) * VIEW_ZOOM
 
         def pt(f, p):
             return (sx + forward_x * f + perp_x * p, sy + forward_y * f + perp_y * p)
@@ -2181,7 +2179,7 @@ class DrawUI:
     # The full-screen tactical map, centred on the ship.
     # confirmed_contacts: [(x, y, type, (vx, vy), confidence), ...].
     # marker_mode: None, 'PICK' (choosing a shape) or a shape name (waiting for a click on the map).
-    def draw_tactical_map(self, active, player_ship, confirmed_contacts, scan_active=False, scan_range=1000,
+    def draw_tactical_map(self, active, player_ship, ships, confirmed_contacts, scan_active=False, scan_range=1000,
                           laser_active=False, laser_direction=0, laser_locked=False, locked_object=None,
                           markers=(), marker_mode=None, show=True):
         if not show or not active:
@@ -2242,9 +2240,11 @@ class DrawUI:
         ]
         pygame.draw.polygon(self.screen, theme.AMBER_DIM, boundary_pts, px(1))
 
-        # Shrink: the quadrant the ship is in, once it has sat still long enough to shrink
-        if player_ship.shrink > 0:
-            x0, y0, x1, y1 = self.shrink_quadrant(player_x, player_y, player_ship.shrink)
+        # Shrink: the quadrant each ship is in, once it has sat still long enough to shrink
+        for ship in ships:
+            if not ship.alive or ship.shrink <= 0:
+                continue
+            x0, y0, x1, y1 = self.shrink_quadrant(ship.pos_x, ship.pos_y, ship.shrink)
             top_left = world_to_screen(x0 - player_x, y0 - player_y)
             bottom_right = world_to_screen(x1 - player_x, y1 - player_y)
             quadrant = pygame.Rect(int(top_left[0]), int(top_left[1]),

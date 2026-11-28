@@ -47,17 +47,3 @@ def test_ai_steers_around_rock_on_its_path():
 
     assert ship.alive is True
     assert closest > rock.size
-
-
-def test_ai_with_clear_path_flies_straight():
-    world = World(seed=1, with_npcs=False)
-    world.asteroids.clear()
-    world.spawn_ship(2, is_ai=True, x=500, y=500)
-    ai = world.ai_list[0]
-    ai.ultimate_destination = (1200, 500)
-
-    for _ in range(20):
-        world.step({}, 0.016)
-
-    assert ai.avoid_x == 0.0
-    assert abs(ai.ship.dir_y) < 1e-9

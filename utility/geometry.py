@@ -1,6 +1,11 @@
 import math
 
-from config.constants import MAX_ROCK_RADIUS, SHIP_CENTRE_OFFSET
+from config.constants import MAX_ROCK_RADIUS, SHIP_CENTRE_OFFSET, VIEW_ZOOM
+
+
+# Where a world position lands on screen, for a flight window whose top-left is at (camera_x, camera_y) in the world.
+def world_to_view(world_x, world_y, camera_x, camera_y):
+    return (world_x - camera_x) * VIEW_ZOOM, (world_y - camera_y) * VIEW_ZOOM
 
 
 def squared_distance(start, end):

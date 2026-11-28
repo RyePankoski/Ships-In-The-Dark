@@ -1,6 +1,7 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
+from config.constants import VIEW_ZOOM
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.session import MatchConfig
@@ -564,12 +565,13 @@ class MainScene:
             if self.instrument_hidden(instrument):
                 continue
             instrument.draw_controls(self.draw_ui)
-        self.draw_ui.draw_tactical_map(self.map.is_open, self.player_ship, self.close_range_scan.get_contacts(),
+        self.draw_ui.draw_tactical_map(self.map.is_open, self.player_ship, self.world.ships,
+                                       self.close_range_scan.get_contacts(),
                                        markers=self.map.markers, marker_mode=self.map.marker_mode)
         self.draw_ui.draw_corpo_miner_fire_warning(self.player_ship.mining_vessel_sees_you)
         self.draw_ui.draw_bullet_damage_glitch(self.player_ship.took_damage)
         self.draw_ui.draw_low_health_warning(self.player_ship.health_low)
-        self.draw_ui.draw_radiation_warning(self.player_ship.shrink)
+        self.draw_ui.draw_radiation_warning(self.world.ships)
         self.draw_ui.draw_out_of_fuel_warning(self.player_ship.fuel <= 0)
 
         # Last, so the console sits on top of everything else
@@ -635,8 +637,9 @@ class MainScene:
     def find_camera(self):
         focus = self.focus_ship().rect.center
         view_width, view_height = self.draw_ui.view_size()
-        camera_x = focus[0] - view_width / 2
-        camera_y = focus[1] - view_height / 2
+        # The camera is the world position of the screen's top-left corner
+        camera_x = focus[0] - view_width / 2 / VIEW_ZOOM
+        camera_y = focus[1] - view_height / 2 / VIEW_ZOOM
         return camera_x, camera_y
 
     # PRIVATE FUNCTIONS
