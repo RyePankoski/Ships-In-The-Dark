@@ -40,9 +40,6 @@ class Contacts:
                 yield obj
 
     def near(self, x, y, cell_reach=0, exclude=None):
-        """What could be at (x, y): all the listed contacts, plus whatever the grid
-        holds in that cell and the `cell_reach` cells around it. For ray marching,
-        where you test each candidate yourself."""
         for group in self._lists():
             for obj in group:
                 if obj is not exclude:

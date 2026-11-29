@@ -68,6 +68,8 @@ def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height, e
 
 
 class DrawGame:
+    STAR_BUCKET_SIZE = 1000  # world units per bucket side
+
     def __init__(self, screen, world_width, world_height):
         self.font_ftl = None
         self.ftl_particles = None
@@ -105,8 +107,13 @@ class DrawGame:
         self.derelict_ship = load_sprite(os.path.join(asset_path, "pngs/derelict.png"))
         self.font_asteroid_name = fonts.font(14)
 
-        # Generate starfield
+        # Generate starfield, then sort it into square world-space buckets so draw_stars
+        # only visits the buckets the camera can see
         self.stars = generate_stars(10000, world_width, world_height)
+        self.star_buckets = {}
+        for star in self.stars:
+            key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
+            self.star_buckets.setdefault(key, []).append(star)
 
     def draw_stars(self, camera_x, camera_y, show=True):
         """Draw starfield with camera offset"""
@@ -114,15 +121,24 @@ class DrawGame:
             return
         screen_width = self.screen.get_width()
         screen_height = self.screen.get_height()
+        tint = theme.STAR_TINT
 
-        for star_x, star_y, brightness, size in self.stars:
-            screen_x, screen_y = world_to_view(star_x, star_y, camera_x, camera_y)
+        # World-space range covered by the screen, plus the same 10 px margin as the per-star check
+        margin = 10 / VIEW_ZOOM
+        first_bucket_x = math.floor((camera_x - margin) / self.STAR_BUCKET_SIZE)
+        last_bucket_x = math.floor((camera_x + screen_width / VIEW_ZOOM + margin) / self.STAR_BUCKET_SIZE)
+        first_bucket_y = math.floor((camera_y - margin) / self.STAR_BUCKET_SIZE)
+        last_bucket_y = math.floor((camera_y + screen_height / VIEW_ZOOM + margin) / self.STAR_BUCKET_SIZE)
 
-            # Only draw if on screen
-            if -10 < screen_x < screen_width + 10 and -10 < screen_y < screen_height + 10:
-                tint = theme.STAR_TINT
-                color = (brightness * tint[0] // 255, brightness * tint[1] // 255, brightness * tint[2] // 255)
-                pygame.draw.circle(self.screen, color, (screen_x, screen_y), size)
+        for bucket_x in range(first_bucket_x, last_bucket_x + 1):
+            for bucket_y in range(first_bucket_y, last_bucket_y + 1):
+                for star_x, star_y, brightness, size in self.star_buckets.get((bucket_x, bucket_y), []):
+                    screen_x, screen_y = world_to_view(star_x, star_y, camera_x, camera_y)
+
+                    # Only draw if on screen
+                    if -10 < screen_x < screen_width + 10 and -10 < screen_y < screen_height + 10:
+                        color = (brightness * tint[0] // 255, brightness * tint[1] // 255, brightness * tint[2] // 255)
+                        pygame.draw.circle(self.screen, color, (screen_x, screen_y), size)
 
     def draw_asteroids(self, asteroids, camera_x, camera_y, show=True):
         if not show:

@@ -38,6 +38,8 @@ class CRTFilter:
         self._burst_start = 0
         self._burst_end = 0
         self._burst_intensity = 0.0
+        self._glow_size = None
+        self._glow_buffers = None
 
     def toggle(self):
         self.enabled = not self.enabled
@@ -130,24 +132,41 @@ class CRTFilter:
             for x in range(-ox, w, t):
                 screen.blit(tile, (x, y), special_flags=pygame.BLEND_ADD)
 
-    @staticmethod
-    def _glow(screen):
+    def _glow(self, screen):
         if theme.GLOW_STRENGTH <= 0:
             return
         # Every full-resolution operation costs milliseconds at 1080p, so all the
-        # real work (blur, dimming) happens on the small copy.
+        # real work (blur, dimming) happens on the small copies. The scratch
+        # surfaces are built once per window size and written into each frame,
+        # because allocating them every frame costs more than the scaling itself.
         w, h = screen.get_size()
-        d = max(2, theme.GLOW_DOWNSCALE)
-        half = pygame.transform.scale(screen, (max(1, w // 2), max(1, h // 2)))
-        small = pygame.transform.smoothscale(half, (max(1, w // d), max(1, h // d)))
+        if self._glow_size != (w, h):
+            self._glow_buffers = self._build_glow_buffers(w, h)
+            self._glow_size = (w, h)
+        half, small, smaller, blur, glow_half, glow_full = self._glow_buffers
+
+        pygame.transform.scale(screen, half.get_size(), half)
+        pygame.transform.smoothscale(half, small.get_size(), small)
         # A second, smaller pass widens the blur cheaply
-        smaller = pygame.transform.smoothscale(small, (max(1, w // (d * 2)), max(1, h // (d * 2))))
-        small = pygame.transform.smoothscale(smaller, small.get_size())
+        pygame.transform.smoothscale(small, smaller.get_size(), smaller)
+        pygame.transform.smoothscale(smaller, blur.get_size(), blur)
         s = theme.GLOW_STRENGTH
-        small.fill((s, s, s), special_flags=pygame.BLEND_MULT)
-        glow = pygame.transform.smoothscale(small, (max(1, w // 2), max(1, h // 2)))
-        glow = pygame.transform.scale(glow, (w, h))
-        screen.blit(glow, (0, 0), special_flags=pygame.BLEND_ADD)
+        blur.fill((s, s, s), special_flags=pygame.BLEND_MULT)
+        pygame.transform.smoothscale(blur, glow_half.get_size(), glow_half)
+        pygame.transform.scale(glow_half, (w, h), glow_full)
+        screen.blit(glow_full, (0, 0), special_flags=pygame.BLEND_ADD)
+
+    @staticmethod
+    def _build_glow_buffers(w, h):
+        d = max(2, theme.GLOW_DOWNSCALE)
+        return (
+            pygame.Surface((max(1, w // 2), max(1, h // 2))),                 # half
+            pygame.Surface((max(1, w // d), max(1, h // d))),                 # small
+            pygame.Surface((max(1, w // (d * 2)), max(1, h // (d * 2)))),     # smaller
+            pygame.Surface((max(1, w // d), max(1, h // d))),                 # blur
+            pygame.Surface((max(1, w // 2), max(1, h // 2))),                 # glow_half
+            pygame.Surface((w, h)),                                           # glow_full
+        )
 
     # ------------------------------------------------------------------
     # Precomputed layers
