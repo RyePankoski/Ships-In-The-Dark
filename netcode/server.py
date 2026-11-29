@@ -1,7 +1,7 @@
 import random
 import time
 
-from netcode.callsign import clean_callsign
+from utility.input import clean_callsign
 from netcode.network_layer import NetworkLayer
 from simulation.snapshot import make_snapshot
 from simulation.settings import WorldSettings

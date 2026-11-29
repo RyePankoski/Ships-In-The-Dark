@@ -1,0 +1,124 @@
+<mxfile host="Electron" agent="Claude" version="29.2.9">
+  <diagram name="Page-1" id="SBVXTpKNs5I4QpA2Mbey">
+    <mxGraphModel dx="984" dy="595" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="850" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="main" parent="1" value="main" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="40" y="40" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="root" parent="1" value="root" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="200" y="40" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="client" parent="1" value="client" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="360" y="40" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="session" parent="1" value="session" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="520" y="40" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="world" parent="1" value="world" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="680" y="40" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="server" parent="1" value="server" style="shape=cloud;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="520" y="160" width="100" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="main_scene" parent="1" value="main_scene" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="360" y="160" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="audio" parent="1" value="audio" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="200" y="160" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="drawui" parent="1" value="drawui" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="200" y="220" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="crt" parent="1" value="crt" style="rhombus;whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="40" y="160" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="menu" parent="1" value="menu screen" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="40" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="callsign" parent="1" value="callsign screen" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="160" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="ip" parent="1" value="ip screen" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="280" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="lobby" parent="1" value="lobby screen" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="400" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="settings" parent="1" value="settings screen" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="520" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="play" parent="1" value="play screen" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="640" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="tutorial" parent="1" value="tutorial" style="whiteSpace=wrap;html=1;" vertex="1">
+          <mxGeometry x="760" y="320" width="100" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" value="Solid arrow = made by (A creates B).&lt;br&gt;Dashed arrow = passed or shared (A hands B to something that uses it)." style="text;html=1;align=left;verticalAlign=top;" vertex="1">
+          <mxGeometry x="40" y="420" width="500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="e_main_root" parent="1" source="main" target="root" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_root_audio" parent="1" source="root" target="audio" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_root_drawui" parent="1" source="root" target="drawui" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_root_client" parent="1" source="root" target="client" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_session" parent="1" source="client" target="session" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_main_scene" parent="1" source="client" target="main_scene" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_session_world" parent="1" source="session" target="world" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_session_server" parent="1" source="session" target="server" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_menu" parent="1" source="client" target="menu" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_callsign" parent="1" source="client" target="callsign" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_ip" parent="1" source="client" target="ip" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_lobby" parent="1" source="client" target="lobby" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_settings" parent="1" source="client" target="settings" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_play" parent="1" source="client" target="play" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_client_tutorial" parent="1" source="client" target="tutorial" value="" style="endArrow=classic;html=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d_crt_main" parent="1" source="crt" target="main" value="" style="endArrow=open;html=1;dashed=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d_crt_root" parent="1" source="crt" target="root" value="" style="endArrow=open;html=1;dashed=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d_audio_client" parent="1" source="audio" target="client" value="" style="endArrow=open;html=1;dashed=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d_drawui_client" parent="1" source="drawui" target="client" value="" style="endArrow=open;html=1;dashed=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d_world_main_scene" parent="1" source="world" target="main_scene" value="" style="endArrow=open;html=1;dashed=1;" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

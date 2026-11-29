@@ -20,12 +20,12 @@ class Client:
         self.ip_screen = IpScreen(*args)
         self.lobby_screen = LobbyScreen(*args)
         self.settings_screen = WorldSettingsScreen(*args)
-        self.tutorial_screen = None
+        self.tutorl_screen = None
         self.play_screen = None  # a PlayScreen, built per game
         self.active = self.menu_screen
         self.tutorial = False
 
-    def run(self, dt, events):
+    def run_client(self, dt, events):
         self.session.update(dt)
         if self.active is self.menu_screen:
             action = self.menu_screen.run(events, dt)

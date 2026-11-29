@@ -9,7 +9,7 @@ from asset_handlers.audio_manager import AudioManager
 SPLASH_SCREEN_DURATION = 5
 
 
-class Core:
+class Root:
     def __init__(self, screen):
         self.screen = screen
         self.draw = DrawUI(screen)
@@ -22,14 +22,12 @@ class Core:
     def exit_requested(self):
         return self.client.exit_requested
 
-    def run(self, dt, events=()):
+    def run_root(self, dt, events=()):
         self.screen.fill((0, 0, 0))
 
         if self.splashing:
             self.splash(dt, events)
-        elif not self.client.run(dt, events):
-            # A screen changed this frame and drew nothing. Skip the flip so the window
-            # keeps the last frame instead of flashing black for one tick.
+        elif not self.client.run_client(dt, events):
             return
 
         crt.apply(self.screen)

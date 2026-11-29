@@ -8,7 +8,7 @@ from netcode.server import Server
 from config.constants import SNAPSHOT_AGE, TICK_DT
 
 MAX_TICKS_PER_FRAME = 5  # single player: the most steps one frame may run (as the server's cap)
-from netcode.callsign import clean_callsign
+from utility.input import clean_callsign
 from simulation.settings import WorldSettings
 from simulation.snapshot import apply_snapshot
 from simulation.world import World
@@ -48,6 +48,7 @@ class Session:
         self.server = None
         self.net = None
         self.world = None
+
         self.phase_joined = None  # the server's phase number when our current game started
         self.config = None  # the MatchConfig of the game in progress
         self._queued_actions = []  # single player: one-off actions waiting for the next tick

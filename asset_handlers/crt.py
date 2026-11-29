@@ -8,24 +8,10 @@ from config.constants import SHIP_MAX_HEALTH
 
 
 class CRTFilter:
-    """Full-screen post-processing that makes the whole frame read as one old monitor.
-
-    1. Tearing: now and then a strip of the picture jumps sideways (bad sync).
-    2. Glow: shrink the frame, stretch it back up (which blurs it), and add it on
-       top. Bright lines bleed light; the dark background stays dark.
-    3. Hum bar: a faint bright band that rolls slowly down the tube.
-    4. Static overlay: scanlines, a brownish vignette, and smudges on the glass.
-       Precomputed, rebuilt only if the window size changes.
-    5. Grain: animated static, tiled from a few small precomputed noise tiles.
-    6. Flicker: the odd frame where the whole tube sags.
-
-    Applied once per frame in Core.run (core/root.py), so every screen gets it.
-    """
-
     GRAIN_TILE = 256
     GRAIN_FRAMES = 4
     HUM_HEIGHT = 180
-    FULL_HEALTH = SHIP_MAX_HEALTH         # ship.health starts here (objects/ship.py)
+    FULL_HEALTH = SHIP_MAX_HEALTH  # ship.health starts here (objects/ship.py)
     TEAR_CHANCE_AT_ZERO = 0.8  # tear chance per frame when the hull is gone
 
     def __init__(self):
@@ -160,12 +146,12 @@ class CRTFilter:
     def _build_glow_buffers(w, h):
         d = max(2, theme.GLOW_DOWNSCALE)
         return (
-            pygame.Surface((max(1, w // 2), max(1, h // 2))),                 # half
-            pygame.Surface((max(1, w // d), max(1, h // d))),                 # small
-            pygame.Surface((max(1, w // (d * 2)), max(1, h // (d * 2)))),     # smaller
-            pygame.Surface((max(1, w // d), max(1, h // d))),                 # blur
-            pygame.Surface((max(1, w // 2), max(1, h // 2))),                 # glow_half
-            pygame.Surface((w, h)),                                           # glow_full
+            pygame.Surface((max(1, w // 2), max(1, h // 2))),  # half
+            pygame.Surface((max(1, w // d), max(1, h // d))),  # small
+            pygame.Surface((max(1, w // (d * 2)), max(1, h // (d * 2)))),  # smaller
+            pygame.Surface((max(1, w // d), max(1, h // d))),  # blur
+            pygame.Surface((max(1, w // 2), max(1, h // 2))),  # glow_half
+            pygame.Surface((w, h)),  # glow_full
         )
 
     # ------------------------------------------------------------------

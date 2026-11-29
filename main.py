@@ -1,7 +1,7 @@
 import sys
 
 import pygame
-from core.root import Core
+from core.root import Root
 from asset_handlers.crt import crt
 from config import theme
 from config.constants import REF_HZ
@@ -19,7 +19,7 @@ def main():
     size = pygame.display.get_desktop_sizes()[0]
     # size = 1920, 1080
     screen = pygame.display.set_mode(size)
-    core = Core(screen)
+    root = Root(screen)
 
     while True:
         events = pygame.event.get()
@@ -29,8 +29,8 @@ def main():
                 shutdown()
             if event.type == pygame.KEYDOWN and event.key == theme.CRT_TOGGLE_KEY:
                 crt.toggle()
-        core.run(dt, events)
-        if core.exit_requested:
+        root.run_root(dt, events)
+        if root.exit_requested:
             shutdown()
 
 
