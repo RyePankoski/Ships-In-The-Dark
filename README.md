@@ -8,6 +8,11 @@ However, taking damage or running low on fuel isn't the end. You can fly around 
 
 The game works in multiplayer and all current functionality is multiplayer complete. The game has a lobby screen, a comprehensive profanity filter for the optional call-sign editor, local simulation and a lerp function.
 
+### Diagram
+Its quite the monster I have built, so I have gone through it and diagrammed it. If you are interested, here is that diagram.
+<img width="1381" height="832" alt="ships_in_the_dark_diagram drawio" src="https://github.com/user-attachments/assets/aebaedd0-3c07-49dc-8f39-3d48bd99f161" />
+
+
 ## Features
 
 ### Game modes
@@ -93,7 +98,7 @@ Switch on the mining laser near a suitable asteroid. It takes 8 seconds to consu
 | Asteroid | Reward |
 |---|---|
 | Icy | 100 fuel (tank holds 401) |
-| Metallic (rare) | 1 missile |
+| Metallic (rare) | 1 missile | 1 decoy |
 | Semi-metallic | Full hull repair |
 | Rocky (most common) | Nothing |
 
