@@ -86,6 +86,8 @@ LASER_DWELL_TIME = 0.4
 # ---------------------------------------------------------------------------
 HALF_WIDTH = 10  # jammer: degrees either side of `angle`
 JAMMING_RANGE = 2500  # jammer reach
+JAMMING_VISIBILITY_FACTOR = 100
+SPRITE_RANDOM_OFFSET = 100
 
 # ---------------------------------------------------------------------------
 # Blink drive

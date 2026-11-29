@@ -30,6 +30,7 @@ class Ship(DirectionSteered):
 
         # Stealth related
         self.radar_cross_section = 100
+
         self.visibility = 0
         self.health = SHIP_MAX_HEALTH
 

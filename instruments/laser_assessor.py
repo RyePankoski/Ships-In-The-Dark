@@ -99,7 +99,13 @@ class LaserAssessor(Instrument):
                     self.current_target = contact
                     return (ray_x, ray_y), target_type
                 c_x, c_y = contact.center
-                if (c_x - ray_x) ** 2 + (c_y - ray_y) ** 2 < contact.radar_cross_section ** 2:
+
+                cross_section = contact.radar_cross_section
+
+                if self.ship.jammed:
+                    cross_section /= 2
+
+                if (c_x - ray_x) ** 2 + (c_y - ray_y) ** 2 < cross_section ** 2:
                     target_type, distance = self.assess_target(c_x, c_y, contact, dt)
                     self.target_distance = distance
                     contact.painted = True

@@ -573,7 +573,7 @@ class MainScene:
         else:
             self.draw_game.draw_stars(camera_x, camera_y)
             self.draw_game.draw_asteroids(world.asteroids, camera_x, camera_y)
-            self.draw_game.draw_ships(world.ships, camera_x, camera_y, self.my_id, self.close_range_scan.on)
+            self.draw_game.draw_ships(world.ships, camera_x, camera_y, self.player_ship, self.close_range_scan.on)
             self.draw_game.draw_derelicts(world.derelicts, camera_x, camera_y)
             self.draw_game.draw_drones(world.drones, camera_x, camera_y)
             self.draw_game.draw_pirates(world.pirates, camera_x, camera_y)
@@ -591,11 +591,6 @@ class MainScene:
                 if ship.player_id == self.spectate_id and ship.alive:
                     return ship
         return self.player_ship
-
-        # for ship in self.world.ships:
-        #     if ship.player_id != self.spectate_id and ship.alive:
-        #         return ship
-        # return None
 
     def update_spectate(self, clicks, targets):
         """Our ship is gone: follow another living pilot, with PREV / NEXT to switch."""

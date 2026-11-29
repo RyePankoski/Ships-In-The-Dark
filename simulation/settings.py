@@ -25,7 +25,7 @@ class WorldSettings:
     asteroids: int = OPTIONS['asteroids'][2]
     layout: str = OPTIONS['layout'][2]
     drones: int = OPTIONS['drones'][1]
-    pirates: int = OPTIONS['pirates'][1]
+    pirates: int = OPTIONS['pirates'][0]
 
     def cycled(self, name):
         """The same settings with one of them moved to the next option (wrapping round)."""

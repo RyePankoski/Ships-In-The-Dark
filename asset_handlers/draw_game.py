@@ -5,7 +5,7 @@ import sys
 import os
 
 from config import theme
-from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM
+from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM, JAMMING_VISIBILITY_FACTOR, SPRITE_RANDOM_OFFSET
 from asset_handlers import fonts
 from asset_handlers.ui_scale import px
 from config import ui_constants as ui
@@ -252,9 +252,10 @@ class DrawGame:
                 image_rect = image.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(image, image_rect)
 
-    def draw_ships(self, ships, camera_x, camera_y, my_id, prox_scan, show=True):
+    def draw_ships(self, ships, camera_x, camera_y, player_ship, prox_scan, show=True):
         if not show:
             return
+
         for ship in ships:
             screen_x, screen_y = world_to_view(*ship.rect.center, camera_x, camera_y)
             if not ship.alive:
@@ -263,7 +264,7 @@ class DrawGame:
                 self.screen.blit(sprite, rotated_rect)
                 continue
 
-            if ship.player_id == my_id:
+            if ship.player_id == player_ship.player_id:
                 # Never fainter than SELF_MIN_ALPHA, so you can always find your own ship
                 sprite = self.pick_player_sprite(ship)
                 rotated_sprite = pygame.transform.rotate(sprite, ship.heading)
@@ -271,13 +272,35 @@ class DrawGame:
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(rotated_sprite, rotated_rect)
 
+
+
             elif prox_scan:
                 rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
                 if ship.cloaking_value == 5:
                     continue
-                rotated_sprite.set_alpha(ship.visibility)
-                rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
-                self.screen.blit(rotated_sprite, rotated_rect)
+
+                if player_ship.jammed:
+
+                    random_flicker = random.uniform(0, 1.5)
+
+                    # If the enemy flickers
+                    if random_flicker < 1:
+                        continue
+
+                    # Make the enemy sprite jump around.
+                    random_offset_x = random.randint(-SPRITE_RANDOM_OFFSET, SPRITE_RANDOM_OFFSET)
+                    random_offset_y = random.randint(-SPRITE_RANDOM_OFFSET, SPRITE_RANDOM_OFFSET)
+                    screen_x += random_offset_x
+                    screen_y += random_offset_y
+
+
+                    rotated_sprite.set_alpha(ship.visibility - JAMMING_VISIBILITY_FACTOR)
+                    rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(rotated_sprite, rotated_rect)
+                else:
+                    rotated_sprite.set_alpha(ship.visibility)
+                    rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(rotated_sprite, rotated_rect)
 
     def draw_pirates(self, pirates, camera_x, camera_y, show=True):
         if not show:
