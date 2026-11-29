@@ -28,7 +28,7 @@ class MaterialAssessor(Instrument):
 
     # --- Instrument ---------------------------------------------------------
     def draw_panel(self, ui):
-        ui.draw_material_assessment(self)
+        ui.draw_material_assessment(self, jammed=self.ship.jammed)
 
     def draw_controls(self, ui):
         ui.draw_material_scan_button(self)

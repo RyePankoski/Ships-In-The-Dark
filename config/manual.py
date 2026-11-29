@@ -1,6 +1,6 @@
 LASER_ASSESSOR_MANUAL = ("The Laser assessor is your main instrument to interact with objects from afar. With it, you can ascertain if something is moving or static. It is also the primary way"
                         " you will lock onto objects. To use the laser, first turn it on either with the button labeled [PWR] in the laser assessor panel, or hit 'i' on your keyboard. Next you "
-                        "can use the arrow buttons in the panel, or your arrow keys to move the laser. The Radar screen is very useful in using the laser from far away. To lock onto an object"
+                        "can click and hold in the ship window to aim the laser, or use your arrow keys to move it. The Radar screen is very useful in using the laser from far away. To lock onto an object"
                         " either hit the [LOCK] button in the panel, or hit the space bar")
 MISSILE_MANUAL = ("Missiles are your main weapon. They automatically avoid asteroids and cannot be defeated except by another missile. To use the missile, first you must have the beam of the "
                   "laser assessor on your target (locking it is optional, but keeps the beam on it). To fire the missile, either click on the button labeled [FIRE MSL] or hit 'p' on your keyboard."
@@ -15,16 +15,15 @@ INERT_DAMPENER_MANUAL = ("The inertial dampening is an automated system that slo
                          "labeled [INERT DAMP] or hit 'g' on your keyboard.")
 RADAR_MANUAL = ("The radar is an instrument that detects solid objects and displays them on the radar panel. It sweeps in a circle around the player. Radar cannot see through objects, so for example "
                 "an enemy can hide behind an asteroid to defeat the radar sweep. To use the radar, press the button labeled [SWEEP] on the radar panel "
-                "or hit 'r' on your keyboard. You can see the laser assessor on the radar panel, as well as direction indicators for the deep field scanner if it is turned on.")
+                "or hit 'r' on your keyboard. You can see the laser assessor on the radar panel,.")
 PROX_MANUAL = "The proximity scanner is a simple, low power scanner that detects and adds objects that are close by to the tac map. It produces a very small albeit detectable signature."
 
 DEEP_FIELD_SCANNER_MANUAL = ("The deep field scanner is an instrument used to detect movement in any given direction relative to the ship. For example, if the deep field scanner is pointed north"
                              " and then run, it will report whether an enemy ship or decoy north of your position is moving, and roughly how far away the nearest one is. "
                              "The range is only an estimate, off by as much as 20% either way, so scan again to refine it. It cannot provide headings or exact locations, and it "
                              "cannot tell a ship from a decoy. Be advised, any ship caught in the sweep is warned that it was scanned. To use the Deep field scanner, first turn it on by pressing the "
-                             "[PWR] button in it's panel, or hit 'k' on the keyboard.  Then use the arrow buttons "
-                             "in the panel or use the up and down arrow keys on your keyboard to change direction. The direction is indicated both in the ship window and the radar screen. To scan "
-                             "press the button labeled [RUN SCAN] or hit 'o' on your keyboard. ")
+                             "[PWR] button in it's panel, or hit 'k' on the keyboard. Once it is on it sweeps through the eight directions by itself. "
+                             "The dial in its panel shows the direction it is currently pointing. ")
 TACTICAL_MAP_MANUAL = ("The tactical map is a map of the entire engagement space. It is useful for determining where to deploy drones and other instruments. To use the tactical map, hit 'm' "
                       "on your keyboard. It will only add objects to the map if the proximity scanner is running. Note: bjects slowly decay and fade on the "
                        "map. This is due to memory limitations that will be addressed in build 1.6.7.5b. Last, you can add markers to the map to help you remember details, like the location of "

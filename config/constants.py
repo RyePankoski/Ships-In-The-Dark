@@ -30,12 +30,11 @@ BRAKE_DRAG = 1.0  # per second while braking (tab)
 SHIP_MAX_FUEL = 501
 SHIP_MAX_HEALTH = 100
 LOW_FUEL_FRACTION = 0.1  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
-BLINK_FUEL_THRESHOLD = 50
-HIGH_USE = 4
+BLINK_FUEL_THRESHOLD = 50  # blink drive needs more fuel than this to start a jump
 
-RADIATION_BUILDUP = 0.5
-RADIATION_BLEED = 3.0
-
+# ---------------------------------------------------------------------------
+# After-action replay
+# ---------------------------------------------------------------------------
 # How often each ship records its position for the after-action replay
 POSITION_RECORD_SECONDS = 2
 # Written into a flight record when a ship starts a blink. The replay breaks the line there.
@@ -45,38 +44,54 @@ BLINK_RECORD_MARK = (-100, -100)
 # Power draw
 # ---------------------------------------------------------------------------
 # Switches that change a ship's power draw. The owning player sets them; the server applies them.
-POWER_FLAGS = ('laser_on', 'prox_scan_on', 'blinking', 'deep_field_on', 'dampening', 'material_assessor_on', 'radar_scan_on', 'dfs_detector_on', 'range_bands_on')
+POWER_FLAGS = ('laser_on', 'prox_scan_on', 'blinking', 'deep_field_on', 'dampening', 'material_assessor_on', 'radar_scan_on', 'range_bands_on', 'jamming')
 
-# Ship systems
+# Draw from ship systems
 THRUST_DRAW = 2
 BRAKING_DRAW = 2
 DAMPENING_DRAW = 0.75
 TURNING_DRAW = 0.25
 BLINKING_DRAW = 50
+JAMMING_DRAW = 5
+MINING_DRAW = 2
 
-# Instruments and mining
+# Draw from instruments
 LASER_DRAW = 1
-DEEP_FIELD_DRAW = 0.75
+# this is a very strong instrument now
+DEEP_FIELD_DRAW = 2
 PROXIMITY_SCAN_DRAW = 0.1
 RADAR_SCAN_DRAW = 0.25
-DFS_DETECTOR_DRAW = 0.05
 RANGE_BANDS_DRAW = 0.8
 MATERIAL_ASSESSOR_DRAW = 0.25
-MINING_DRAW = 5
 
+HIGH_USE = 4  # total draw at or above this shows the "WARNING, HIGH DRAW!" readout
 
-#----------------------------------------------------------------------------
-# Enemy AI
-#----------------------------------------------------------------------------
-LOOKAHEAD = 200  # how far the AI's feeler reaches for rocks
-AI_ROCK_DAMAGE = 5  # health an AI ship loses each step it touches a rock; it bounces off instead of dying
+# ---------------------------------------------------------------------------
+# Sensors
+# ---------------------------------------------------------------------------
+# Be careful with these values, can cause major lag.
+RADAR_PULSE_RANGE = 4000
+RADAR_PULSE_SPEED = 40
+CLOSE_RANGE_SCAN_RANGE = 800
 
-NOSE_FEELER_RANGE = 150  # how far ahead of the nose the AI checks for rocks it is swinging into; short, so it only reacts to close rocks
+CORRIDOR_DEPTH = 8000  # deep field scan configuration
+CORRIDOR_WIDTH = 2000
 
-AVOID_FRONT_ANGLE = 165  # half-width of the cone in front of the AI; a rock stays "in front" until it's nearly behind
-AI_SIDEWAYS_DRAG = 3.0  # per second bleed of the AI's sideways drift, stronger than the player's dampener
-AVOID_MARGIN = 40  # extra clearance a rock needs before the AI stops avoiding it, so it doesn't re-detect on the next fram
+LASER_RANGE = 5000  # laser assessor and material assessor
+LASER_STEP = 4  # laser assessor sampling step
+LASER_DWELL_TIME = 0.4
 
+# ---------------------------------------------------------------------------
+# Countermeasures
+# ---------------------------------------------------------------------------
+HALF_WIDTH = 10  # jammer: degrees either side of `angle`
+JAMMING_RANGE = 2500  # jammer reach
+
+# ---------------------------------------------------------------------------
+# Blink drive
+# ---------------------------------------------------------------------------
+CHARGE_SECONDS = 5.5  # was 3: 2.5 seconds longer
+ARRIVAL_SECONDS = 2
 
 # ---------------------------------------------------------------------------
 # Weapons: missiles
@@ -86,7 +101,6 @@ MISSILE_MAX_SPEED = 500
 MISSILE_FUEL = 15
 MISSILE_FUEL_USE_RATE = 3
 TOTAL_MISSILES = 5
-TOTAL_DECOYS = 3
 
 # Missile obstacle avoidance (single-feeler steering)
 MISSILE_FEELER_LENGTH = 200  # how far ahead the missile looks for rocks
@@ -94,13 +108,6 @@ MISSILE_FEELER_STEP = 25  # sample spacing; keep < GRID_SIZE so no cell is skipp
 MISSILE_AVOID_CLEARANCE = 250  # berth given to a rock; tune to visible missile size
 MISSILE_AVOID_WEIGHT = 1.0  # 1.0 = up to ~45 deg deflection from straight-at-target
 MISSILE_AVOID_SMOOTH = 0.15  # 0.1 = heavy smoothing (gliding), 0.4 = snappier
-
-# AI ship asteroid avoidance (same feeler idea as the missile, tuned separately)
-AI_FEELER_LENGTH = 250  # how far ahead an AI ship looks for rocks
-AI_FEELER_STEP = 25  # sample spacing; keep < GRID_SIZE so no cell is skipped
-AI_AVOID_CLEARANCE = 80  # berth given to a rock's edge, in pixels
-AI_AVOID_WEIGHT = 1.0  # 1.0 = up to ~45 deg deflection from straight-at-destination
-AI_AVOID_SMOOTH = 0.15  # 0.1 = heavy smoothing (gliding), 0.4 = snappier
 
 # ---------------------------------------------------------------------------
 # Weapons: bullets
@@ -111,36 +118,30 @@ BULLET_DAMAGE = 2
 BULLET_HIT_RADIUS = 25  # a pirate bullet hurts a ship it passes within this many pixels of its center
 
 # ---------------------------------------------------------------------------
+# Decoys
+# ---------------------------------------------------------------------------
+TOTAL_DECOYS = 3
+DECOY_LIFETIME = 30
+
+# ---------------------------------------------------------------------------
+# Enemy AI
+# ---------------------------------------------------------------------------
+LOOKAHEAD = 200  # how far the AI's feeler reaches for rocks
+AI_ROCK_DAMAGE = 5  # health an AI ship loses each step it touches a rock; it bounces off instead of dying
+AVOID_FRONT_ANGLE = 165  # half-width of the cone in front of the AI; a rock stays "in front" until it's nearly behind
+AI_SIDEWAYS_DRAG = 3.0  # per second bleed of the AI's sideways drift, stronger than the player's dampener
+AVOID_MARGIN = 40  # extra clearance a rock needs before the AI stops avoiding it, so it doesn't re-detect on the next frame
+
+# ---------------------------------------------------------------------------
 # Mining laser: locks the nearest mine able rock in range and burns it away
 # ---------------------------------------------------------------------------
 MINING_RANGE = 200  # center to center, world units
 MINING_TIME = 8.0  # seconds of beam on one rock
-MINING_FUEL_YIELD = SHIP_MAX_FUEL / 4  # fuel from an icy rock
-MINING_MISSILE_YIELD = 1  # missiles from a metallic rock
+MINING_FUEL_YIELD = SHIP_MAX_FUEL / 2  # fuel from an icy rock
+MINING_MISSILE_YIELD = 1
+MINING_DECOY_YIELD = 1 # missiles from a metallic rock
 # What each mine able material pays out. Anything not listed can't be mined.
-MINING_YIELD = {'icy': 'fuel', 'metallic': 'missile', 'semi-metallic': 'hull'}
-
-# ---------------------------------------------------------------------------
-# Sensors and countermeasures
-# ---------------------------------------------------------------------------
-
-
-# Be careful with these values, can cause major lag.
-RADAR_PULSE_RANGE = 4000
-RADAR_PULSE_SPEED = 40
-CLOSE_RANGE_SCAN_RANGE = 800
-
-CORRIDOR_DEPTH = 8000  # deep field scan configuration
-CORRIDOR_WIDTH = 2000
-
-LASER_RANGE = 5000  # laser assessor
-LASER_STEP = 4  # laser assessor sampling step
-LASER_DWELL_TIME = 0.4
-
-DECOY_LIFETIME = 30
-
-CHARGE_SECONDS = 5.5  # was 3: 2.5 seconds longer
-ARRIVAL_SECONDS = 2
+MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull']}
 
 # ---------------------------------------------------------------------------
 # World
@@ -178,7 +179,7 @@ LOCAL_VELOCITY_BLEND = 0.25  # how far our own ship's heading/speed is pulled to
 # Players
 # ---------------------------------------------------------------------------
 CALLSIGN_MAX = 20
+CALLSIGN_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")
 
 # The least visible your own ship can be to you (alpha 0-255). Enemies see the true visibility.
 SELF_MIN_ALPHA = 25
-CALLSIGN_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-")

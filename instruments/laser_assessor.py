@@ -17,9 +17,6 @@ class LaserAssessor(Instrument):
         self.painted = False
         self.direction = 0
 
-        self.signature_position = (0, 0)
-        self.previous_signature_position = (0, 0)
-
         self.current_target = None  # the last thing the beam touched, kept after the beam leaves it
         self.previous_target = None
         self.missile_target = None  # what the beam is touching now: the thing a missile would go for
@@ -34,22 +31,20 @@ class LaserAssessor(Instrument):
         self.hit_id = None  # net_id of what it is touching: sent to the world as the command's laser_target
         self._unpainted = False
         self.target_distance = 0
+        self.dwell_time = LASER_DWELL_TIME
 
     # --- Instrument ---------------------------------------------------------
     def update(self, dt, held_button):
-        pressed = pygame.key.get_pressed()
-        left = pressed[pygame.K_LEFT] or held_button == 'arrow_key_left'
-        right = pressed[pygame.K_RIGHT] or held_button == 'arrow_key_right'
+        self.contacts.clear_painted(exclude=self.ship)
+
+        if self.ship.jammed:
+            self.dwell_time = 1.4
 
         if self.laser_locked:
             self._lock_laser()
 
-        self.contacts.clear_painted(exclude=self.ship)
-
         if self.on:
-            self.turning = left or right
             self.endpoint, self.target_type = self._march_ray(dt)
-            self._change_direction(left, right, dt)
             self._unpainted = False
         else:
             self.see_enemy = False
@@ -94,7 +89,15 @@ class LaserAssessor(Instrument):
             for contact in self.contacts.near(ray_x, ray_y, reach, exclude=self.ship):
                 if not contact.alive:
                     continue
-
+                if contact.kind == 'derelict':
+                    if not contact.hits_point(ray_x, ray_y):
+                        continue
+                    c_x, c_y = contact.center
+                    target_type, distance = self.assess_target(c_x, c_y, contact, dt)
+                    self.target_distance = distance
+                    contact.painted = True
+                    self.current_target = contact
+                    return (ray_x, ray_y), target_type
                 c_x, c_y = contact.center
                 if (c_x - ray_x) ** 2 + (c_y - ray_y) ** 2 < contact.radar_cross_section ** 2:
                     target_type, distance = self.assess_target(c_x, c_y, contact, dt)
@@ -102,14 +105,13 @@ class LaserAssessor(Instrument):
                     contact.painted = True
                     self.current_target = contact
                     return (ray_x, ray_y), target_type
+
         self.dwell_timer = 0
         self.see_enemy = False
         return (ray_x, ray_y), "NOTHING"
 
     def assess_target(self, x, y, contact, dt):
         self.see_enemy = False
-        self.previous_signature_position = self.signature_position
-        self.signature_position = (x, y)
 
         signature_distance = math.hypot(x - self.ship.center[0], y - self.ship.center[1])
 
@@ -121,14 +123,15 @@ class LaserAssessor(Instrument):
             self.tracking_lost = True
             self.see_enemy = False
 
-        if self.previous_signature_position == self.signature_position:
+        # Moving is read from the contact's velocity, not from its centre changing between
+        # frames. A remote ship's centre is whole pixels and eased toward each snapshot, so it
+        # often reads unchanged for a frame while still moving, and that reset the dwell.
+        if not contact.speed > 1:
             self.dwell_timer = 0
             return "STATIC", signature_distance
-        else:
-            if (contact.kind == 'ship' or contact.kind == 'decoy') and self._dwell(dt):
-                return "ENEMY SHIP", signature_distance
-            else:
-                return "MOVING", signature_distance
+        if (contact.kind == 'ship' or contact.kind == 'decoy') and self._dwell(dt):
+            return "ENEMY SHIP", signature_distance
+        return "MOVING", signature_distance
 
     def aim_at_mouse(self, ui):
         if not self.on or not pygame.mouse.get_focused() or not pygame.mouse.get_pressed()[0]:
@@ -149,7 +152,7 @@ class LaserAssessor(Instrument):
 
     def _dwell(self, dt):
         self.dwell_timer += dt
-        if self.dwell_timer > LASER_DWELL_TIME:
+        if self.dwell_timer > self.dwell_time:
             self.see_enemy = True
             return True
         else:
@@ -181,7 +184,7 @@ class LaserAssessor(Instrument):
         return f"BEAM LASER  [{'ACT' if self.on else 'OFF'}]", self.on
 
     def draw_panel(self, ui):
-        ui.draw_laser_targeting_info(self.target_type, self, self.on)
+        ui.draw_laser_targeting_info(self.target_type, self, self.on, jammed=self.ship.jammed)
 
     def draw_overlay(self, ui, camera_x, camera_y):
         ui.draw_laser(self, self.endpoint, camera_x, camera_y, self.on)

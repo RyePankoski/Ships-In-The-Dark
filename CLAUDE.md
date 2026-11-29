@@ -5,6 +5,7 @@
 - When suggesting architectural changes, weigh how easy it is to trace a thread through the code above performance or cleverness. Name the tradeoff if a change makes tracing harder.
 - I will ask questions about how I think things should be done, if you think I am wrong, say so.
 - Don't write docstrings
+- These rules do not apply to draw_game and draw_ui. They must only stay self-contained.
 
 ## Project layout                                                                                                                                                                                                                                                                                                 
   - `main.py`: entry point. pygame loop; calls `core/root.py` `Core.run()` each frame.                                                                                                                                                                                                                              

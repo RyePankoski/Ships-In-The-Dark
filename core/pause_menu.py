@@ -48,13 +48,14 @@ class PauseMenu:
                 ("A D", "TURN"),
                 ("SHIFT + A D", "SLIDE LEFT / RIGHT"),
                 ("TAB", "BRAKE (HOLD)"),
-                ("G", "INERT DAMPENER ON / OFF"),
+                ("Q", "INERTIAL DAMPENER ON / OFF"),
                 ("T", "BLINK DRIVE"),
             ]),
             ("WEAPONS", [
-                ("P", "FIRE MISSILE AT TARGET"),
+                ("SPACE", "FIRE MISSILE"),
                 ("R-ALT", "DEPLOY DECOY"),
-                ("E", "MINING LASER ON / OFF"),
+                ("- =", "CLOAK DOWN / UP"),
+                ("Z", "SILENT (ALL FUEL OFF)"),
             ]),
             ("DISPLAYS", [
                 ("M", "TACTICAL MAP"),
@@ -65,19 +66,25 @@ class PauseMenu:
         ],
         [
             ("LASER", [
-                ("I", "LASER ON / OFF"),
-                ("LEFT RIGHT", "SWEEP LASER"),
-                ("SPACE", "LOCK / RELEASE"),
+                ("E", "LASER ON / OFF"),
+                ("I", "LOCK / RELEASE"),
+                ("L-DRAG", "AIM THE LASER"),
                 ("N", "MATERIAL SCAN"),
             ]),
             ("SENSORS", [
                 ("R", "RADAR SWEEP"),
-                ("Q", "CLOSE RANGE SCAN"),
+                ("G", "CLOSE RANGE SCAN ON / OFF"),
+                ("L", "RANGE BANDS ON / OFF"),
             ]),
             ("DEEP FIELD SCANNER", [
                 ("K", "DFS ON / OFF"),
-                ("UP DOWN", "CHANGE BEARING"),
-                ("O", "RUN SCAN"),
+            ]),
+            ("MINING LASER", [
+                ("1", "MINING LASER ON / OFF"),
+            ]),
+            ("JAMMER", [
+                ("L-ALT", "JAMMER ON / OFF"),
+                ("R-DRAG", "AIM JAMMER CONE"),
             ]),
         ],
     )

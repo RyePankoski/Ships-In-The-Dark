@@ -48,7 +48,7 @@ class Session:
         self.server = None
         self.net = None
         self.world = None
-        self.match_joined = None  # the server's match number when our current game started
+        self.phase_joined = None  # the server's phase number when our current game started
         self.config = None  # the MatchConfig of the game in progress
         self._queued_actions = []  # single player: one-off actions waiting for the next tick
 
@@ -151,9 +151,9 @@ class Session:
             self.world.setup_tutorial("NEWBIE")
         elif mode == 'online':
             config = MatchConfig(local=False, my_id=self.net.player_id, is_host=self.is_host)
-            self.world = World(self.net.seed, with_npcs=config.with_npcs, settings=self.net.settings)
+            self.world = World(state['seed'], with_npcs=config.with_npcs, settings=self.net.settings)
             self.sync_world(state)
-            self.match_joined = self.net.match
+            self.phase_joined = self.net.phase
         else:
             raise ValueError(f"unknown match mode: {mode}")
         self.config = config

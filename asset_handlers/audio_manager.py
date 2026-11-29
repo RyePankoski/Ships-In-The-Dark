@@ -61,12 +61,13 @@ class AudioManager:
             # DFS scanner
             'dfs_toggle': 'sounds/dfs_toggle.wav',
             'dfs_scan': 'sounds/dfs_scan.wav',
-            'dfs_dir_change': 'sounds/dfs_dir_change.mp3',
+            'dfs_dir_change': 'sounds/dfs_dir_change.wav',
             'dfs_scan_warning': 'sounds/dfs_scan_warning.wav',
+            'dfs_hum': 'sounds/dfs_hum.wav',
 
             # Missiles, radar & combat
             'fire_missile': 'sounds/fire_missile.wav',
-            'missile_en_route' : 'sounds/missile_en_route.wav',
+            'missile_en_route': 'sounds/missile_en_route.wav',
             'enemy_missile_lock': 'sounds/enemy_missile_lock.wav',
             'missile_contact': 'sounds/missile_contact.wav',
             'deploy_decoy': 'sounds/deploy_decoy.wav',

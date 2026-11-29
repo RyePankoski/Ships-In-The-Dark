@@ -82,3 +82,15 @@ BOOT_START = 1.1
 BOOT_LINE_DELAY = 0.48
 BOOT_CHARS_PER_SECOND = 42
 BOOT_PROMPT_AFTER = 4.2  # seconds before "PRESS ENTER TO CONTINUE" starts blinking
+
+# Jamming artifacts: horizontal slices of a panel torn sideways
+JAM_SCALAR = 3
+JAM_SLICE_COUNT = 10 * JAM_SCALAR
+JAM_SLICE_MAX_HEIGHT = 6 * JAM_SCALAR   # px
+JAM_SLICE_MAX_SHIFT = 14 * JAM_SCALAR # px either way
+
+# Jammer cone on the radar
+JAMMER_CONE_COLOR = (255, 220, 0)
+JAMMER_CONE_ALPHA = 60
+JAMMER_CONE_ARC_STEPS = 24
+JAMMING_WARNING_BLINK_MS = 350  # "JAMMING DETECTED" on/off period

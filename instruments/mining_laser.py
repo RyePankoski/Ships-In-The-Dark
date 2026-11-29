@@ -25,7 +25,7 @@ class MiningLaser(Instrument):
             self.shared_references.outbox.append({'type': 'mine', 'target': rock.net_id})
 
     def console_buttons(self):
-        return [("MINING LASER", 'toggle_mining', dict(key="E", lit=self.on, sub="CUT ASTEROIDS FOR ORE"))]
+        return [("MINING LASER", 'toggle_mining', dict(key="1", lit=self.on, sub="CUT ASTEROIDS FOR ORE"))]
 
     def status_line(self):
         if not self.on:

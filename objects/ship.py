@@ -49,8 +49,8 @@ class Ship(DirectionSteered):
         self.deep_field_on = False
         self.radar_scan_on = False
         self.material_assessor_on = False
-        self.dfs_detector_on = True
         self.range_bands_on = False
+        self.jamming = True
 
         self.max_speed = SHIP_MAX_SPEED
         self.total_decoys = TOTAL_DECOYS
@@ -77,6 +77,8 @@ class Ship(DirectionSteered):
         self.dampening = True
 
         self.painted = False  # someone else's laser is on this ship
+        self.jammed = False
+
         self.alive = True
         self.repair_rate = 1
 
@@ -94,10 +96,12 @@ class Ship(DirectionSteered):
         self.shrink_timer = Timer()
         self.shrink = 0
 
-        self.was_blinking = False  # blinking as record_flights saw it last frame
+        self.was_blinking = False  # blinking as record_flights saw its last frame
 
     def run_ship(self, dt, width, height):
+
         self.calculate_draw_and_use_fuel(dt)
+        self.cloak_fuel_clamp()
         self.calculate_visibility()
 
         if self.fuel <= 0:
@@ -177,8 +181,6 @@ class Ship(DirectionSteered):
 
         if self.material_assessor_on:
             self.current_draw += MATERIAL_ASSESSOR_DRAW  # Down from 0.5
-        if self.dfs_detector_on:
-            self.current_draw += DFS_DETECTOR_DRAW
         if self.range_bands_on:
             self.current_draw += RANGE_BANDS_DRAW  # Up from 0.5
 
@@ -186,6 +188,8 @@ class Ship(DirectionSteered):
             self.current_draw += MINING_DRAW
         if self.blinking:
             self.current_draw += BLINKING_DRAW
+        if self.jamming:
+            self.current_draw += JAMMING_DRAW
 
         use = self.current_draw / 45 * dt * TICK_RATE
         self.fuel -= use
@@ -230,7 +234,7 @@ class Ship(DirectionSteered):
                 self.missile_cooldown_timer = 0
 
     def handle_shrink(self, dt):
-        if self.speed < 1:
+        if self.speed < SHIP_MAX_SPEED / 4:
             if not self.shrink_timer.is_running():
                 self.shrink_timer.start(12)
         else:
@@ -260,6 +264,8 @@ class Ship(DirectionSteered):
         speed_cap = self.max_speed
 
         if self.health < 20:
+            speed_cap = THROTTLED_SPEED
+        if self.low_fuel:
             speed_cap = THROTTLED_SPEED
 
         # Turning: left and right set a turn rate that eases toward its target,
@@ -358,11 +364,33 @@ class Ship(DirectionSteered):
 
     def increase_cloaking(self):
         self.cloaking_value += 1
-        self.cloaking_value = min(5.0, self.cloaking_value)
+        self.cloaking_value = min(5, int(self.cloaking_value))
 
     def decrease_cloaking(self):
         self.cloaking_value -= 1
         self.cloaking_value = max(0.0, self.cloaking_value)
+
+    def cloak_cap(self):
+        if self.fuel >= SHIP_MAX_FUEL / 3:
+            return 5
+        if self.fuel >= SHIP_MAX_FUEL / 4:
+            return 4
+        if self.fuel >= SHIP_MAX_FUEL / 5:
+            return 3
+        if self.fuel >= SHIP_MAX_FUEL / 6:
+            return 2
+        return 1
+
+    def jammer_fuel_low(self):
+        return self.fuel < SHIP_MAX_FUEL / 5
+
+    def dfs_fuel_low(self):
+        return self.fuel < SHIP_MAX_FUEL / 5
+
+    def cloak_fuel_clamp(self):
+        cap = self.cloak_cap()
+        if self.cloaking_value > cap:
+            self.cloaking_value = cap
 
     @property
     def net_id(self):

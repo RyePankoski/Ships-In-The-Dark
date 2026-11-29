@@ -43,7 +43,6 @@ The game works in multiplayer and all current functionality is multiplayer compl
 - **Range bands:** radar rings that light up where ships, missiles, drones or pirates are moving, showing distance but not direction
 - **Proximity scan:** low-power short-range sensor (on by default) that reveals nearby ships and feeds the tactical map
 - **Deep field scanner (DFS):** aim in one of eight directions to detect moving ships or decoys at long range. The distance is only an estimate (up to 40% off), and ships you scan are warned.
-- **DFS alert:** warns you when someone sweeps you; can be switched off
 - **Laser assessor:** aim with the arrow keys or mouse, identify contacts as static or moving, and lock on. Enemies are warned when your beam touches them.
 - **Material assessor:** analyzes whatever your laser is touching. It identifies enemy ships and asteroid types; farther targets take longer.
 - **Tactical map:** nearby contacts with movement indicators, fading once out of range, plus your own markers in five shapes

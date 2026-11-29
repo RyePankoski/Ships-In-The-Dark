@@ -26,43 +26,53 @@ HOST_ADDRESS = '127.0.0.1'
 class PlayerSlot:
     def __init__(self, player_id):
         self.player_id = player_id
-        self.move = None  # latest held movement keys
-        self.laser_target = None
-        self.power = None  # the player's power switches (see POWER_FLAGS)
         self.last_seq = -1  # newest input packet seen (older ones are ignored)
         self.last_action_id = 0  # newest action accepted (sent back as 'ack')
-        self.queued_actions = []  # accepted, waiting for the next tick
         self.last_heard = time.monotonic()
+        self.callsign = None  # what they are called (see Server.set_callsign)
         self.wanted_callsign = None  # what they last asked to be called
-        # What this client has confirmed it already has, so we stop sending it
-        self.roster_version = 0
-        self.dead_known = 0
+        self.ready = False  # the pilot's READY UP light in the lobby
+        self.roster_version = 0  # the newest roster this client has confirmed it has
+        self.reset_for_match()
+
+    def reset_for_match(self):
+        self.move = None  # latest held movement keys
+        self.laser_target = None
+        self.jammer = None  # {'on', 'angle'} of the player's jammer
+        self.power = None  # the player's power switches (see POWER_FLAGS)
+        self.queued_actions = []  # accepted, waiting for the next tick
+        self.dead_known = 0  # entries of world.dead_asteroid_log this client has confirmed it has
 
 
 class Server:
     """Owns the real World. Players send inputs, the server steps, everyone gets the result.
 
     Any number of players (up to MAX_PLAYERS) can join, before or after launch.
-    Before launch they wait in the lobby; the host launches with launch().
+    Before launch they wait in the lobby, where there is no World; launch() builds it
+    and return_to_lobby() drops it.
 
     Protocol (JSON over UDP, see also netcode/net_client.py):
-      client -> server  {'type': 'hello', 'callsign', 'rv', 'dk'}
+      client -> server  {'type': 'hello', 'callsign', 'ready', 'rv', 'dk'}
                             sent until welcomed, then as a heartbeat whenever no
                             input has gone out lately; also how a pilot renames
-                            themselves in the lobby
-                        {'type': 'input', 'seq', 'move', 'laser_target',
+                            themselves in the lobby and says whether they are ready
+                        {'type': 'input', 'seq', 'move', 'laser_target', 'jammer',
                          'actions': [... each with 'aid'], 'power', 'rv', 'dk'}
-      server -> client  {'type': 'welcome', 'player_id', 'seed'}
+      server -> client  {'type': 'welcome', 'player_id'}
                         {'type': 'full'}
-                        {'type': 'state', 'tick', 'started', 'ack', 'events', ...snapshot,
+                        {'type': 'state', 'phase', 'tick', 'started', 'ack', 'settings',
+                         only during a match: 'seed', 'outcome', 'events', ...snapshot,
                          and only when this client is missing them:
-                         'roster': [rv, [[player_id, callsign], ...]],
+                         'roster': [rv, [[player_id, callsign, ready], ...]],
                          'dead': [index, asteroid_id, ...]}
 
     'rv' and 'dk' are the client saying what it already has: the roster version,
     and how many entries of world.dead_asteroid_log. Until it has caught up, every
     state carries the missing part again, so a dropped packet can't lose it, and
     once it has, nothing more is sent.
+
+    'phase' bumps on every launch and every return to the lobby, so a client can
+    discard a packet left over from an earlier one.
 
     Actions (fire, decoy, blink) are resent by the client until the server acks
     them, so a dropped packet can't eat a missile launch. In the other direction,
@@ -74,68 +84,59 @@ class Server:
         self.network.start()
 
         self.max_players = max_players
-        self.seed = random.randrange(2 ** 31)
         self.settings = WorldSettings()  # the host's choices for the next match (see apply_settings)
         self.players = {}  # address -> PlayerSlot
-        self.world = self._new_world()
+        self.world = None  # the match in progress; None in the lobby
         self.roster_version = 1
 
-        self.started = False
-        self.match = 0  # bumps every time the server goes back to the lobby
+        self.phase = 0  # bumps on every launch and every return to the lobby
         self.tick = 0
         self.accumulator = 0.0
         self.broadcast_timer = 0.0
 
-        self.recent_events = []  # (tick, [event_id, kind, *data])
+        self.recent_events = []  # (tick, [event_id, kind, *data], audience)
         self.next_event_id = 1
+
+    @property
+    def started(self):
+        return self.world is not None
 
     @property
     def can_launch(self):
         return not self.started and len(self.players) >= MIN_PLAYERS_TO_LAUNCH
 
     def launch(self):
-        if self.can_launch:
-            self.started = True
-            print(f"[SERVER] Launching with {len(self.players)} players")
-
-    def _new_world(self, callsigns=None):
-        """A fresh world for the current seed and settings, with every pilot in it.
-        The server owns the drones and pirates, so it generates them."""
-        world = World(self.seed, with_npcs=True, settings=self.settings)
-        world.callsigns = dict(callsigns or {})
+        if not self.can_launch:
+            return
+        # The server owns the drones and pirates, so it generates them
+        self.world = World(random.randrange(2 ** 31), with_npcs=True, settings=self.settings)
         for slot in self.players.values():
-            world.spawn_ship(slot.player_id)
-        return world
+            slot.reset_for_match()
+            slot.ready = False
+            self.world.spawn_ship(slot.player_id)
+        self.roster_version += 1
+        self.phase += 1
+        self.tick = 0
+        self.accumulator = 0.0
+        self.recent_events = []
+        print(f"[SERVER] Launching with {len(self.players)} players")
 
     def apply_settings(self, wire):
-        """The host changed the world's parameters. Only in the lobby; rebuilds the lobby world to match."""
+        """The host changed the world's parameters. Only in the lobby."""
         if self.started:
             return
         settings = WorldSettings.from_wire(wire)
         if settings == self.settings:
             return
         self.settings = settings
-        self.world = self._new_world(callsigns=self.world.callsigns)
         print(f"[SERVER] Settings: {settings.summary()}")
 
     def return_to_lobby(self):
-        """The match is over: fresh world and seed, same pilots, back to the lobby."""
         if not self.started:
             return
-        self.started = False
-        self.match += 1
-        self.seed = random.randrange(2 ** 31)
-        self.world = self._new_world(callsigns=self.world.callsigns)
-        self.tick = 0
-        self.accumulator = 0.0
-        self.recent_events = []
-        for slot in self.players.values():
-            slot.move = None
-            slot.laser_target = None
-            slot.power = None
-            slot.queued_actions = []
-            slot.dead_known = 0
-        print(f"[SERVER] Match over, back to lobby (match {self.match})")
+        self.world = None
+        self.phase += 1
+        print(f"[SERVER] Match over, back to lobby (phase {self.phase})")
 
     def run(self, dt):
 
@@ -177,8 +178,10 @@ class Server:
             if (new or not self.started) and message.get('callsign') != slot.wanted_callsign:
                 slot.wanted_callsign = message.get('callsign')
                 self.set_callsign(slot, slot.wanted_callsign)
+            if not self.started:
+                self.set_ready(slot, bool(message.get('ready', False)))
             # Resent every time, in case the first welcome got lost
-            self.network.send({'type': 'welcome', 'player_id': slot.player_id, 'seed': self.seed}, address)
+            self.network.send({'type': 'welcome', 'player_id': slot.player_id}, address)
 
         elif kind == 'input' and slot is not None:
             self.heard_from(slot, message)
@@ -187,6 +190,7 @@ class Server:
                 slot.last_seq = seq
                 slot.move = message.get('move')
                 slot.laser_target = message.get('laser_target')
+                slot.jammer = message.get('jammer')
                 slot.power = message.get('power')
             for action in message.get('actions', []):
                 if action.get('aid', 0) > slot.last_action_id:
@@ -210,8 +214,8 @@ class Server:
         slot.last_heard = time.monotonic()
         # Only ever forward: an old packet arriving late mustn't make us resend
         slot.roster_version = max(slot.roster_version, int(message.get('rv', 0)))
-        # dead_known counts the current match's log, so only trust it for this match
-        if int(message.get('m', -1)) == self.match:
+        # dead_known counts the current match's log, so only trust it from a client that is in this phase
+        if int(message.get('p', -1)) == self.phase:
             slot.dead_known = max(slot.dead_known, int(message.get('dk', 0)))
 
     def add_player(self, address):
@@ -219,7 +223,8 @@ class Server:
         player_id = next(i for i in range(1, self.max_players + 1) if i not in taken)
         slot = PlayerSlot(player_id)
         self.players[address] = slot
-        self.world.spawn_ship(player_id)
+        if self.started:  # joining mid-match
+            self.world.spawn_ship(player_id)
         self.set_callsign(slot, None)
         print(f"[SERVER] Player {player_id} joined from {address}")
         return slot
@@ -227,11 +232,16 @@ class Server:
     def set_callsign(self, slot, wanted):
         """Give a player the callsign they asked for, or PILOT-n if it's empty or taken."""
         name = clean_callsign(wanted)
-        others = {cs for pid, cs in self.world.callsigns.items() if pid != slot.player_id}
+        others = {other.callsign for other in self.players.values() if other is not slot}
         if not name or name in others:
             name = f"PILOT-{slot.player_id}"
-        if self.world.callsigns.get(slot.player_id) != name:
-            self.world.callsigns[slot.player_id] = name
+        if slot.callsign != name:
+            slot.callsign = name
+            self.roster_version += 1
+
+    def set_ready(self, slot, ready):
+        if slot.ready != ready:
+            slot.ready = ready
             self.roster_version += 1
 
     def drop_silent_players(self):
@@ -239,7 +249,8 @@ class Server:
         for address, slot in list(self.players.items()):
             if now - slot.last_heard > PLAYER_TIMEOUT:
                 del self.players[address]
-                self.world.remove_ship(slot.player_id)
+                if self.started:
+                    self.world.remove_ship(slot.player_id)
                 self.roster_version += 1
                 print(f"[SERVER] Player {slot.player_id} timed out")
 
@@ -250,6 +261,7 @@ class Server:
                 'move': slot.move,
                 'actions': slot.queued_actions,
                 'laser_target': slot.laser_target,
+                'jammer': slot.jammer,
                 'power': slot.power,
             }
             slot.queued_actions = []
@@ -269,29 +281,35 @@ class Server:
                               if self.tick - tick <= EVENT_RESEND_TICKS]
 
     def broadcast(self):
-        snapshot = make_snapshot(self.world)
-        roster = [self.roster_version, [[pid, cs] for pid, cs in sorted(self.world.callsigns.items())]]
-        dead_log = self.world.dead_asteroid_log
+        roster = [self.roster_version,
+                  [[slot.player_id, slot.callsign, slot.ready]
+                   for slot in sorted(self.players.values(), key=lambda s: s.player_id)]]
+        snapshot = make_snapshot(self.world) if self.started else None
 
         for address, slot in self.players.items():
-            message = dict(snapshot)
-            message['events'] = [event for _, event, audience in self.recent_events
-                                 if audience is None or slot.player_id in audience]
-            message.update({
+            message = {
                 'type': 'state',
-                'outcome': self.world.outcome_for(slot.player_id),
+                'phase': self.phase,
                 'tick': self.tick,
                 'started': self.started,
                 'ack': slot.last_action_id,
-                'match': self.match,
-                'seed': self.seed,
                 'settings': self.settings.to_wire(),
-            })
+            }
             if slot.roster_version < self.roster_version:
                 message['roster'] = roster
-            if slot.dead_known < len(dead_log):
-                message['dead'] = [slot.dead_known, *dead_log[slot.dead_known:]]
+            if self.started:
+                self.add_match_state(message, slot, snapshot)
             self.network.send(message, address)
+
+    def add_match_state(self, message, slot, snapshot):
+        message.update(snapshot)
+        message['seed'] = self.world.seed
+        message['outcome'] = self.world.outcome_for(slot.player_id)
+        message['events'] = [event for _, event, audience in self.recent_events
+                             if audience is None or slot.player_id in audience]
+        dead_log = self.world.dead_asteroid_log
+        if slot.dead_known < len(dead_log):
+            message['dead'] = [slot.dead_known, *dead_log[slot.dead_known:]]
 
     def close(self):
         self.network.close()

@@ -17,7 +17,6 @@ class DeepFieldScan(Instrument):
 
     # The sound played while we are being swept. None until one is added: put its name
     # in audio_manager's sound list (or use an existing one, e.g. 'dfs_scan_warning').
-    SCANNED_WARNING_SECONDS = 2
 
     def __init__(self, shared_references):
         super().__init__(shared_references)
@@ -32,36 +31,24 @@ class DeepFieldScan(Instrument):
         self.has_result = False
         self.reported_range = None
         self.turn_sound = Timer(0.2)  # how long the turning sound lasts after a turn
-
-        # Being swept: set by a 'dfs_scanned' event, cleared when the warning timer runs out
-        self.scanned = False
-        self.warning = Timer(self.SCANNED_WARNING_SECONDS)
-        # The pilot's choice: off means no warning sound and a gray navcom element
-        self.alert_on = True
+        self.dir_change_timer = Timer()
 
     # --- Instrument ---------------------------------------------------------
-    def console_buttons(self):
-        return [("DFS ALERT", 'toggle_dfs_alert', dict(lit=self.alert_on, states=("ON", "OFF"), sub="WARN WHEN SWEPT BY A DFS"))]
-
-    def toggle_alert(self):
-        self.alert_on = not self.alert_on
-        self.shared_references.sfx('keyboard_clack')
-
-    def warning_state(self):
-        """'off' if the pilot turned the alert off, 'active' while we are being swept, else 'idle'."""
-        if not self.alert_on:
-            return 'off'
-        return 'active' if self.scanned else 'idle'
+    def update(self, dt, held_button):
+        if self.on:
+            if self.dir_change_timer.is_running():
+                if self.dir_change_timer.update(dt):
+                    self.turn(1)
+                    self.scan()
+            else:
+                self.dir_change_timer.start(0.4)
 
     def mark_scanned(self):
-        """We are being swept: show the warning for a while (a repeat scan restarts it).
-        The sound plays once per scan, and only while the alert is on."""
-        self.scanned = True
-        self.warning.start()
-        if self.alert_on:
-            self.shared_references.sfx('dfs_scanned_warning', force=True)
+        self.shared_references.sfx('dfs_scanned_warning', force=True)
 
     def toggle(self):
+        if self.ship.dfs_fuel_low():
+            return
         self.on = not self.on
         self.shared_references.sfx('dfs_toggle')
         self.clear_result()
@@ -75,7 +62,6 @@ class DeepFieldScan(Instrument):
             in_sweep = self.contacts_in_sweep()
             self.reported_range = self.nearest_mover_range(in_sweep)
             self.has_result = True
-            self.shared_references.sfx('dfs_scan')
             # Ships caught in the sweep are told they were scanned (the world routes it to them)
             ships = [getattr(c, 'player_id', None) for _, c in in_sweep if c.kind == 'ship']
             ships = [pid for pid in ships if pid is not None]
@@ -86,22 +72,11 @@ class DeepFieldScan(Instrument):
         if self.on:
             self.direction_index = (self.direction_index + step) % 8
             self.turn_sound.start()
-            self.shared_references.sfx('dfs_dir_change')
             self.clear_result()
 
-    def update(self, dt, held_button):
-        # The turning sound is cut once the bearing stops changing
-        if self.turn_sound.update(dt):
-            self.shared_references.stop_sfx('dfs_dir_change')
-
-        if self.scanned and self.warning.update(dt):
-            self.scanned = False
-
     def draw_panel(self, ui):
-        ui.draw_deep_field_panel(self.has_result, self.reported_range, self.direction_index, self.on)
-
-    def draw_overlay(self, ui, camera_x, camera_y):
-        ui.draw_dfs_corridor(self.ship, self.direction_index, camera_x, camera_y, self.on)
+        ui.draw_deep_field_panel(self.has_result, self.reported_range, self.direction_index, self.on,
+                                 jammed=self.ship.jammed, blocked=self.ship.dfs_fuel_low())
 
     # --- The scan -----------------------------------------------------------
     def contacts_in_sweep(self):

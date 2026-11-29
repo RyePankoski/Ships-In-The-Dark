@@ -5,9 +5,6 @@ from core.tutorial import Tutorial
 
 
 class Client:
-    """Picks the active screen and moves between them. Connection and world state live
-    in the Session; everything a screen shows or reads lives in the screen."""
-
     def __init__(self, screen, draw_ui, audio_manager):
         self.screen = screen
         self.draw_ui = draw_ui
@@ -29,43 +26,31 @@ class Client:
         self.tutorial = False
 
     def run(self, dt, events):
-        """Run the active screen for one frame. Returns False when the screen chose an
-        action (a transition), which means nothing was drawn this frame.
-
-        Each branch is one screen: run it, and if it returned an action, hand that to
-        the screen's after_ method, which decides where to go next."""
         self.session.update(dt)
-
         if self.active is self.menu_screen:
             action = self.menu_screen.run(events, dt)
             if action:
                 self.after_menu(action)
-
         elif self.active is self.callsign_screen:
             action = self.callsign_screen.run(events, dt)
             if action:
                 self.after_callsign()
-
         elif self.active is self.ip_screen:
             action = self.ip_screen.run(events, dt)
             if action:
                 self.after_ip(action)
-
         elif self.active is self.lobby_screen:
             action = self.lobby_screen.run(events, dt)
             if action:
                 self.after_lobby(action)
-
         elif self.active is self.settings_screen:
             action = self.settings_screen.run(events, dt)
             if action:
                 self.after_settings()
-
         elif self.active is self.play_screen:
             action = self.play_screen.run(events, dt)
             if action:
                 self.after_play(action)
-
         else:
             raise RuntimeError(f"Client.run has no branch for screen {self.active!r}")
 

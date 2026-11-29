@@ -20,15 +20,11 @@ class Decoy(DirectionSteered):
 
         self.lifetime = DECOY_LIFETIME
 
-
-
-
     def run(self, dt):
         self.move(dt)
         self.life(dt)
 
     def move(self, dt):
-
         self.pos_x += self.vel_x * dt
         self.pos_y += self.vel_y * dt
 

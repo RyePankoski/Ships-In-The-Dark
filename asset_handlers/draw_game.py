@@ -70,7 +70,7 @@ def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height, e
 class DrawGame:
     STAR_BUCKET_SIZE = 1000  # world units per bucket side
 
-    def __init__(self, screen, world_width, world_height):
+    def __init__(self, screen, world_width, world_height, derelicts):
         self.font_ftl = None
         self.ftl_particles = None
 
@@ -104,7 +104,9 @@ class DrawGame:
         self.pirate_sprite = load_sprite(os.path.join(asset_path, "pngs/pirate.png"))
         self.pirate_ambushing_sprite = load_sprite(os.path.join(asset_path, "pngs/pirate_ambushing.png"))
 
-        self.derelict_ship = load_sprite(os.path.join(asset_path, "pngs/derelict.png"))
+        # One ready-to-blit image per derelict, in the same order as world.derelicts. Derelicts never move or turn.
+        self.derelict_images = [derelict.image.convert_alpha() for derelict in derelicts]
+
         self.font_asteroid_name = fonts.font(14)
 
         # Generate starfield, then sort it into square world-space buckets so draw_stars
@@ -114,6 +116,41 @@ class DrawGame:
         for star in self.stars:
             key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
             self.star_buckets.setdefault(key, []).append(star)
+
+    def pick_player_sprite(self, ship):
+        """Choose the player's sprite from a thrust direction, turn input and speed."""
+        # Retro is checked first: ship.thrusting is also True during a reverse burn
+
+        if ship.cloaking_value >= 5:
+            return self.ship_invisible_sprite
+
+        if ship.translate_left:
+            return self.ship_translate_left
+        elif ship.translate_right:
+            return self.ship_translate_right
+
+        if ship.retro_thrust:
+            if ship.rotate_left:
+                return self.ship_backward_left_sprite
+            if ship.rotate_right:
+                return self.ship_backward_right_sprite
+            return self.ship_backward_sprite
+
+        if ship.thrusting:
+            if ship.rotate_left:
+                return self.ship_forward_left_sprite
+            if ship.rotate_right:
+                return self.ship_forward_right_sprite
+            return self.ship_forward_sprite
+
+        # Turning on the spot: no thrust and nearly stopped
+        if not ship.thrusting and not ship.retro_thrust:
+            if ship.rotate_left:
+                return self.ship_rotate_left_sprite
+            if ship.rotate_right:
+                return self.ship_rotate_right_sprite
+
+        return self.ship_sprite
 
     def draw_stars(self, camera_x, camera_y, show=True):
         """Draw starfield with camera offset"""
@@ -208,47 +245,12 @@ class DrawGame:
     def draw_derelicts(self, derelicts, camera_x, camera_y, show=True):
         if not show:
             return
-        for derelict in derelicts:
+        for derelict, image in zip(derelicts, self.derelict_images):
             # add some extra width and height so the derelict doesn't pop in and out of existence since its so large
             if is_visible_to_camera(derelict, camera_x, camera_y, self.screen.get_width(), self.screen.get_height(), -600):
                 screen_x, screen_y = world_to_view(derelict.pos_x, derelict.pos_y, camera_x, camera_y)
-                rect = self.derelict_ship.get_rect(center=(screen_x, screen_y))
-                self.screen.blit(self.derelict_ship, rect)
-
-    def pick_player_sprite(self, ship):
-        """Choose the player's sprite from a thrust direction, turn input and speed."""
-        # Retro is checked first: ship.thrusting is also True during a reverse burn
-
-        if ship.cloaking_value >= 5:
-            return self.ship_invisible_sprite
-
-        if ship.translate_left:
-            return self.ship_translate_left
-        elif ship.translate_right:
-            return self.ship_translate_right
-
-        if ship.retro_thrust:
-            if ship.rotate_left:
-                return self.ship_backward_left_sprite
-            if ship.rotate_right:
-                return self.ship_backward_right_sprite
-            return self.ship_backward_sprite
-
-        if ship.thrusting:
-            if ship.rotate_left:
-                return self.ship_forward_left_sprite
-            if ship.rotate_right:
-                return self.ship_forward_right_sprite
-            return self.ship_forward_sprite
-
-        # Turning on the spot: no thrust and nearly stopped
-        if not ship.thrusting and not ship.retro_thrust:
-            if ship.rotate_left:
-                return self.ship_rotate_left_sprite
-            if ship.rotate_right:
-                return self.ship_rotate_right_sprite
-
-        return self.ship_sprite
+                image_rect = image.get_rect(center=(screen_x, screen_y))
+                self.screen.blit(image, image_rect)
 
     def draw_ships(self, ships, camera_x, camera_y, my_id, prox_scan, show=True):
         if not show:

@@ -14,7 +14,7 @@ from simulation.contacts import Contacts
 from simulation.grid import Grid
 from simulation.settings import WorldSettings
 from ai.ai import AI
-from utility.geometry import is_clear_ship_spot, is_empty_space, squared_distance
+from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance
 from config.constants import *
 
 
@@ -23,24 +23,7 @@ class Command(TypedDict):
     actions: list
     laser_target: object
     power: object
-
-
-def empty_command() -> Command:
-    """What a player sends the world each tick.
-
-    move:         held movement keys, or None to leave the ship's steering alone
-                  (inputs locked during FTL).
-    actions:      one-off requests, e.g. {'type': 'fire', 'target': 1004}.
-    laser_target: net_id of whatever this player's laser is touching, or None.
-    power:        the ship's power switches (POWER_FLAGS), or None to leave them alone.
-    """
-    return {'move': None, 'actions': [], 'laser_target': None, 'power': None}
-
-
-def _drop_mining(ship):
-    ship.mining_on = False
-    ship.mining_target = None
-    ship.mining_progress = 0.0
+    jammer: object
 
 
 class World:
@@ -147,6 +130,7 @@ class World:
                 self.do_action(ship, action)
 
         self._update_painted(commands)
+        self._update_jammed(commands)
         self._step_ships(dt)
         self._step_missiles(dt)
         self._step_decoys(dt)
@@ -169,7 +153,17 @@ class World:
         return object_id
 
     def spawn_ship(self, player_id, is_ai=False, x=None, y=None):
+        attempts = 50
+
         if x is None or y is None:
+            for _ in range(attempts):
+                x, y = self.random_clear_ship_spot()
+
+                if len(self.ships) > 0:
+                    for ship in self.ships:
+                        if squared_distance((x, y), ship.center) > 3000 ** 2:
+                            break
+        else:
             x, y = self.random_clear_ship_spot()
 
         ship = Ship(x, y, player_id=player_id, is_ai=is_ai)
@@ -177,21 +171,22 @@ class World:
         if is_ai:
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)
-
         self.ships.append(ship)
+
         return ship
 
     def setup_derelict(self):
-        derelict = Derelict(100, 100)
+
+        x = self.rng.randint(0, self.width)
+        y = self.rng.randint(0, self.height)
+        angle = self.rng.randint(0, 360)
+
+        derelict = Derelict(x, y, angle)
         self.derelicts.append(derelict)
 
-        # while True:
-        #     x, y = (self.rng.randint(0, self.width), self.rng.randint(0, self.height))
-        #     if is_clear_ship_spot(self.asteroids, x, y):
-        #         break
-        #
-        # derelict = Derelict(x, y)
-        # self.derelicts.append(derelict)
+        for asteroid in self.asteroids:
+            if squared_distance((x, y), asteroid.center) < (derelict.radar_cross_section + 600) ** 2:
+                asteroid.alive = False
 
     def setup_single_player(self, callsign, player_id=1, enemy_id=2, enemy_callsign="UNKNOWN"):
         """The single-player scenario: the player and one AI opponent near each other."""
@@ -321,6 +316,23 @@ class World:
                 if player_id != ship.player_id
             )
 
+    def _update_jammed(self, commands):
+        # A ship is jammed while another pilot's jammer is on, reaches it, and it is inside the cone.
+        for ship in self.ships:
+            ship.jammed = False
+        for player_id, command in commands.items():
+            jammer = command.get('jammer')
+            jamming_ship = self.get_ship(player_id)
+            if not jammer or not jammer['on'] or jamming_ship is None:
+                continue
+            origin = jamming_ship.rect.center
+            for ship in self.ships:
+                if ship is jamming_ship:
+                    continue
+                if (in_front(origin[0], origin[1], jammer['angle'], ship.rect.center, HALF_WIDTH)
+                        and squared_distance(origin, ship.rect.center) < JAMMING_RANGE ** 2):
+                    ship.jammed = True
+
     def _step_ships(self, dt):
         for ship in self.ships:
             if not ship.alive:
@@ -420,7 +432,9 @@ class World:
         ship.mining_progress = 0.0
 
     def _finish_mining(self, ship, rock):
-        _give_yield(ship, MINING_YIELD[rock.material])
+
+        for resource in MINING_YIELD[rock.material]:
+            _give_yield(ship, resource)
 
         rock.alive = False  # _step_asteroids removes it and tells the clients
         ship.mining_on = False  # the beam switches itself off once the rock is burned out
@@ -590,7 +604,7 @@ def _can_mine(ship, rock):
     cx, cy = ship.center
     if math.hypot(rock.pos_x - cx, rock.pos_y - cy) > MINING_RANGE:
         return False
-    return _has_room_for(ship, MINING_YIELD[rock.material])
+    return any(_has_room_for(ship, resource) for resource in MINING_YIELD[rock.material])
 
 
 def _has_room_for(ship, resource):
@@ -600,13 +614,36 @@ def _has_room_for(ship, resource):
         return ship.total_missiles < TOTAL_MISSILES
     if resource == 'hull':
         return ship.health < SHIP_MAX_HEALTH
+    if resource == 'decoy':
+        return ship.total_decoys < TOTAL_DECOYS
     return False
 
 
 def _give_yield(ship, resource):
     if resource == 'fuel':
         ship.fuel = min(SHIP_MAX_FUEL, ship.fuel + MINING_FUEL_YIELD)
-    elif resource == 'missile':
+    if resource == 'missile':
         ship.total_missiles = min(TOTAL_MISSILES, ship.total_missiles + MINING_MISSILE_YIELD)
-    elif resource == 'hull':
+    if resource == 'decoy':
+        ship.total_decoys = min(TOTAL_DECOYS, ship.total_decoys + MINING_DECOY_YIELD)
+    if resource == 'hull':
         ship.health = SHIP_MAX_HEALTH
+
+
+def empty_command() -> Command:
+    """What a player sends the world each tick.
+
+    move:         held movement keys, or None to leave the ship's steering alone
+                  (inputs locked during FTL).
+    actions:      one-off requests, e.g. {'type': 'fire', 'target': 1004}.
+    laser_target: net_id of whatever this player's laser is touching, or None.
+    power:        the ship's power switches (POWER_FLAGS), or None to leave them alone.
+    jammer:       {'on': bool, 'angle': degrees} for this player's jammer, or None.
+    """
+    return {'move': None, 'actions': [], 'laser_target': None, 'power': None, 'jammer': None}
+
+
+def _drop_mining(ship):
+    ship.mining_on = False
+    ship.mining_target = None
+    ship.mining_progress = 0.0

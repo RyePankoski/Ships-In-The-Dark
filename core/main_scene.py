@@ -1,11 +1,12 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
-from config.constants import VIEW_ZOOM
+from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.session import MatchConfig
 from core.tactical_map_state import TacticalMapState
+from instruments.jammer import Jammer
 from objects.explosion import Explosion
 from instruments.blink_drive import BlinkDrive
 from instruments.close_range_scan import CloseRangeScan
@@ -27,7 +28,7 @@ class MainScene:
     def __init__(self, screen, audio_manager, world, config: MatchConfig, draw_ui):
         # Classes
         self.audio_manager = audio_manager
-        self.draw_game = DrawGame(screen, world.width, world.height)
+        self.draw_game = DrawGame(screen, world.width, world.height, world.derelicts)
         draw_ui.set_world(world)
         self.draw_ui = draw_ui
 
@@ -64,9 +65,10 @@ class MainScene:
         self.close_range_scan = CloseRangeScan(self.shared_references)
         self.radar_system.prox_scan = self.close_range_scan
         self.blink = BlinkDrive(self.shared_references)
+        self.jammer = Jammer(self.shared_references)
         self.instruments = [self.radar_system, self.range_bands, self.deep_field_scan, self.laser_assessor,
                             self.material_assessor, self.mining_laser, self.close_range_scan,
-                            self.blink]
+                            self.blink, self.jammer]
 
         # UI stuff
         self.map = TacticalMapState()
@@ -126,6 +128,7 @@ class MainScene:
         else:
             self.handle_inputs(events, clicks)
             self.laser_assessor.aim_at_mouse(self.draw_ui)
+            self.jammer.aim_at_mouse(self.draw_ui)
 
         for instrument in self.instruments:
             instrument.update(dt, held)
@@ -215,12 +218,8 @@ class MainScene:
             self.range_bands.toggle()
         if key_pressed(events, pygame.K_k):
             self.deep_field_scan.toggle()
-        if key_pressed(events, pygame.K_o):
-            self.deep_field_scan.scan()
-        if key_pressed(events, pygame.K_UP):
-            self.deep_field_scan.turn(1)
-        if key_pressed(events, pygame.K_DOWN):
-            self.deep_field_scan.turn(-1)
+        if key_pressed(events, pygame.K_LALT) and not self.player_ship.jammer_fuel_low():
+            self.jammer.toggle()
 
         # When the player clicks on a button on their screen
         for action in clicks:
@@ -234,9 +233,10 @@ class MainScene:
         self.radar_system.scanning = False
         self.range_bands.on = False
         self.player_ship.dampening = False
-        self.deep_field_scan.alert_on = False
         if self.mining_laser.on:
             self.mining_laser.toggle()
+        self.jammer.on = False
+        self.player_ship.cloaking_value = 0
 
     # This function bundles everything the player wants to do, so it can be sent to the server or world.
     def make_command(self):
@@ -245,7 +245,9 @@ class MainScene:
         command['move'] = held_movement()
         command['laser_target'] = self.laser_assessor.hit_id
         command['actions'] = self._drain_outbox()
+        command['jammer'] = {'on': self.jammer.on, 'angle': self.jammer.angle}
         command['power'] = {
+            'jamming': ship.jamming,
             'laser_on': ship.laser_on,
             'prox_scan_on': ship.prox_scan_on,
             'blinking': ship.blinking,
@@ -253,7 +255,6 @@ class MainScene:
             'dampening': ship.dampening,
             'material_assessor_on': ship.material_assessor_on,
             'radar_scan_on': ship.radar_scan_on,
-            'dfs_detector_on': ship.dfs_detector_on,
             'range_bands_on': ship.range_bands_on,
         }
         return command
@@ -261,7 +262,7 @@ class MainScene:
     def handle_button_click(self, action):
         # What each console button does. A new button needs a branch here. Keys are in handle_inputs.
         if action == 'toggle_laser':
-            self.laser_assessor.toggle()
+            self.laser_assessor.toggle_laser()
         elif action == 'laser_lock':
             self.laser_assessor.toggle_lock()
         elif action == 'material_scan':
@@ -276,14 +277,6 @@ class MainScene:
             self.close_range_scan.toggle()
         elif action == 'toggle_dfs':
             self.deep_field_scan.toggle()
-        elif action == 'toggle_dfs_alert':
-            self.deep_field_scan.toggle_alert()
-        elif action == 'dfs_scan':
-            self.deep_field_scan.scan()
-        elif action == 'dfs_bearing_cw':
-            self.deep_field_scan.turn(1)
-        elif action == 'dfs_bearing_ccw':
-            self.deep_field_scan.turn(-1)
         elif action == 'blink':
             self.blink.press()
 
@@ -336,6 +329,7 @@ class MainScene:
         audio = self.audio_manager
 
         audio.play_while('thrust', key_held(pygame.K_w, pygame.K_a, pygame.K_s, pygame.K_d))
+        audio.play_while('dfs_hum', self.deep_field_scan.on)
 
         laser = self.laser_assessor
         audio.play_while('laser_dir_change', laser.turning)
@@ -392,10 +386,6 @@ class MainScene:
                 player_id = data[0]
                 if player_id == self.my_id:
                     self.audio_manager.play_sfx('material_scan_complete')
-            elif kind == 'dfs_scanned':
-                player_id = data[0]
-                if player_id == self.my_id:
-                    self.deep_field_scan.mark_scanned()
 
     def timers(self, dt):
         self.missile_contact.update(dt)
@@ -417,7 +407,6 @@ class MainScene:
 
     # END SCREEN AND SPECTATE
     # --------------------------------------
-
     def end_options(self, key_hints=True):
         """What the pilot can do from the game over (or spectate) screen."""
         if self.lobby_allowed:
@@ -532,11 +521,11 @@ class MainScene:
         if 'cloaking' not in self.hud_hidden:
             self.draw_ui.draw_cloaking_level(self.player_ship)
         self.draw_ui.draw_laser_painted_warning(self.player_ship.painted)
+        self.draw_ui.draw_jamming_warning(self.player_ship.jammed)
         if 'ship_info' not in self.hud_hidden:
             self.draw_ui.draw_ship_info(self.player_ship, self.laser_assessor.missile_target,
                                         self.enemy_has_missile_solution,
-                                        [line for line in (i.status_line() for i in self.instruments) if line],
-                                        dfs_warning=self.deep_field_scan.warning_state())
+                                        [line for line in (i.status_line() for i in self.instruments) if line])
         if self.vectors_on:
             self.draw_ui.draw_ship_vectors(self.player_ship, camera_x, camera_y)
         if 'control_banks' not in self.hud_hidden:
@@ -551,9 +540,6 @@ class MainScene:
                 continue
             instrument.draw_panel(self.draw_ui)
         self.draw_ui.draw_catastrophe_warning(self.catastrophic_warning)
-
-        if 'dfs' not in self.hud_hidden:
-            self.draw_ui.draw_dfs_warning(self.deep_field_scan.scanned, self.deep_field_scan.alert_on, self.deep_field_scan.warning.elapsed)
 
         self.draw_ui.draw_missile_contact(self.missile_contact.remaining, self.missile_contact.duration)
         self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)
@@ -571,7 +557,7 @@ class MainScene:
         self.draw_ui.draw_corpo_miner_fire_warning(self.player_ship.mining_vessel_sees_you)
         self.draw_ui.draw_bullet_damage_glitch(self.player_ship.took_damage)
         self.draw_ui.draw_low_health_warning(self.player_ship.health_low)
-        self.draw_ui.draw_radiation_warning(self.world.ships)
+        self.draw_ui.draw_radiation_warning(self.world.ships, self.player_ship)
         self.draw_ui.draw_out_of_fuel_warning(self.player_ship.fuel <= 0)
 
         # Last, so the console sits on top of everything else
@@ -720,7 +706,6 @@ class MainScene:
             self.audio_manager.play_sfx('pause')
 
     def _drain_outbox(self):
-        """Hand over everything queued so far and empty the outbox."""
         actions = list(self._outbox)
         # Cleared, not replaced: the instruments append to this same list
         self._outbox.clear()
@@ -738,8 +723,17 @@ class MainScene:
         self.player_ship.deep_field_on = self.deep_field_scan.on
         self.player_ship.radar_scan_on = self.radar_system.scanning
         self.player_ship.material_assessor_on = self.material_assessor.scanning is not None
-        self.player_ship.dfs_detector_on = self.deep_field_scan.alert_on
         self.player_ship.range_bands_on = self.range_bands.on
+        self.player_ship.jamming = self.jammer.on
+
+        if self.player_ship.fuel < SHIP_MAX_FUEL / 2:
+            self.material_assessor.on = False
+        if self.player_ship.fuel < SHIP_MAX_FUEL / 4:
+            self.range_bands.on = False
+        if self.player_ship.dfs_fuel_low():
+            self.deep_field_scan.on = False
+        if self.player_ship.jammer_fuel_low():
+            self.jammer.on = False
 
     # PROPERTIES
     # ---------------------------------------------

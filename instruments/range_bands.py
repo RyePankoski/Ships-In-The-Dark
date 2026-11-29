@@ -50,4 +50,4 @@ class RangeBands(Instrument):
 
     def draw_panel(self, ui):
         if self.on:
-            ui.draw_range_bands(self.hot, RANGE_BAND_COUNT)
+            ui.draw_range_bands(self.hot, RANGE_BAND_COUNT, jammed=self.ship.jammed)

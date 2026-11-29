@@ -125,6 +125,8 @@ class LobbyScreen(Screen):
                 session.commit_callsign()  # ENTER: the typed callsign goes out with our next hello
             if action == 'launch':
                 session.launch()  # commits the callsign first
+            if action == 'ready':
+                net.set_ready(not net.ready)
             if action == 'settings' and session.is_host:
                 return 'settings'
 
@@ -132,6 +134,7 @@ class LobbyScreen(Screen):
             return 'refused'
 
         if session.poll_start():
+            net.set_ready(False)  # the server clears everyone's ready at launch; so do we
             return 'started'
 
         if not net.welcomed:
@@ -148,11 +151,14 @@ class LobbyScreen(Screen):
     def _draw_lobby(self):
         session = self.session
         net = session.net
-        roster = sorted(net.roster.items())
+        # Our own light is read from the net client so it changes at once; the others come from the roster
+        roster = [(pid, name, net.ready if pid == net.player_id else pid in net.ready_pids)
+                  for pid, name in sorted(net.roster.items())]
         settings_lines = session.settings.summary().split("  //  ")
 
-        status = []
-        buttons = []
+        # The status block shows only its first two lines, so the ready line goes first
+        status = ["YOU ARE READY" if net.ready else "YOU ARE NOT READY"]
+        buttons = [("READY UP", None, 'ready', True, net.ready)]
         if session.is_host:
             ready = session.can_launch
             status.append(f"HOSTING ON {session.host_address}")
@@ -213,7 +219,7 @@ class PlayScreen(Screen):
                 return 'lost'
             # The host has sent everyone back to the lobby. This applies even to a pilot
             # sitting on their own game over screen.
-            if net.match != session.match_joined:
+            if net.phase != session.phase_joined:
                 return 'lobby'
             state = net.take_state()
             if state is not None:

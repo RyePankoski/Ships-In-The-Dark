@@ -43,7 +43,8 @@ class RadarSystem(Instrument):
         # The distance rings only show while the range bands are on
         rings = RANGE_BAND_COUNT if self.ship.range_bands_on else 0
         movers = self.prox_scan.moving_now() if self.prox_scan else []
-        ui.draw_radar(self.ship, self.signatures, self.scanning, self._sweep_angle(), rings, movers)
+        ui.draw_radar(self.ship, self.signatures, self.scanning, self._sweep_angle(), rings, movers,
+                      jammed=self.ship.jammed)
 
     def _sweep_angle(self):
         """Direction of the ray being cast right now, or None when no sweep is running."""
@@ -85,8 +86,7 @@ class RadarSystem(Instrument):
             ray_distance = 0
             ray_x, ray_y = origin_x, origin_y
 
-            while (0 < ray_x < self.world.width and 0 < ray_y < self.world.height
-                   and ray_distance < RADAR_PULSE_RANGE):
+            while 0 < ray_x < self.world.width and 0 < ray_y < self.world.height and ray_distance < RADAR_PULSE_RANGE:
                 ray_distance += RADAR_PULSE_SPEED
                 ray_x += dx * RADAR_PULSE_SPEED
                 ray_y += dy * RADAR_PULSE_SPEED
@@ -103,6 +103,10 @@ class RadarSystem(Instrument):
 
     def _first_hit(self, ray_x, ray_y):
         for contact in self.contacts.near(ray_x, ray_y, exclude=self.ship):
+            if contact.kind == 'derelict':
+                if contact.hits_point(ray_x, ray_y):
+                    return contact
+                continue
             c_x, c_y = contact.center
             if (c_x - ray_x) ** 2 + (c_y - ray_y) ** 2 < contact.radar_cross_section ** 2:
                 return contact

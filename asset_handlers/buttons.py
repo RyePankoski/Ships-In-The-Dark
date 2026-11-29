@@ -121,7 +121,7 @@ def draw_button(screen, rect, label, key=None, lit=None, enabled=True, font=None
     """sub: a second, smaller line under the label saying what the button does."""
     rect = pygame.Rect(rect)
     font = font or ui_font(17)
-    key_font = key_font or ui_font(12)
+    key_font = key_font or ui_font(15)
     sub_font = sub_font or ui_font(13)
 
     # No hover state: a physical switch doesn't react to a cursor floating over it,

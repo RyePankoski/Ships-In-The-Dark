@@ -10,7 +10,8 @@ from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
 from config.constants import (BLINK_RECORD_MARK, GRID_SIZE, HIGH_USE, LASER_RANGE, LOW_FUEL_FRACTION,
-                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_MISSILES, VIEW_ZOOM)
+                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_DECOYS, TOTAL_MISSILES,
+                              VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
 from asset_handlers.grime import build_panel
@@ -64,6 +65,20 @@ class DrawUI:
         draw_frame(self.screen, rect, color, fill, tick=tick, width=width)
 
     # Draw a console button and register its click area in the same call.
+    # Jamming: shifts random horizontal slices of a panel sideways, like a torn picture.
+    # Works on whatever is already drawn in `rect`, so call it last.
+    def _artifact(self, rect):
+        panel = self.screen.subsurface(rect).copy()
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(rect)
+        for _ in range(k.JAM_SLICE_COUNT):
+            y = random.randrange(rect.height)
+            slice_h = min(random.randint(px(1), px(k.JAM_SLICE_MAX_HEIGHT)), rect.height - y)
+            slice_surf = panel.subsurface(pygame.Rect(0, y, rect.width, slice_h)).copy()
+            shift = random.randint(-px(k.JAM_SLICE_MAX_SHIFT), px(k.JAM_SLICE_MAX_SHIFT))
+            self.screen.blit(slice_surf, (rect.left + shift, rect.top + y))
+        self.screen.set_clip(old_clip)
+
     def _button(self, rect, label, action, key=None, lit=None, enabled=True, hold=False, **style):
         self.buttons.button(self.screen, rect, label, action, key=key, lit=lit, enabled=enabled, hold=hold, **style)
 
@@ -215,16 +230,16 @@ class DrawUI:
         return pygame.Rect(m, px(ui.THIN_HEIGHT) + m, px(ui.PANEL_WIDTH) - 2 * m,
                            self.screen.get_height() - 2 * px(ui.THIN_HEIGHT) - 2 * m)
 
-    # The three readout boxes across the bottom console, right of the telemetry:
-    # (deep field scan, nav-com, cloaking), equal width, sharing the strip's height.
+    # The four readout boxes across the bottom console, right of the telemetry:
+    # (deep field scan, nav-com, cloaking, jammer), equal width, sharing the strip's height.
     def _readout_rects(self):
         w, h = self.screen.get_size()
         top = h - px(ui.THIN_HEIGHT) + px(12)
         height = px(ui.THIN_HEIGHT - 24)
         left = px(ui.PANEL_WIDTH) + px(ui.DFS_PANEL_MARGIN)
         gap = px(12)
-        slot_w = (w - px(ui.DFS_PANEL_MARGIN) - left - 2 * gap) // 3
-        return [pygame.Rect(left + i * (slot_w + gap), top, slot_w, height) for i in range(3)]
+        slot_w = (w - px(ui.DFS_PANEL_MARGIN) - left - 3 * gap) // 4
+        return [pygame.Rect(left + i * (slot_w + gap), top, slot_w, height) for i in range(4)]
 
     def _deep_field_rect(self):
         return self._readout_rects()[0]
@@ -234,6 +249,9 @@ class DrawUI:
 
     def _cloak_rect(self):
         return self._readout_rects()[2]
+
+    def _jammer_rect(self):
+        return self._readout_rects()[3]
 
     # The pilot ID box: top-left of the top panel.
     def _callsign_rect(self):
@@ -490,7 +508,8 @@ class DrawUI:
 
     # The flight lobby, in framed boxes: the pilot record and the pilots on the net on
     # top, the world parameters and the command buttons below, status along the bottom.
-    # `roster` is [(player_id, callsign)] in order; `buttons` is [(label, key hint, action, enabled)].
+    # `roster` is [(player_id, callsign, ready)] in order; `buttons` is [(label, key hint, action, enabled)],
+    # with an optional fifth item: a lit flag that shows the button as [READY] / [NOT READY].
     def draw_lobby_screen(self, callsign, your_id, roster, settings_lines, status_lines, buttons, show=True):
         if not show:
             return
@@ -557,7 +576,7 @@ class DrawUI:
         step = small_font.get_height() + px(22)
         capacity = max(0, (roster_box.bottom - pad - top) // step)
         shown = roster if len(roster) <= capacity else roster[:max(0, capacity - 1)]
-        for i, (player_id, name) in enumerate(shown):
+        for i, (player_id, name, ready) in enumerate(shown):
             r = pygame.Rect(roster_box.left + pad, top + i * step, roster_box.width - 2 * pad, step - px(8))
             mine = player_id == your_id
             self._frame(r, theme.GREEN if mine else theme.AMBER_FAINT, fill=None, tick=6, width=1)
@@ -565,9 +584,14 @@ class DrawUI:
             self.screen.blit(pid, pid.get_rect(midleft=(r.left + px(18), r.centery)))
             name_surf = small_font.render(name, True, LOG_HOT if mine else LOG)
             self.screen.blit(name_surf, name_surf.get_rect(midleft=(r.left + px(84), r.centery)))
+            right = r.right - px(18)
             if mine:
                 tag = small_font.render("< YOU", True, LOG_HOT)
-                self.screen.blit(tag, tag.get_rect(midright=(r.right - px(18), r.centery)))
+                self.screen.blit(tag, tag.get_rect(midright=(right, r.centery)))
+                right = tag.get_rect(midright=(right, r.centery)).left - px(16)
+            if ready:
+                tag = small_font.render("READY", True, LOG_HOT)
+                self.screen.blit(tag, tag.get_rect(midright=(right, r.centery)))
         if len(roster) > len(shown):
             more = small_font.render(f"+{len(roster) - len(shown)} MORE", True, HEAD)
             self.screen.blit(more, (roster_box.left + pad, top + len(shown) * step + px(4)))
@@ -578,13 +602,17 @@ class DrawUI:
 
         # Command: the buttons, stacked and full width
         top = self._titled_box(command, "COMMAND")
-        bh, bgap = px(66), px(14)
+        bgap = px(14)
+        room = command.bottom - pad - top - (len(buttons) - 1) * bgap
+        bh = min(px(66), room // len(buttons))
         total = len(buttons) * bh + (len(buttons) - 1) * bgap
         first = top + max(0, (command.bottom - pad - top - total) // 2)
         for i, (label, key, action, *rest) in enumerate(buttons):
             enabled = rest[0] if rest else True
+            lit = rest[1] if len(rest) > 1 else None
             rect = pygame.Rect(command.left + pad, first + i * (bh + bgap), command.width - 2 * pad, bh)
-            self._button(rect, label, action, key=key, enabled=enabled, font=btn_font, key_font=key_font)
+            self._button(rect, label, action, key=key, lit=lit, states=("READY", "NOT READY"),
+                         enabled=enabled, font=btn_font, key_font=key_font)
 
         # Status
         top = self._titled_box(status_box, "STATUS", HEAD, theme.AMBER)
@@ -1045,12 +1073,12 @@ class DrawUI:
         can_fire = ship.can_fire_missile() and has_target
         helm = [
             (f"FIRE MSL {ship.total_missiles:02d}", 'fire_missile',
-             dict(key="P", lit=missile_target is not None, enabled=can_fire, lit_color=theme.AMBER_BRIGHT,
+             dict(key="SPC", lit=missile_target is not None, enabled=can_fire, lit_color=theme.AMBER_BRIGHT,
                   states=("LOCK", "----"), sub="LAUNCH AT BEAM TARGET")),
             ("DECOY", 'decoy', dict(key="R-ALT", sub="DEPLOY DUMMY DRONE")),
             ("BLINK", 'blink', dict(key="T", lit=blink_busy, enabled=not blink_busy, lit_color=theme.AMBER_BRIGHT,
                                     states=("BUSY", "RDY"), sub="RANDOM SHORT-RANGE JUMP")),
-            ("INERT DAMP", 'toggle_dampening', dict(key="G", lit=ship.dampening, sub="AUTO-SLOW WHEN COASTING")),
+            ("INERT DAMP", 'toggle_dampening', dict(key="Q", lit=ship.dampening, sub="AUTO-SLOW WHEN COASTING")),
             ("SILENT", 'silent', dict(key="Z", sub="POWER DOWN ALL EMITTERS")),
         ]
         displays = [
@@ -1212,6 +1240,7 @@ class DrawUI:
         if not show:
             return
         level = max(0, min(5, int(ship.cloaking_value)))
+        cap = ship.cloak_cap()
         visible_percent = round(map_to_range_linear(ship.visibility, 0, 255, 0, 100))
         rect = self._cloak_rect()
         self._frame(rect)
@@ -1228,7 +1257,7 @@ class DrawUI:
         self._button(pygame.Rect(rect.left + pad, row_top, btn_w, btn_h), "-", "cloak_down",
                      enabled=level > 0, font=ui_font(26))
         self._button(pygame.Rect(rect.right - pad - btn_w, row_top, btn_w, btn_h), "+", "cloak_up",
-                     enabled=level < 5, font=ui_font(26))
+                     enabled=level < cap, font=ui_font(26))
 
         cells_left = rect.left + pad + btn_w + gap
         cells_right = rect.right - pad - btn_w - gap
@@ -1240,6 +1269,11 @@ class DrawUI:
             cell = pygame.Rect(cells_left + i * (cell_w + cell_gap), y, cell_w, cell_h)
             if i < level:
                 pygame.draw.rect(self.screen, theme.GREEN, cell)
+            elif i >= cap:
+                # Blocked by low fuel: red outline with a cross through it.
+                pygame.draw.rect(self.screen, theme.RED_DIM, cell, px(2))
+                pygame.draw.line(self.screen, theme.RED_DIM, cell.topleft, cell.bottomright, px(2))
+                pygame.draw.line(self.screen, theme.RED_DIM, cell.topright, cell.bottomleft, px(2))
             else:
                 pygame.draw.rect(self.screen, theme.AMBER_DIM, cell, px(2))
 
@@ -1272,9 +1306,7 @@ class DrawUI:
     #
     # Column widths come from the text they hold, so nothing overlaps whatever the
     # numbers are; the box grows to fit and stays centred under the window.
-    # dfs_warning: 'active' while a DFS sweep is on us, 'idle', or 'off' (alert muted).
-    def draw_ship_info(self, ship, missile_target, enemy_has_missile_solution, instrument_lines=(),
-                       dfs_warning='idle', show=True):
+    def draw_ship_info(self, ship, missile_target, enemy_has_missile_solution, instrument_lines=(), show=True):
         if not show:
             return
         font = ui_font(19)
@@ -1309,12 +1341,8 @@ class DrawUI:
             threat = ("TGT   ON BEAM", CAUTION)
         else:
             threat = ("THREAT  NONE", LABEL)
-        # Fixed row, so it never shifts the rows above; gray unless a sweep is on us
-        dfs_row = {
-            'active': ("THREAT  DFS SWEEP", THREAT),
-            'off': ("DFS SWEEP  OFF", LABEL),
-        }.get(dfs_warning, ("DFS SWEEP  CLEAR", LABEL))
-        tactical = [("TACTICAL", LABEL), threat, msl, (f"HULL  {health:03d}/100", hull_col), dfs_row]
+        dcy = (f"DCY  {ship.total_decoys:02d}/{TOTAL_DECOYS:02d}", on(ship.total_decoys > 0))
+        tactical = [("TACTICAL", LABEL), threat, msl, dcy, (f"HULL  {health:03d}/100", hull_col)]
 
         columns = [subsystems, tactical]
         rendered = [[font.render(t, True, c) for t, c in col] for col in columns]
@@ -1472,6 +1500,19 @@ class DrawUI:
             self.screen.blit(warning_text, (world_right - warning_text.get_width() - px(20),
                                             world_bottom - warning_text.get_height() - px(20)))
 
+    # Blinking yellow text along the bottom of the flight window while another pilot's jammer reaches us.
+    def draw_jamming_warning(self, jammed, show=True):
+        if not show or not jammed:
+            return
+        if (pygame.time.get_ticks() // k.JAMMING_WARNING_BLINK_MS) % 2 != 0:
+            return
+        world_left, world_right, _, world_bottom = self._get_world_bounds()
+        text = ui_legacy_font(k.FONT_SIZE_BODY).render("JAMMING DETECTED", True, k.JAMMER_CONE_COLOR)
+        text_rect = text.get_rect(midbottom=((world_left + world_right) // 2, world_bottom - px(20)))
+        pygame.draw.rect(self.screen, theme.BLACK, text_rect.inflate(px(16), px(6)))
+        pygame.draw.rect(self.screen, k.JAMMER_CONE_COLOR, text_rect.inflate(px(16), px(6)), px(1))
+        self.screen.blit(text, text_rect)
+
     # Subtle catastrophe alert: a pulsing red border, a faint vignette and corner Xs.
     def draw_catastrophe_warning(self, active, show=True):
         if not show or not active:
@@ -1530,12 +1571,17 @@ class DrawUI:
             self.screen.blit(text, (text_x, text_y))
 
     # Blinking yellow box with a warning while any living ship's shrink value is above 0.
-    def draw_radiation_warning(self, ships, show=True):
+    def draw_radiation_warning(self, ships, player_ship, show=True):
         if not show or not any(ship.alive and ship.shrink > 0 for ship in ships):
             return
 
+        if player_ship.shrink > 0:
+            message = "RADIATION BUILD UP, MOVE TO DISSAPATE"
+        else:
+            message = "RADIATION DETECTED"
+
         world_left, world_right, world_top, _ = self._get_world_bounds()
-        text = ui_font(15).render("RADIATION DETECTED", True, k.RADIATION_YELLOW)
+        text = ui_font(15).render(message, True, k.RADIATION_YELLOW)
         box = pygame.Rect(0, 0, text.get_width() + px(24), text.get_height() + px(14))
         box.midtop = ((world_left + world_right) // 2, world_top + px(12))
 
@@ -1654,25 +1700,6 @@ class DrawUI:
             lines.append(current)
         return lines
 
-    # Pulsing scan sweep when being swept by DFS: a corner indicator and a red status box.
-    def draw_dfs_warning(self, active, on, timer=0.0, show=True):
-        if not show or not active or not on:
-            return
-
-        world_left, world_right, world_top, world_bottom = self._get_world_bounds()
-
-        # Corner warning indicator (top right; the top left one is gone)
-        pygame.draw.circle(self.screen, theme.RED, (world_right - px(15), world_top + px(15)), px(8), px(2))
-
-        # Plain text in a red box, fixed at the top-left of the flight window
-        warning_text = ui_legacy_font(28).render("STATUS: DFS SWEEP DETECTED", True, theme.RED)
-        pad = px(10)
-        box = pygame.Rect(world_left + px(32), world_top + px(30),
-                          warning_text.get_width() + pad * 2, warning_text.get_height() + pad * 2)
-        pygame.draw.rect(self.screen, theme.BG, box)
-        pygame.draw.rect(self.screen, theme.RED, box, px(2))
-        self.screen.blit(warning_text, (box.left + pad, box.top + pad))
-
     # Banner at the top of the flight window confirming a missile reached its contact.
     # Hard flicker as the hit registers, steady, then it stutters out over the last third.
     def draw_missile_contact(self, time_left, duration=1.5, show=True):
@@ -1717,7 +1744,7 @@ class DrawUI:
 
     # `rings` is how many distance rings to draw (0 for none). `movers` is (x, y) of each
     # moving thing the close range scan sees: drawn as plain red dots, no heading.
-    def draw_radar(self, player_ship, signatures, is_scanning=False, sweep_angle=None, rings=0, movers=(), show=True):
+    def draw_radar(self, player_ship, signatures, is_scanning=False, sweep_angle=None, rings=0, movers=(), jammed=False, show=True):
         if not show:
             return
         radar_rect, center_x, center_y, max_radius = self._radar_geometry()
@@ -1812,6 +1839,9 @@ class DrawUI:
             pygame.draw.rect(self.screen, label_color, label_bg, px(1))
             self.screen.blit(label, label.get_rect(center=label_bg.center))
 
+        if jammed:
+            self._artifact(radar_rect)
+
     # SWEEP button in the scope's top-right corner. Drawn after the laser and DFS lines
     # so they don't cross it.
     def draw_radar_controls(self, is_scanning, show=True):
@@ -1824,7 +1854,7 @@ class DrawUI:
 
     # Tint each distance band (1 = innermost, of `band_count`) in `hot` on the radar.
     # Drawn after draw_radar, over the grid; faint enough to leave the blips readable.
-    def draw_range_bands(self, hot, band_count, show=True):
+    def draw_range_bands(self, hot, band_count, jammed=False, show=True):
         if not show or not hot:
             return
         radar_rect, center_x, center_y, max_radius = self._radar_geometry()
@@ -1842,6 +1872,109 @@ class DrawUI:
         old_clip = self.screen.get_clip()
         self.screen.set_clip(radar_rect)
         self.screen.blit(layer, radar_rect.topleft)
+        self.screen.set_clip(old_clip)
+        if jammed:
+            self._artifact(radar_rect)
+
+    # The jammer panel: status, heading, half-width and range, and a small dial showing the
+    # yellow cone it jams inside. angle: Jammer.angle, in ship-heading degrees (as in_front takes).
+    # Low fuel blocks a panel's instrument: a red cross across its dial, like the cloaking cells.
+    def _blocked_cross(self, dial_center, dial_r):
+        d = round(dial_r * 0.7071)  # diagonals end on the rim
+        cx, cy = dial_center
+        pygame.draw.line(self.screen, theme.RED_DIM, (cx - d, cy - d), (cx + d, cy + d), px(2))
+        pygame.draw.line(self.screen, theme.RED_DIM, (cx - d, cy + d), (cx + d, cy - d), px(2))
+
+    # blocked: low fuel holds the jammer off. Shown in red with a cross on the dial.
+    def draw_jammer_panel(self, on, angle, half_width, reach, blocked=False, show=True):
+        if not show:
+            return
+        rect = self._jammer_rect()
+        self._frame(rect, k.SCOPE_BORDER, fill=k.SCOPE_BG, width=2)
+        self._border_tab(rect, f"JAMMER // {angle % 360:03.0f}°", k.SCOPE_BORDER, fill=k.SCOPE_BG)
+
+        x = rect.left + px(15)
+        y = rect.top + px(28)
+        body = ui_legacy_font(k.FONT_SIZE_SCAN_BODY)
+        if blocked:
+            self.screen.blit(body.render("STATUS: BLOCKED", True, theme.RED_BRIGHT), (x, y))
+            self.screen.blit(body.render("LOW FUEL", True, theme.RED_DIM), (x, y + px(34)))
+        elif on:
+            self.screen.blit(body.render("STATUS: ONLINE", True, k.SCOPE_ONLINE), (x, y))
+            self.screen.blit(body.render(f"CONE ±{half_width}°", True, k.SCOPE_HEADER), (x, y + px(34)))
+            self.screen.blit(body.render(f"RANGE {reach} U", True, k.SCOPE_HEADER), (x, y + px(56)))
+        else:
+            self.screen.blit(body.render("STATUS: OFFLINE", True, k.SCOPE_OFFLINE), (x, y))
+
+        # Dial: same convention as the radar, north up. The cone is drawn to scale against the radar range.
+        dial_r = px(56)
+        dial_center = (rect.right - px(15) - dial_r, rect.centery)
+        pygame.draw.circle(self.screen, k.SCOPE_BORDER, dial_center, dial_r, px(2))
+        if blocked:
+            self._blocked_cross(dial_center, dial_r)
+        if on:
+            cone_len = dial_r * reach / ui.RADAR_SCALE
+            centre_bearing = math.radians(-angle)  # compass bearings run clockwise from north, as in_front does
+            outline = [(dial_r, dial_r)]
+            for i in range(k.JAMMER_CONE_ARC_STEPS + 1):
+                bearing = centre_bearing + math.radians(-half_width + 2 * half_width * i / k.JAMMER_CONE_ARC_STEPS)
+                outline.append((dial_r + math.sin(bearing) * cone_len, dial_r - math.cos(bearing) * cone_len))
+            layer = pygame.Surface((2 * dial_r, 2 * dial_r), pygame.SRCALPHA)
+            pygame.draw.polygon(layer, (*k.JAMMER_CONE_COLOR, k.JAMMER_CONE_ALPHA), outline)
+            top_left = (dial_center[0] - dial_r, dial_center[1] - dial_r)
+            self.screen.blit(layer, top_left)
+            screen_outline = [(x + top_left[0], y + top_left[1]) for x, y in outline]
+            pygame.draw.lines(self.screen, k.JAMMER_CONE_COLOR, True, screen_outline, px(1))
+
+    # The jammer's reach on the radar: a translucent yellow sector from the ship out to `reach`.
+    # angle: Jammer.angle, in ship-heading degrees (the same convention in_front takes).
+    def draw_jammer_cone(self, angle, half_width, reach, show=True):
+        if not show:
+            return
+        radar_rect, center_x, center_y, max_radius = self._radar_geometry()
+        radius = reach * max_radius / ui.RADAR_SCALE
+
+        # Compass bearings run clockwise from north (up), so the heading is negated, as in_front does
+        centre_bearing = math.radians(-angle)
+        outline = [(center_x, center_y)]
+        for i in range(k.JAMMER_CONE_ARC_STEPS + 1):
+            offset = math.radians(-half_width + 2 * half_width * i / k.JAMMER_CONE_ARC_STEPS)
+            bearing = centre_bearing + offset
+            outline.append((center_x + math.sin(bearing) * radius, center_y - math.cos(bearing) * radius))
+
+        layer = pygame.Surface(radar_rect.size, pygame.SRCALPHA)
+        local_outline = [(x - radar_rect.x, y - radar_rect.y) for x, y in outline]
+        pygame.draw.polygon(layer, (*k.JAMMER_CONE_COLOR, k.JAMMER_CONE_ALPHA), local_outline)
+
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(radar_rect)
+        self.screen.blit(layer, radar_rect.topleft)
+        pygame.draw.lines(self.screen, k.JAMMER_CONE_COLOR, True, outline, px(1))
+        self.screen.set_clip(old_clip)
+
+    # The jammer's cone in the flight window, drawn like the laser beam: a translucent yellow
+    # sector from the ship out to `reach`, with an edge line and an emitter ring at the ship.
+    # origin: the ship's world position. angle, half_width and reach as for draw_jammer_cone.
+    def draw_jammer_window(self, origin, angle, half_width, reach, camera_x, camera_y):
+        viewport = self._viewport_rect()
+        centre_bearing = math.radians(-angle)  # compass bearings, as in draw_jammer_cone
+        outline = [world_to_view(origin[0], origin[1], camera_x, camera_y)]
+        for i in range(k.JAMMER_CONE_ARC_STEPS + 1):
+            offset = math.radians(-half_width + 2 * half_width * i / k.JAMMER_CONE_ARC_STEPS)
+            bearing = centre_bearing + offset
+            edge_x = origin[0] + math.sin(bearing) * reach
+            edge_y = origin[1] - math.cos(bearing) * reach
+            outline.append(world_to_view(edge_x, edge_y, camera_x, camera_y))
+
+        layer = pygame.Surface(viewport.size, pygame.SRCALPHA)
+        local_outline = [(x - viewport.left, y - viewport.top) for x, y in outline]
+        pygame.draw.polygon(layer, (*k.JAMMER_CONE_COLOR, k.JAMMER_CONE_ALPHA), local_outline)
+
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(viewport)
+        self.screen.blit(layer, viewport.topleft)
+        pygame.draw.lines(self.screen, k.JAMMER_CONE_COLOR, True, outline, px(1))
+        pygame.draw.circle(self.screen, k.JAMMER_CONE_COLOR, outline[0], px(4), px(1))
         self.screen.set_clip(old_clip)
 
     # The laser beam, drawn in the flight window and as a line on the radar.
@@ -1945,7 +2078,7 @@ class DrawUI:
 
     # The laser assessor box under the radar: what the beam is on, and the sweep, lock
     # and power buttons. target_type: the assessor's classification ("NOTHING" when clear).
-    def draw_laser_targeting_info(self, target_type: str, laser_assessor, enabled: bool, show=True):
+    def draw_laser_targeting_info(self, target_type: str, laser_assessor, enabled: bool, jammed=False, show=True):
         if not show:
             return
         box = self._laser_box_rect()
@@ -1963,11 +2096,9 @@ class DrawUI:
         # Buttons fill the bottom half of the box, edge to edge inside the frame
         controls = pygame.Rect(box.left + px(8), box.top + top_h + px(4), box.width - px(16), box.height - top_h - px(8))
         self._button_row(controls, [
-            (1, "<", 'arrow_key_left', dict(key="", enabled=enabled, hold=True, align="center")),
-            (1, ">", 'arrow_key_right', dict(key="", enabled=enabled, hold=True, align="center")),
-            (2, "LOCK", 'laser_lock', dict(key="SPC", lit=locked, enabled=enabled and (locked or has_contact),
+            (2, "LOCK", 'laser_lock', dict(key="I", lit=locked, enabled=enabled and (locked or has_contact),
                                            lit_color=theme.AMBER_BRIGHT)),
-            (2, "PWR", 'toggle_laser', dict(key="I", lit=enabled)),
+            (2, "PWR", 'toggle_laser', dict(key="E", lit=enabled)),
         ], gap=6)
 
         # Status readouts: one row in the top half, as large as fits there
@@ -1993,11 +2124,13 @@ class DrawUI:
         y = region.centery - surf1.get_height() // 2
         self.screen.blit(surf1, (region.left + px(8), y))
         self.screen.blit(surf2, (region.left + px(8) + surf1.get_width() + px(28), y))
+        if jammed:
+            self._artifact(box)
 
     # Material assessor box: what the beam is on, scan progress, and the last result.
     #
     # assessor: MaterialAssessor (reads .laser, .scanning, .scan_progress(), .result)
-    def draw_material_assessment(self, assessor, show=True):
+    def draw_material_assessment(self, assessor, jammed=False, show=True):
         if not show:
             return
         box = self.material_box_rect()
@@ -2043,6 +2176,8 @@ class DrawUI:
         bar_text = "|" + "#" * filled + " " * (segments - filled) + "|"
         bar_surf = bar_font.render(bar_text, True, k.HUD_AMBER if scanning else theme.AMBER_DIM)
         self.screen.blit(bar_surf, bar_surf.get_rect(midleft=(box.left + px(14), box.top + top_h - px(14))))
+        if jammed:
+            self._artifact(box)
 
     # SCAN button in the bottom half of the material box. Drawn after the panel so it sits on top.
     def draw_material_scan_button(self, assessor, show=True):
@@ -2056,9 +2191,11 @@ class DrawUI:
             (1, "SCAN", 'material_scan', dict(key="N", enabled=can_scan)),
         ])
 
-    # Deep field scan readout in the bottom console: status, the last reading, and the
-    # bearing and scan controls.
-    def draw_deep_field_panel(self, has_result, reported_range, direction_index, system_online=True, show=True):
+    # Deep field scan readout in the bottom console: status, the last reading, the dial
+    # showing the current facing, and the power button.
+    # blocked: low fuel holds the scan off. Shown in red with a cross on the dial.
+    def draw_deep_field_panel(self, has_result, reported_range, direction_index, system_online=True, jammed=False,
+                              blocked=False, show=True):
         if not show:
             return
         rect = self._deep_field_rect()
@@ -2070,7 +2207,11 @@ class DrawUI:
         x = rect.left + px(15)
         # Status and the last scan's reading
         y = rect.top + px(28)
-        if not system_online:
+        if blocked:
+            self.screen.blit(ui_legacy_font(k.FONT_SIZE_SCAN_BODY).render("STATUS: BLOCKED", True, theme.RED_BRIGHT), (x, y))
+            reading, color = "LOW FUEL", theme.RED_DIM
+            system_online = False
+        elif not system_online:
             self.screen.blit(ui_legacy_font(k.FONT_SIZE_SCAN_BODY).render("STATUS: OFFLINE", True, k.SCOPE_OFFLINE), (x, y))
             reading, color = "NO SIGNAL", k.SCOPE_OFFLINE
         else:
@@ -2083,94 +2224,45 @@ class DrawUI:
                 reading, color = f"ENEMY MOVEMENT ~{int(round(reported_range, -1))} U", k.SCOPE_THREAT
         self.screen.blit(ui_legacy_font(k.FONT_SIZE_SCAN_BODY).render(reading, True, color), (x, y + px(34)))
 
-        controls = pygame.Rect(rect.left + px(15), rect.bottom - px(15 + 42), rect.width - px(30), px(42))
+        # Dial: a circle, with a line from its centre pointing the way the scan faces
+        dial_r = px(60)
+        dial_center = (rect.right - px(15) - dial_r, rect.centery)
+        pygame.draw.circle(self.screen, k.SCOPE_BORDER, dial_center, dial_r, px(2))
+        rad = math.radians(degrees - 90)
+        forward = (math.cos(rad), math.sin(rad))
+        perp = (-forward[1], forward[0])
+        needle_color = k.SCOPE_HEADER if system_online else k.SCOPE_OFFLINE
+
+        # Dashed line across the centre, perpendicular to the needle
+        dash, gap = px(6), px(6)
+        start = -dial_r
+        while start < dial_r:
+            end = min(start + dash, dial_r)
+            p1 = (dial_center[0] + perp[0] * start, dial_center[1] + perp[1] * start)
+            p2 = (dial_center[0] + perp[0] * end, dial_center[1] + perp[1] * end)
+            pygame.draw.line(self.screen, k.SCOPE_BORDER, p1, p2, px(2))
+            start += dash + gap
+
+        # Needle from the centre to the rim, with an arrowhead on the tip
+        head_len, head_w = px(14), px(7)
+        tip = (dial_center[0] + forward[0] * dial_r, dial_center[1] + forward[1] * dial_r)
+        base = (tip[0] - forward[0] * head_len, tip[1] - forward[1] * head_len)
+        pygame.draw.line(self.screen, needle_color, dial_center, base, px(3))
+        pygame.draw.polygon(self.screen, needle_color, [
+            tip,
+            (base[0] + perp[0] * head_w, base[1] + perp[1] * head_w),
+            (base[0] - perp[0] * head_w, base[1] - perp[1] * head_w)])
+
+        if blocked:
+            self._blocked_cross(dial_center, dial_r)
+
+        if jammed:
+            self._artifact(rect)
+
+        controls = pygame.Rect(rect.left + px(15), rect.bottom - px(15 + 42), px(180), px(42))
         self._button_row(controls, [
-            (2, "< BRG", 'dfs_bearing_ccw', dict(key="DN", enabled=system_online)),
-            (2, "BRG >", 'dfs_bearing_cw', dict(key="UP", enabled=system_online)),
-            (3, "RUN SCAN", 'dfs_scan', dict(key="O", enabled=system_online)),
-            (2, "PWR", 'toggle_dfs', dict(key="K", lit=system_online)),
+            (1, "PWR", 'toggle_dfs', dict(key="K", lit=system_online)),
         ])
-
-    # Deep field scan sweep: an amber baseline perpendicular to the scan heading, centred
-    # on the player, with chevron arrows on the flight window (cleared at centre), and
-    # orange scan lines edge to edge on the radar.
-    def draw_dfs_corridor(self, player_ship, dfs_direction_index, camera_x, camera_y, active=False, show=True):
-        if not show or not active:
-            return
-        world_left, world_right, world_top, world_bottom = self._get_world_bounds()
-        radar_x, radar_y, radar_size = self._get_radar_bounds()
-
-        direction_deg = k.DFS_HEADINGS[dfs_direction_index % 8][1]
-        origin_x, origin_y = player_ship.rect.center
-
-        # Direction vectors, and the perpendicular (rotated 90 degrees)
-        rad = math.radians(direction_deg - 90)
-        forward_x = math.cos(rad)
-        forward_y = math.sin(rad)
-        perp_x = -forward_y
-        perp_y = forward_x
-
-        # Long enough to run past the screen and radar edges in both directions
-        line_extent = 20000
-        start_x = origin_x - perp_x * line_extent
-        start_y = origin_y - perp_y * line_extent
-        end_x = origin_x + perp_x * line_extent
-        end_y = origin_y + perp_y * line_extent
-
-        amber_color = k.SCOPE_HEADER
-        orange_color = k.SCOPE_ORANGE
-
-        # Arrow from (cx,cy) pointing along the scan heading.
-        def arrow(cx, cy, length, head, width, color, line_w):
-            tx, ty = cx + forward_x * length, cy + forward_y * length
-            pygame.draw.line(self.screen, color, (cx, cy), (tx, ty), line_w)
-            bx, by = tx - forward_x * head, ty - forward_y * head
-            pygame.draw.polygon(self.screen, color, [
-                (tx, ty),
-                (bx - perp_x * width, by - perp_y * width),
-                (bx + perp_x * width, by + perp_y * width)])
-
-        # --- 1. Flight window: indicator on the ship ---
-        self.screen.set_clip(self._viewport_rect())
-
-        # Faint baseline so the sweep edge is still visible
-        pygame.draw.line(self.screen, orange_color,
-                         world_to_view(start_x, start_y, camera_x, camera_y),
-                         world_to_view(end_x, end_y, camera_x, camera_y), 1)
-
-        sx, sy = world_to_view(origin_x, origin_y, camera_x, camera_y)
-        h = (max(player_ship.rect.width, player_ship.rect.height) * 0.5 + 10) * VIEW_ZOOM
-
-        def pt(f, p):
-            return (sx + forward_x * f + perp_x * p, sy + forward_y * f + perp_y * p)
-
-        # Two parallel arrows flanking the ship, pointing along the scan heading
-        for side in (-1, 1):
-            p = side * h
-            pygame.draw.line(self.screen, amber_color, pt(-h, p), pt(h, p), 2)
-            pygame.draw.lines(self.screen, amber_color, False,
-                              [pt(h - 8, p - side * 7), pt(h + 2, p), pt(h - 8, p + side * 7)], 2)
-
-        self.screen.set_clip(None)
-
-        # --- 2. Radar: baseline plus one clear heading arrow ---
-        center_x = radar_x + radar_size // 2
-        center_y = radar_y + radar_size // 2
-        radar_scale = radar_size / ui.RADAR_SCALE
-
-        radar_rect = pygame.Rect(radar_x, radar_y, radar_size, radar_size)
-        self.screen.set_clip(radar_rect)
-
-        radar_start = (center_x + (start_x - origin_x) * radar_scale,
-                       center_y + (start_y - origin_y) * radar_scale)
-        radar_end = (center_x + (end_x - origin_x) * radar_scale,
-                     center_y + (end_y - origin_y) * radar_scale)
-        pygame.draw.line(self.screen, orange_color, radar_start, radar_end, px(1))
-
-        # Large arrow from the ship to the radar edge, in the scan direction
-        arrow(center_x, center_y, radar_size * 0.12, px(8), px(5), amber_color, px(2))
-
-        self.screen.set_clip(None)
 
     # ------------------------------------------------------------------
     # Tactical map and after-action replay

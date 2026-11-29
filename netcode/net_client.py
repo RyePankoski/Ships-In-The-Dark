@@ -24,7 +24,6 @@ class NetClient:
         self.callsign = callsign  # what we'd like to be called; the server has the final say
 
         self.player_id = None
-        self.seed = None
         self.settings = WorldSettings()  # the world's parameters, as the server last said them
         self.rejected = False
 
@@ -39,6 +38,8 @@ class NetClient:
         # player_id -> callsign, and which version of it the server sent
         self.roster = {}
         self.roster_version = 0
+        self.ready_pids = set()  # pilots in the lobby who have readied up
+        self.ready = False  # our own READY UP light, sent to the server with each hello
 
         # Destroyed asteroid ids not yet handed to the game, and how many of the
         # server's list we have (told back to the server so it stops resending)
@@ -49,8 +50,8 @@ class NetClient:
         self.next_action_id = 1
         self.unacked_actions = []
 
-        # Which match the server is running. Bumps when it goes back to the lobby.
-        self.match = 0
+        # Which phase the server is in. Bumps on every launch and every return to the lobby.
+        self.phase = 0
         # Set when our game ends; we keep telling the server until it moves on
         self.match_over_pending = False
         self.since_report = HELLO_INTERVAL
@@ -71,7 +72,7 @@ class NetClient:
         # (in the lobby, or if the game stops sending for a moment)
         self.since_sent += dt
         if self.since_sent >= HELLO_INTERVAL:
-            self.send({'type': 'hello', 'callsign': self.callsign})
+            self.send({'type': 'hello', 'callsign': self.callsign, 'ready': self.ready})
 
         if self.match_over_pending:
             self.since_report += dt
@@ -87,7 +88,6 @@ class NetClient:
 
             if kind == 'welcome':
                 self.player_id = message['player_id']
-                self.seed = message['seed']
             elif kind == 'full':
                 self.rejected = True
             elif kind == 'state' and self.welcomed:
@@ -98,6 +98,11 @@ class NetClient:
         self.match_over_pending = True
         self.since_report = HELLO_INTERVAL
 
+    def set_ready(self, ready):
+        """Our READY UP light. Sent at once; the server's roster tells everyone else."""
+        self.ready = ready
+        self.send({'type': 'hello', 'callsign': self.callsign, 'ready': ready})
+
     def set_settings(self, settings):
         """Host only (the server ignores everyone else): ask for new world parameters in the lobby.
         Shown straight away; the server's next state confirms or corrects it."""
@@ -105,15 +110,14 @@ class NetClient:
         self.send({'type': 'settings', 'settings': settings.to_wire()})
 
     def receive_state(self, message):
-        match = message.get('match', 0)
-        if match < self.match:
-            return  # left over from a match that has already ended
+        phase = message.get('phase', 0)
+        if phase < self.phase:
+            return  # left over from a phase that has already ended
         if 'settings' in message:
             self.settings = WorldSettings.from_wire(message['settings'])
-        if match > self.match:
-            # A new match: its world, tick and asteroid log all start again
-            self.match = match
-            self.seed = message.get('seed', self.seed)
+        if phase > self.phase:
+            # A new phase: the tick, events and asteroid log all start again
+            self.phase = phase
             self.match_over_pending = False
             self.latest_tick = -1
             self.pending_events = []
@@ -132,7 +136,8 @@ class NetClient:
             version, entries = message['roster']
             if version > self.roster_version:
                 self.roster_version = version
-                self.roster = {pid: callsign for pid, callsign in entries}
+                self.roster = {pid: callsign for pid, callsign, _ in entries}
+                self.ready_pids = {pid for pid, _, ready in entries if ready}
 
         if 'dead' in message:
             start, *ids = message['dead']
@@ -179,6 +184,7 @@ class NetClient:
             'seq': self.input_seq,
             'move': command['move'],
             'laser_target': command['laser_target'],
+            'jammer': command['jammer'],
             'power': command['power'],
             'actions': self.unacked_actions,
         })
@@ -187,7 +193,7 @@ class NetClient:
         # Every packet tells the server what we already have, so it can stop resending
         message['rv'] = self.roster_version
         message['dk'] = self.dead_known
-        message['m'] = self.match
+        message['p'] = self.phase
         self.network.send(message, self.server_address)
         self.since_sent = 0
 
