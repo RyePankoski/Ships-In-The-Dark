@@ -10,7 +10,8 @@ The game works in multiplayer and all current functionality is multiplayer compl
 
 ### Diagram
 Its quite the monster I have built, so I have gone through it and diagrammed it. If you are interested, here is that diagram.
-<img width="1882" height="1145" alt="image" src="https://github.com/user-attachments/assets/a5543153-4407-4b03-9f53-54b6ce78265b" />
+<img width="1882" height="1213" alt="image" src="https://github.com/user-attachments/assets/dfb5a10c-675c-4fcb-935a-8d831fc9f5a7" />
+
 
 
 ## Features
