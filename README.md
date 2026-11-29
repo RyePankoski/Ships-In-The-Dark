@@ -10,7 +10,7 @@ The game works in multiplayer and all current functionality is multiplayer compl
 
 ### Diagram
 Its quite the monster I have built, so I have gone through it and diagrammed it. If you are interested, here is that diagram.
-<img width="1381" height="832" alt="ships_in_the_dark_diagram drawio" src="https://github.com/user-attachments/assets/aebaedd0-3c07-49dc-8f39-3d48bd99f161" />
+<img width="1882" height="1145" alt="image" src="https://github.com/user-attachments/assets/a5543153-4407-4b03-9f53-54b6ce78265b" />
 
 
 ## Features
