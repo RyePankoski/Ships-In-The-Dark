@@ -186,8 +186,8 @@ PORT = 27015
 # green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
 TEAMS = (1, 2, 3)
 TEAM_CHOICES = (None, *TEAMS)  # what the lobby TEAM button cycles through
-TICK_RATE = 30  # server simulation steps per second
-BROADCAST_RATE = 30
+TICK_RATE = 25  # server simulation steps per second
+BROADCAST_RATE = 25
 TICK_DT = 1 / TICK_RATE
   # server state snapshots sent per second (independent of the frame rate)
 REF_HZ = 60  # the frame rate the per-step ship handling constants were tuned at

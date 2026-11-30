@@ -195,4 +195,5 @@ class AudioManager:
     def set_master_volume(self, volume):
         self.master_volume = max(0.0, min(1.0, volume))
         for sound in self.sounds.values():
-            pygame.mixer.music.set_volume(self.master_volume)
+            sound.set_volume(self.master_volume)
+        pygame.mixer.music.set_volume(self.master_volume)
