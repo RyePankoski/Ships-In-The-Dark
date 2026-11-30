@@ -7,6 +7,7 @@ from config import theme
 from config.constants import REF_HZ
 
 
+
 def shutdown():
     pygame.quit()
     sys.exit()
@@ -16,19 +17,22 @@ def main():
     pygame.init()
     clock = pygame.time.Clock()
 
-    # size = 1920, 1080
+    size = 1920, 1080
     screen = pygame.display.set_mode()
     root = Root(screen)
 
     while True:
-        events = pygame.event.get()
         dt = clock.tick(REF_HZ) / 1000
+        events = pygame.event.get()
+
         for event in events:
             if event.type == pygame.QUIT:
                 shutdown()
             if event.type == pygame.KEYDOWN and event.key == theme.CRT_TOGGLE_KEY:
                 crt.toggle()
-        root.run_root(dt, events)
+
+        root.run_root(dt, events, clock.get_fps())
+
         if root.exit_requested:
             shutdown()
 

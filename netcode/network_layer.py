@@ -1,5 +1,6 @@
 import json
 import socket
+import zlib
 
 from config.constants import *
 
@@ -52,7 +53,8 @@ class NetworkLayer:
         if not self.socket:
             return
         try:
-            self.socket.sendto(json.dumps(message).encode(), address)
+            text = json.dumps(message, separators=(',', ':'))
+            self.socket.sendto(zlib.compress(text.encode(), 1), address)
         except OSError as e:
             print(f"Send to {address} failed: {e}")
 
@@ -68,8 +70,12 @@ class NetworkLayer:
                 print(f"Socket error: {e}")
                 break
             try:
-                message = json.loads(data.decode())
-            except ValueError:
+
+                unpacker = zlib.decompressobj()
+                raw = unpacker.decompress(data, MAX_MESSAGE_BYTES)
+                message = json.loads(raw.decode())
+
+            except (zlib.error, ValueError):
                 continue
             if isinstance(message, dict):
                 messages.append((message, address))

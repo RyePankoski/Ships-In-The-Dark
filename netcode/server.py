@@ -141,23 +141,29 @@ class Server:
         print(f"[SERVER] Match over, back to lobby (phase {self.phase})")
 
     def run(self, dt):
-
         for message, address in self.network.receive_all():
             self.handle_message(message, address)
         self.drop_silent_players()
 
         if self.started:
-            self.accumulator += dt
-            steps = 0
-            while self.accumulator >= TICK_DT and steps < MAX_STEPS_PER_RUN:
-                self.step()
-                self.accumulator -= TICK_DT
-                steps += 1
-            if steps == MAX_STEPS_PER_RUN:
-                self.accumulator = 0.0  # we fell badly behind; don't try to catch up
+            self.run_match(dt)
+        else:
+            self.run_lobby(dt)
 
-        # Snapshots go out at BROADCAST_RATE, not every frame; the timer is separate
-        # from the simulation accumulator so the two don't interfere.
+    def run_match(self, dt):
+        self.accumulator += dt
+        steps = 0
+        while self.accumulator >= TICK_DT and steps < MAX_STEPS_PER_RUN:
+            self.step()
+            self.accumulator -= TICK_DT
+            steps += 1
+
+        if steps == MAX_STEPS_PER_RUN:
+            self.accumulator = 0.0
+        if steps > 0:
+            self.broadcast()
+
+    def run_lobby(self, dt):
         self.broadcast_timer += dt
         if self.broadcast_timer >= BROADCAST_DT:
             self.broadcast_timer %= BROADCAST_DT
@@ -175,8 +181,7 @@ class Server:
                     return
                 slot = self.add_player(address)
             self.heard_from(slot, message)
-            # Callsigns are settled in the lobby; once flying, you are who you are
-            # (but someone joining mid-game still gets the one they came with)
+
             if (new or not self.started) and message.get('callsign') != slot.wanted_callsign:
                 slot.wanted_callsign = message.get('callsign')
                 self.set_callsign(slot, slot.wanted_callsign)
@@ -184,7 +189,6 @@ class Server:
                 self.set_ready(slot, bool(message.get('ready', False)))
                 if 'team' in message:  # older clients don't send one and mustn't clear it
                     self.set_team(slot, message['team'])
-            # Resent every time, in case the first welcome got lost
             self.network.send({'type': 'welcome', 'player_id': slot.player_id}, address)
 
         elif kind == 'input' and slot is not None:

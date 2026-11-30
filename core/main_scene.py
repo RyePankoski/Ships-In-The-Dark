@@ -234,6 +234,9 @@ class MainScene:
 
         if keys[pygame.K_LCTRL]:
             self._chaff(dt)
+            self.shared_references.sfx('deploy_chaff')
+        else:
+            self.shared_references.stop_sfx('deploy_chaff')
 
         # When the player clicks on a button on their screen
         for action in clicks:
@@ -361,6 +364,7 @@ class MainScene:
         audio.play_while('ftl_jumping', self.ftl_traveling)
         audio.play_while('ftl_arrival', self.ftl_arriving)
         audio.play_while('enemy_on_laser', self.laser_assessor.see_enemy)
+        audio.play_while('jammer', self.jammer.on)
 
         # Not stopped when it turns false, so the warning finishes
         if ship.low_fuel and not ship.fuel_acknowledge:
@@ -691,7 +695,6 @@ class MainScene:
             self.audio_manager.play_sfx('deploy_decoy')
 
     def _chaff(self, dt):
-
         if not self.chaff_timer.is_running():
             self.chaff_timer.start(0.2)
 

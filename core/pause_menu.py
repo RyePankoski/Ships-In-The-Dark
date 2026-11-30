@@ -54,6 +54,7 @@ class PauseMenu:
             ("WEAPONS", [
                 ("SPACE", "FIRE MISSILE"),
                 ("R-ALT", "DEPLOY DECOY"),
+                ("L-CTRL", "DROP CHAFF (HOLD)"),
                 ("- =", "CLOAK DOWN / UP"),
                 ("Z", "SILENT (ALL FUEL OFF)"),
             ]),
@@ -98,6 +99,7 @@ class PauseMenu:
 
         ("MISSILES", MISSILE_MANUAL.upper()),
         ("DECOY", DECOY_MANUAL.upper()),
+        ("CHAFF", CHAFF_MANUAL.upper()),
         ("ASTEROIDS", ASTEROID_MANUAL.upper()),
 
         ("RADAR", RADAR_MANUAL.upper()),

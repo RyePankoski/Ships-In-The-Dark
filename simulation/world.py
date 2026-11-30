@@ -161,13 +161,8 @@ class World:
         if x is None or y is None:
             for _ in range(attempts):
                 x, y = self.random_clear_ship_spot()
-
-                if len(self.ships) > 0:
-                    for ship in self.ships:
-                        if squared_distance((x, y), ship.center) > 3000 ** 2:
-                            break
-        else:
-            x, y = self.random_clear_ship_spot()
+                if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
+                    break
 
         ship = Ship(x, y, player_id=player_id, is_ai=is_ai)
 
@@ -250,7 +245,7 @@ class World:
 
     def shake_lock(self, ship):
         for missile in self.missiles:
-            if missile.target is None:
+            if not isinstance(missile.target, Ship):
                 continue
 
             if missile.target.player_id == ship.player_id:
@@ -294,7 +289,6 @@ class World:
                 chaff = Chaff(ship.rect.center[0], ship.rect.center[1], ship.dir_x, ship.dir_y, ship.speed)
                 chaff.net_id = self.new_id()
                 self.chaff_list.append(chaff)
-
                 self.shake_lock(ship)
 
 

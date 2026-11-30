@@ -1,5 +1,6 @@
 import pygame
 
+from asset_handlers import fonts
 from utility.input import key_pressed
 from asset_handlers.crt import crt
 from .client import Client
@@ -14,7 +15,7 @@ class Root:
         self.screen = screen
         self.draw = DrawUI(screen)
         self.audio = AudioManager()
-        self.client = Client(screen, self.draw, self.audio)
+        self.client = Client(self.screen, self.draw, self.audio)
         self.splashing = False
         self.splash_screen_timer = 0
 
@@ -22,7 +23,8 @@ class Root:
     def exit_requested(self):
         return self.client.exit_requested
 
-    def run_root(self, dt, events=()):
+    def run_root(self, dt, events=(), fps=0.0):
+
         self.screen.fill((0, 0, 0))
 
         if self.splashing:
@@ -31,13 +33,18 @@ class Root:
             return
 
         crt.apply(self.screen)
+        label = fonts.font(20).render(f"{fps:.0f} FPS", True, (255, 255, 0), (0, 0, 0))
+        self.screen.blit(label, (10, 10))
         pygame.display.flip()
 
     def splash(self, dt, events=()):
         self.splash_screen_timer += dt
+
+
         if self.splash_screen_timer > SPLASH_SCREEN_DURATION:
             if key_pressed(events, pygame.K_RETURN):
                 self.splashing = False
                 self.audio.play_sfx('keyboard_clack')
 
         self.draw.draw_splash_screen(self.splashing, self.splash_screen_timer)
+

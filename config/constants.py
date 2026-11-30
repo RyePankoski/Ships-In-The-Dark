@@ -32,7 +32,8 @@ BRAKE_DRAG = 1.0  # per second while braking (tab)
 SHIP_MAX_FUEL = 501
 SHIP_MAX_HEALTH = 100
 LOW_FUEL_FRACTION = 0.1  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
-BLINK_FUEL_THRESHOLD = 50  # blink drive needs more fuel than this to start a jump
+BLINK_FUEL_THRESHOLD = 50 # blink drive needs more fuel than this to start a jump
+FUEL_RATE = 20/45
 
 # ---------------------------------------------------------------------------
 # After-action replay
@@ -178,14 +179,17 @@ SINGLE_PLAYER_ENEMY_SPAWN = (500, 600)
 # ---------------------------------------------------------------------------
 # Networking and timing
 # ---------------------------------------------------------------------------
+
+MAX_MESSAGE_BYTES = 65536
 PORT = 27015
 # Team numbers a pilot can pick in the lobby. A team only changes the compass and the
 # green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
 TEAMS = (1, 2, 3)
 TEAM_CHOICES = (None, *TEAMS)  # what the lobby TEAM button cycles through
-TICK_RATE = 20  # server simulation steps per second
+TICK_RATE = 30  # server simulation steps per second
+BROADCAST_RATE = 30
 TICK_DT = 1 / TICK_RATE
-BROADCAST_RATE = 20  # server state snapshots sent per second (independent of the frame rate)
+  # server state snapshots sent per second (independent of the frame rate)
 REF_HZ = 60  # the frame rate the per-step ship handling constants were tuned at
 
 # Client-side prediction (see simulation/snapshot.py)

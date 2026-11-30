@@ -195,7 +195,7 @@ class Ship(DirectionSteered):
         if self.jamming:
             self.current_draw += JAMMING_DRAW
 
-        use = self.current_draw / 45 * dt * TICK_RATE
+        use = self.current_draw * FUEL_RATE * dt
         self.fuel -= use
 
     def on_radar_ping(self, angle):

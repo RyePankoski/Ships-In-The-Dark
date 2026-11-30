@@ -21,95 +21,98 @@ class AudioManager:
         self.master_volume = 0.2
         self.current_ambience = None
 
-        self._load_all_sounds(assets_path or asset_dir())
+        self.assets_path = assets_path or asset_dir()
+        self._load_all_sounds(self.assets_path)
         self._assign_channels()
 
         self.ambience_channel = pygame.mixer.Channel(self.AMBIENCE_CHANNEL)
 
     def stop_all(self):
         """Immediately cut all audio -- every SFX channel and ambience."""
-        pygame.mixer.stop()
+        pygame.mixer.music.stop()
         self.current_ambience = None
 
     def _load_all_sounds(self, assets_path):
         sound_files = {
             # Ambience & music
-            'ambience': 'sounds/ambience2.wav',
-            'startup_theme': 'sounds/startup_theme.wav',
+            'ambience': 'sounds/ambience2.ogg',
+            'startup_theme': 'sounds/startup_theme.ogg',
 
             # Ship movement & FTL / blink
-            'thrust': 'sounds/thrust.wav',
-            'ftl_jumping': 'sounds/ftl_jumping.wav',
-            'ftl_arrival': 'sounds/ftl_arrival.wav',
-            'blink': 'sounds/blink.wav',
-            'blink_arrival': 'sounds/blink_arrival.wav',
-            'inertial_dampener': 'sounds/inertial_dampener_toggle.wav',
+            'thrust': 'sounds/thrust.ogg',
+            'ftl_jumping': 'sounds/ftl_jumping.ogg',
+            'ftl_arrival': 'sounds/ftl_arrival.ogg',
+            'blink': 'sounds/blink.ogg',
+            'blink_arrival': 'sounds/blink_arrival.ogg',
+            'inertial_dampener': 'sounds/inertial_dampener_toggle.ogg',
 
             # Lasers
-            'laser': 'sounds/laser_toggle.wav',
-            'laser_dir_change': 'sounds/laser_dir_change.wav',
-            'laser_warning': 'sounds/laser_warning.wav',
-            'laser_locked': 'sounds/laser_locked.wav',
-            'laser_turn_off': 'sounds/laser_turn_off.wav',
-            'laser_lock_lost': 'sounds/laser_lock_lost.mp3',
-            'material_scan': 'sounds/material_scanner.wav',
-            'material_scan_complete': 'sounds/material_scan_complete.wav',
-            'scan_interrupt': 'sounds/scan_interrupt.wav',
-            'mining_laser': 'sounds/mining_laser.wav',
-            'enemy_on_laser': 'sounds/enemy_on_laser.wav',
+            'laser': 'sounds/laser_toggle.ogg',
+            'laser_dir_change': 'sounds/laser_dir_change.ogg',
+            'laser_warning': 'sounds/laser_warning.ogg',
+            'laser_locked': 'sounds/laser_locked.ogg',
+            'laser_turn_off': 'sounds/laser_turn_off.ogg',
+            'laser_lock_lost': 'sounds/laser_lock_lost.ogg',
+            'material_scan': 'sounds/material_scanner.ogg',
+            'material_scan_complete': 'sounds/material_scan_complete.ogg',
+            'scan_interrupt': 'sounds/scan_interrupt.ogg',
+            'mining_laser': 'sounds/mining_laser.ogg',
+            'enemy_on_laser': 'sounds/enemy_on_laser.ogg',
 
             # DFS scanner
-            'dfs_toggle': 'sounds/dfs_toggle.wav',
-            'dfs_scan': 'sounds/dfs_scan.wav',
-            'dfs_dir_change': 'sounds/dfs_dir_change.wav',
-            'dfs_scan_warning': 'sounds/dfs_scan_warning.wav',
-            'dfs_hum': 'sounds/dfs_hum.wav',
+            'dfs_toggle': 'sounds/dfs_toggle.ogg',
+            'dfs_scan': 'sounds/dfs_scan.ogg',
+            'dfs_dir_change': 'sounds/dfs_dir_change.ogg',
+            'dfs_scan_warning': 'sounds/dfs_scan_warning.ogg',
+            'dfs_hum': 'sounds/dfs_hum.ogg',
 
             # Missiles, radar & combat
-            'fire_missile': 'sounds/fire_missile.wav',
-            'missile_en_route': 'sounds/missile_en_route.wav',
-            'enemy_missile_lock': 'sounds/enemy_missile_lock.wav',
-            'missile_contact': 'sounds/missile_contact.wav',
-            'deploy_decoy': 'sounds/deploy_decoy.wav',
-            'radar': 'sounds/radar.wav',
+            'fire_missile': 'sounds/fire_missile.ogg',
+            'missile_en_route': 'sounds/missile_en_route.ogg',
+            'enemy_missile_lock': 'sounds/enemy_missile_lock.ogg',
+            'missile_contact': 'sounds/missile_contact.ogg',
+            'deploy_decoy': 'sounds/deploy_decoy.ogg',
+            'radar': 'sounds/radar.ogg',
+            'jammer': 'sounds/jammer.ogg',
 
             # Map & map markers
-            'map_open': 'sounds/map_open.wav',
-            'map_close': 'sounds/map_close.wav',
-            'map_marker': 'sounds/map_marker.wav',
-            'map_marker_place': 'sounds/map_marker_place.wav',
-            'map_marker_delete': 'sounds/map_marker_delete.wav',
+            'map_open': 'sounds/map_open.ogg',
+            'map_close': 'sounds/map_close.ogg',
+            'map_marker': 'sounds/map_marker.ogg',
+            'map_marker_place': 'sounds/map_marker_place.ogg',
+            'map_marker_delete': 'sounds/map_marker_delete.ogg',
 
             # Warnings, damage & death
             # "Static Burst 2" by Silverillusionist for Asteroid Damage sfx
-            'catastrophic_warning': 'sounds/catastrophic_warning.mp3',
-            'pirate_warning': 'sounds/pirate_warning.wav',
-            'damage_taken': 'sounds/damage_taken.wav',
-            'asteroid_damage': 'sounds/asteroid_damage.wav',
-            'low_health': 'sounds/low_health.wav',
-            'death_screen': 'sounds/death_screen.wav',
-            'low_fuel': 'sounds/low_fuel.wav',
-            'blink_denied': 'sounds/blink_denied.wav',
-            'player_hit_by_missile': 'sounds/player_hit_by_missile.wav',
-            'dfs_scanned_warning': 'sounds/dfs_scanned_warning.wav',
+            'catastrophic_warning': 'sounds/catastrophic_warning.ogg',
+            'pirate_warning': 'sounds/pirate_warning.ogg',
+            'damage_taken': 'sounds/damage_taken.ogg',
+            'asteroid_damage': 'sounds/asteroid_damage.ogg',
+            'low_health': 'sounds/low_health.ogg',
+            'death_screen': 'sounds/death_screen.ogg',
+            'low_fuel': 'sounds/low_fuel.ogg',
+            'blink_denied': 'sounds/blink_denied.ogg',
+            'player_hit_by_missile': 'sounds/player_hit_by_missile.ogg',
+            'dfs_scanned_warning': 'sounds/dfs_scanned_warning.ogg',
 
             # UI
             # "Glitch (Faulty Core) 9" by Dylan Kelk/SilverIllusionist for fuel acknowledge
-            'retro_beep': 'sounds/retro_beep.wav',
-            'close_range_toggle': 'sounds/close_range_toggle.wav',
-            'cancel': 'sounds/cancel.wav',
-            'typing_click': 'sounds/typing_click.wav',
-            'pause': 'sounds/pause.wav',
-            'resume': 'sounds/resume.wav',
-            'fuel_fault_acknowledge': 'sounds/fuel_fault_acknowledge.wav',
-            'enemy_ship_destroyed': 'sounds/enemy_ship_destroyed.wav',
-            'tutorial_proceed': 'sounds/tutorial_proceed.wav',
+            'retro_beep': 'sounds/retro_beep.ogg',
+            'close_range_toggle': 'sounds/close_range_toggle.ogg',
+            'cancel': 'sounds/cancel.ogg',
+            'typing_click': 'sounds/typing_click.ogg',
+            'pause': 'sounds/pause.ogg',
+            'resume': 'sounds/resume.ogg',
+            'fuel_fault_acknowledge': 'sounds/fuel_fault_acknowledge.ogg',
+            'enemy_ship_destroyed': 'sounds/enemy_ship_destroyed.ogg',
+            'tutorial_proceed': 'sounds/tutorial_proceed.ogg',
 
             # Misc
-            'keyboard_clack': 'sounds/keyboard_clack.wav',
-            'startup': 'sounds/startup.wav',
-            'tutorial_splash': 'sounds/tutorial_splash.wav',
-            'tutorial_complete': 'sounds/tutorial_complete.wav'
+            'keyboard_clack': 'sounds/keyboard_clack.ogg',
+            'startup': 'sounds/startup.ogg',
+            'tutorial_splash': 'sounds/tutorial_splash.ogg',
+            'tutorial_complete': 'sounds/tutorial_complete.ogg',
+            'deploy_chaff': 'sounds/deploy_chaff.ogg',
         }
 
         for name, filename in sound_files.items():
@@ -192,4 +195,4 @@ class AudioManager:
     def set_master_volume(self, volume):
         self.master_volume = max(0.0, min(1.0, volume))
         for sound in self.sounds.values():
-            sound.set_volume(self.master_volume)
+            pygame.mixer.music.set_volume(self.master_volume)

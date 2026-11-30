@@ -216,6 +216,7 @@ class PlayScreen(Screen):
         session = self.session
         net = session.net
         scene = self.scene
+
         if net:
             if net.timed_out:
                 return 'lost'
@@ -244,11 +245,15 @@ class PlayScreen(Screen):
         if net:
             world_events += net.take_events()
         scene.handle_world_events(world_events)
+
+
+        if net:
+            net.send_command(scene.last_command)
+
         scene.draw()
 
         if self.tutorial:
             self.tutorial.run_tutorial(events, dt)
 
-        if net:
-            net.send_command(scene.last_command)
+
         return None
