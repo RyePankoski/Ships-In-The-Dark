@@ -1,10 +1,17 @@
 import pygame
 from config.constants import CALLSIGN_CHARS, CALLSIGN_MAX
-
+import win32clipboard
 
 
 def key_pressed(events, *keys):
     return any(event.type == pygame.KEYDOWN and event.key in keys for event in events)
+
+
+def copy_paste():
+    win32clipboard.OpenClipboard()
+    data = win32clipboard.GetClipboardData()
+    win32clipboard.CloseClipboard()
+    return data
 
 
 def key_held(*keys):
@@ -16,6 +23,7 @@ def held_movement():
     return {'up': key_held(pygame.K_w), 'down': key_held(pygame.K_s),
             'left': key_held(pygame.K_a), 'right': key_held(pygame.K_d),
             'left_shift': key_held(pygame.K_LSHIFT), 'tab': key_held(pygame.K_TAB)}
+
 
 def clean_callsign(text):
     """Upper case, letters/digits/dashes only, at most CALLSIGN_MAX long."""

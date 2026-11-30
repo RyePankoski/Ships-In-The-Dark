@@ -20,7 +20,7 @@ class Client:
         self.ip_screen = IpScreen(*args)
         self.lobby_screen = LobbyScreen(*args)
         self.settings_screen = WorldSettingsScreen(*args)
-        self.tutorl_screen = None
+        self.tutorial_screen = None
         self.play_screen = None  # a PlayScreen, built per game
         self.active = self.menu_screen
         self.tutorial = False

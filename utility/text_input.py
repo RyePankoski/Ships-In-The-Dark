@@ -1,4 +1,5 @@
 import pygame
+from utility.input import copy_paste
 
 
 def blink_cursor():
@@ -8,6 +9,18 @@ def blink_cursor():
 def edit_text(events, text, allowed, max_len, on_type=None):
     """Apply this frame's typing to `text`: backspace, plus characters `allowed` accepts.
     `on_type` is called (no args) for each accepted keystroke."""
+
+    # Handle copy-paste
+    keys = pygame.key.get_pressed()
+    if keys[pygame.K_LCTRL] and keys[pygame.K_v]:
+        data = copy_paste()
+        for c in data:
+            if allowed(c):
+                continue
+            else:
+                return "[INVALID ENTRY, RETRY]"
+        return data
+
     for event in events:
         if event.type != pygame.KEYDOWN:
             continue
