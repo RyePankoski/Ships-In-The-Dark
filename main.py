@@ -16,9 +16,8 @@ def main():
     pygame.init()
     clock = pygame.time.Clock()
 
-    size = pygame.display.get_desktop_sizes()[1]
     # size = 1920, 1080
-    screen = pygame.display.set_mode(size)
+    screen = pygame.display.set_mode()
     root = Root(screen)
 
     while True:

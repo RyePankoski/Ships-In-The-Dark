@@ -88,7 +88,7 @@ LASER_DWELL_TIME = 0.4
 # ---------------------------------------------------------------------------
 HALF_WIDTH = 10  # jammer: degrees either side of `angle`
 JAMMING_RANGE = 2500  # jammer reach
-JAMMING_VISIBILITY_FACTOR = 100
+JAMMING_VISIBILITY_FACTOR = 25
 SPRITE_RANDOM_OFFSET = 100
 
 # ---------------------------------------------------------------------------
@@ -171,7 +171,7 @@ SINGLE_PLAYER_ENEMY_SPAWN = (500, 600)
 PORT = 27015
 # Team numbers a pilot can pick in the lobby. A team only changes the compass and the
 # green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
-TEAMS = (1, 2)
+TEAMS = (1, 2, 3)
 TEAM_CHOICES = (None, *TEAMS)  # what the lobby TEAM button cycles through
 TICK_RATE = 20  # server simulation steps per second
 TICK_DT = 1 / TICK_RATE

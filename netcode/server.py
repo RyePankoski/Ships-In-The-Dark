@@ -182,7 +182,7 @@ class Server:
                 self.set_callsign(slot, slot.wanted_callsign)
             if not self.started:
                 self.set_ready(slot, bool(message.get('ready', False)))
-                if 'team' in message:  # older clients don't send one, and mustn't clear it
+                if 'team' in message:  # older clients don't send one and mustn't clear it
                     self.set_team(slot, message['team'])
             # Resent every time, in case the first welcome got lost
             self.network.send({'type': 'welcome', 'player_id': slot.player_id}, address)
