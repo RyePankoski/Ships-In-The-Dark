@@ -51,6 +51,8 @@ class BlinkDrive(Instrument):
             self.charge.start(CHARGE_SECONDS)  # start() with no duration would reset it to 0
             self.ship.drop_lock = True  # a blink breaks any lock on us
             self.shared_references.sfx('blink')
+        else:
+            self.interrupt()
 
         if self.ship.fuel <= BLINK_FUEL_THRESHOLD:
             self.shared_references.sfx('blink_denied')

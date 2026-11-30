@@ -508,7 +508,7 @@ class DrawUI:
 
     # The flight lobby, in framed boxes: the pilot record and the pilots on the net on
     # top, the world parameters and the command buttons below, status along the bottom.
-    # `roster` is [(player_id, callsign, ready)] in order; `buttons` is [(label, key hint, action, enabled)],
+    # `roster` is [(player_id, callsign, ready, team)] in order; `buttons` is [(label, key hint, action, enabled)],
     # with an optional fifth item: a lit flag that shows the button as [READY] / [NOT READY].
     def draw_lobby_screen(self, callsign, your_id, roster, settings_lines, status_lines, buttons, show=True):
         if not show:
@@ -576,14 +576,17 @@ class DrawUI:
         step = small_font.get_height() + px(22)
         capacity = max(0, (roster_box.bottom - pad - top) // step)
         shown = roster if len(roster) <= capacity else roster[:max(0, capacity - 1)]
-        for i, (player_id, name, ready) in enumerate(shown):
+        for i, (player_id, name, ready, team) in enumerate(shown):
             r = pygame.Rect(roster_box.left + pad, top + i * step, roster_box.width - 2 * pad, step - px(8))
             mine = player_id == your_id
             self._frame(r, theme.GREEN if mine else theme.AMBER_FAINT, fill=None, tick=6, width=1)
             pid = small_font.render(f"{player_id:02d}", True, HEAD)
             self.screen.blit(pid, pid.get_rect(midleft=(r.left + px(18), r.centery)))
             name_surf = small_font.render(name, True, LOG_HOT if mine else LOG)
-            self.screen.blit(name_surf, name_surf.get_rect(midleft=(r.left + px(84), r.centery)))
+            name_rect = name_surf.get_rect(midleft=(r.left + px(84), r.centery))
+            self.screen.blit(name_surf, name_rect)
+            team_tag = small_font.render(f"TEAM {team}" if team else "NO TEAM", True, HEAD)
+            self.screen.blit(team_tag, team_tag.get_rect(midleft=(name_rect.right + px(18), r.centery)))
             right = r.right - px(18)
             if mine:
                 tag = small_font.render("< YOU", True, LOG_HOT)
@@ -948,15 +951,12 @@ class DrawUI:
     # ------------------------------------------------------------------
 
     # The HUD once our own ship is gone: the same panels and readouts, in the error
-    # state. Values read as dashes and the boxes are red. The only live controls are
-    # watching another pilot and leaving.
+    # state. Values read as dashes and the boxes are red. The camera is free (MainScene
+    # pans and zooms it); the only live control here is leaving.
     #
-    # callsign: our own (lost) pilot name. watched: the pilot the camera is on.
-    # number, total: which living pilot we're watching, out of how many.
+    # callsign: our own (lost) pilot name. zoom: the free camera's zoom, 1.0 is the flight window's scale.
     # options: [(action, label, key hint), ...] as for draw_options.
-    def draw_spectate_hud(self, callsign, watched, number, total, options, show=True):
-        if not show:
-            return
+    def draw_spectate_hud(self, callsign, zoom, options):
         ERR = theme.RED
         ERR_DIM = theme.RED_DIM
         ERR_BRIGHT = theme.RED_BRIGHT
@@ -977,22 +977,21 @@ class DrawUI:
             self.screen.blit(small.render(value, True, ERR), (value_x, y))
             y += small.get_height() + px(4)
 
-        # Signal relay: the pilot we are watching, with PREV / NEXT
+        # Camera: no feed, so the view is ours to move. The controls are listed underneath.
         radar_x, radar_y, radar_size = self._get_radar_bounds()
         top = self._get_panel_rects()[0]
         relay = pygame.Rect(rect.right + px(24), rect.top,
                             max(px(160), radar_x - px(24) - (rect.right + px(24))), rect.height)
         self._frame(relay, ERR)
-        self._box_title(relay, "SIGNAL RELAY", ERR)
-        self.screen.blit(small.render(f"WATCHING {number:02d} OF {total:02d}", True, ERR_DIM),
+        self._box_title(relay, "CAMERA // DETACHED", ERR)
+        self.screen.blit(small.render(f"ZOOM {round(zoom * 100):03d}%", True, ERR_DIM),
                          (relay.left + pad, relay.top + px(34)))
-        self.screen.blit(ui_font(26).render(watched, True, theme.GREEN),
+        self.screen.blit(ui_font(26).render("FREE VIEW", True, ERR_BRIGHT),
                          (relay.left + pad, relay.top + px(34) + small.get_height() + px(4)))
-        bh = px(34)
-        bw = (relay.width - 2 * pad - px(10)) // 2
-        by = relay.bottom - px(16) - bh
-        self._button((relay.left + pad, by, bw, bh), "< PREV", 'spectate_prev', enabled=total > 1)
-        self._button((relay.left + pad + bw + px(10), by, bw, bh), "NEXT >", 'spectate_next', enabled=total > 1)
+        hint_y = relay.bottom - px(16) - 2 * small.get_height() - px(4)
+        for hint in ("PAN   WASD / ARROWS", "ZOOM  WHEEL / - ="):
+            self.screen.blit(small.render(hint, True, ERR_DIM), (relay.left + pad, hint_y))
+            hint_y += small.get_height() + px(4)
 
         # Power: where the fuel and draw readouts would be
         power = pygame.Rect(radar_x, top.top + px(22), radar_size, top.height - px(44))
@@ -1700,6 +1699,50 @@ class DrawUI:
             lines.append(current)
         return lines
 
+    # Team compass in the top-right of the flight window: one arrow per living teammate,
+    # nose-up, labelled with their callsign. Direction only: no range, no lock.
+    def draw_team_compass(self, player_ship, ships, callsigns, show=True):
+        if not show:
+            return
+        allies = [ship for ship in ships if ship.ally and ship.alive]
+        # In the top strip, in the gap between the pilot ID plate and the radar column
+        strip = self._get_panel_rects()[0]
+        gap_left = self._callsign_rect().right + px(24)
+        gap_right = self._get_radar_bounds()[0] - px(24)
+        width = min(px(290), gap_right - gap_left)
+        box = pygame.Rect(0, 0, width, strip.height - px(40))
+        box.center = ((gap_left + gap_right) // 2, strip.centery)
+        self._frame(box, theme.AMBER_DIM, fill=theme.BG, tick=8, width=1)
+        self._titled_box(box, "TEAM")
+
+        cx, cy = box.centerx, box.centery + px(16)
+        ring = px(50)
+        label_font = ui_font(18)
+        pygame.draw.circle(self.screen, theme.AMBER_FAINT, (cx, cy), ring, 1)
+        # Fixed to the world: the top of the panel is the world's top edge, whichever way the ship faces
+        north = label_font.render("N", True, theme.AMBER_DIM)
+        self.screen.blit(north, north.get_rect(center=(cx, cy - ring - px(14))))
+        # Off state: no allies, so the ring stays dim and the panel says so
+        if not allies:
+            off = ui_font(15).render("NO TEAMMATES", True, theme.AMBER_DIM)
+            self.screen.blit(off, off.get_rect(center=(cx, cy)))
+            return
+        for ally in allies:
+            dx = ally.rect.centerx - player_ship.rect.centerx
+            dy = ally.rect.centery - player_ship.rect.centery
+            dist = math.hypot(dx, dy)
+            if dist == 0:
+                continue
+            ux, uy = dx / dist, dy / dist
+            # World y grows downward, as on screen, so the direction maps straight onto the panel
+            tip = (cx + ux * ring, cy + uy * ring)
+            pygame.draw.line(self.screen, theme.GREEN, (cx, cy), tip, 2)
+            pygame.draw.circle(self.screen, theme.GREEN, (round(tip[0]), round(tip[1])), px(4))
+            name = callsigns.get(ally.player_id, f"PILOT-{ally.player_id:02d}")
+            label = label_font.render(name, True, theme.GREEN)
+            label_pos = (cx + ux * (ring + px(18)), cy + uy * (ring + px(18)))
+            self.screen.blit(label, label.get_rect(center=(round(label_pos[0]), round(label_pos[1]))))
+
     # Banner at the top of the flight window confirming a missile reached its contact.
     # Hard flicker as the hit registers, steady, then it stutters out over the last third.
     def draw_missile_contact(self, time_left, duration=1.5, show=True):
@@ -2069,7 +2112,8 @@ class DrawUI:
         self.screen.blit(ring, (ex - 20, ey - 20))
 
         label = ui_legacy_font(k.FONT_SIZE_SCAN_BODY).render(f"{rock.material.upper()} {progress * 100:.0f}%", True, theme.RED_BRIGHT)
-        label_rect = label.get_rect(midleft=(ex + rock.size * VIEW_ZOOM + px(8), ey))
+        rock_radius = rock.size if rock.kind == 'asteroid' else 100  # a ship's rect is 200 wide
+        label_rect = label.get_rect(midleft=(ex + rock_radius * VIEW_ZOOM + px(8), ey))
         label_rect.clamp_ip(viewport)
         pygame.draw.rect(self.screen, theme.BG, label_rect.inflate(px(6), px(2)))
         self.screen.blit(label, label_rect)

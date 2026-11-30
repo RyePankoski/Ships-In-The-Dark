@@ -6,6 +6,8 @@
 # Flight window
 # ---------------------------------------------------------------------------
 VIEW_ZOOM = 0.8  # screen pixels per world unit in the flight window; smaller shows more space
+SPECTATE_PAN_SPEED = 900  # world units per second the free camera moves at full zoom
+SPECTATE_MIN_ZOOM = 0.5  # the free camera can zoom out to half the flight window's scale
 
 # ---------------------------------------------------------------------------
 # Ship handling
@@ -141,9 +143,10 @@ MINING_RANGE = 200  # center to center, world units
 MINING_TIME = 8.0  # seconds of beam on one rock
 MINING_FUEL_YIELD = SHIP_MAX_FUEL / 2  # fuel from an icy rock
 MINING_MISSILE_YIELD = 1
-MINING_DECOY_YIELD = 1 # missiles from a metallic rock
+MINING_DECOY_YIELD = 1  # missiles from a metallic rock
+
 # What each mine able material pays out. Anything not listed can't be mined.
-MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull']}
+MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel']}
 
 # ---------------------------------------------------------------------------
 # World
@@ -166,6 +169,10 @@ SINGLE_PLAYER_ENEMY_SPAWN = (500, 600)
 # Networking and timing
 # ---------------------------------------------------------------------------
 PORT = 27015
+# Team numbers a pilot can pick in the lobby. A team only changes the compass and the
+# green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
+TEAMS = (1, 2)
+TEAM_CHOICES = (None, *TEAMS)  # what the lobby TEAM button cycles through
 TICK_RATE = 20  # server simulation steps per second
 TICK_DT = 1 / TICK_RATE
 BROADCAST_RATE = 20  # server state snapshots sent per second (independent of the frame rate)

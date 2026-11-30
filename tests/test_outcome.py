@@ -60,3 +60,30 @@ def test_each_pilot_gets_their_own_outcome():
 
     assert world.outcome_for(1) == 'won'
     assert world.outcome_for(2) == 'dead'
+
+
+def test_won_when_every_enemy_is_gone_even_with_a_teammate_flying():
+    world = _world_with_pilots(1, 2, 3)
+    teams = {1: 1, 2: 1, 3: 2}
+    world.get_ship(3).alive = False
+
+    assert world.outcome_for(1, teams) == 'won'
+    assert world.outcome_for(2, teams) == 'won'
+
+
+def test_playing_while_an_enemy_flies_even_if_teammates_are_gone():
+    world = _world_with_pilots(1, 2, 3)
+    teams = {1: 1, 2: 1, 3: 2}
+    world.get_ship(2).alive = False
+
+    assert world.outcome_for(1, teams) == 'playing'
+
+
+def test_pilots_with_no_team_are_each_others_enemies():
+    world = _world_with_pilots(1, 2, 3)
+    teams = {1: None, 2: None, 3: None}
+    world.get_ship(2).alive = False
+
+    assert world.outcome_for(1, teams) == 'playing'
+    world.get_ship(3).alive = False
+    assert world.outcome_for(1, teams) == 'won'

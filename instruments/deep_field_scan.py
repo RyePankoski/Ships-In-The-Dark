@@ -96,5 +96,7 @@ class DeepFieldScan(Instrument):
         either way. None if nothing of that sort is moving."""
         for distance, contact in in_sweep:
             if contact.kind in REPORTED_KINDS and contact.moving:
+                if not contact.alive:
+                    return None
                 return distance * (1 + random.uniform(-RANGE_ERROR, RANGE_ERROR))
         return None

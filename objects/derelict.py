@@ -7,7 +7,7 @@ from utility.paths import asset_dir
 
 class Derelict(WorldObject):
     kind = 'derelict'
-    material = 'advanced_composite'
+    material = 'advanced_composite_type_p'
 
     def __init__(self, x, y, angle):
         self.pos_x = x

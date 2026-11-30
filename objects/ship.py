@@ -9,60 +9,42 @@ from utility.timer import Timer
 
 class Ship(DirectionSteered):
     kind = 'ship'
-    material = 'metallic'
+    material = 'advanced_composite_type_n'
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False):
+        self.screen_width, self.screen_height = pygame.display.get_desktop_sizes()[0]
+
+        # State and identity
+        self.is_ai = is_ai
+        self.ally = False
+        self.player_id = player_id
+        self.alive = True
+        self.wreckage_alive = True
+        self.was_blinking = False  # blinking as record_flights saw its last frame
+
+        # Positional and movement
         self.pos_x = x
         self.pos_y = y
         self.dir_x = 0
         self.dir_y = 0
         self.speed = 0
-        self.is_ai = is_ai
-
-        self.player_id = player_id
-
         self.heading = 0
         self.turn_speed = 0.0
+        self.max_speed = SHIP_MAX_SPEED
+        self.braking = False  # tab held; drives the BRAKE readout (set from local input)
+        self.dampening = True
+
+        # Power draw flags / state flags
         self.turning = False
-
-        self.screen_width, self.screen_height = pygame.display.get_desktop_sizes()[0]
-        self.rect = pygame.Rect(self.pos_x, self.pos_y, 200, 200)
-
-        # Stealth related
-        self.radar_cross_section = 100
-
-        self.visibility = 0
-        self.health = SHIP_MAX_HEALTH
-
-        # Power related
-        self.fuel = SHIP_MAX_FUEL
-        self.current_draw = 0
-        self.fuel_acknowledge = False
-        self.low_fuel = False
         self.laser_on = False
-        # Mining beam: the switch is a power flag; target and progress are facts the
-        # world works out (see simulation/world.py: _step_mining).
         self.mining_on = False
-        self.mining_target = None  # net_id of the rock being mined
-        self.mining_progress = 0.0  # 0.0 to 1.0
-        self.prox_scan_on = False
         self.blinking = False
+        self.prox_scan_on = False
         self.deep_field_on = False
         self.radar_scan_on = False
         self.material_assessor_on = False
         self.range_bands_on = False
         self.jamming = True
-
-        self.max_speed = SHIP_MAX_SPEED
-        self.total_decoys = TOTAL_DECOYS
-
-        self.total_missiles = TOTAL_MISSILES
-        self.missile_cooling_down = False
-        self.missile_cooldown_timer = 0
-        self.missile_cooldown = 5
-
-        self.mining_vessel_sees_you = False
-        self.health_low = False
         self.thrusting = False
         self.retro_thrust = False
         self.rotate_left = False
@@ -70,37 +52,57 @@ class Ship(DirectionSteered):
         self.translate_left = False
         self.translate_right = False
         self.go_silent = False
+        self.health_low = False
+
+        # Power / Fuel specifics
+        self.fuel = SHIP_MAX_FUEL
+        self.current_draw = 0
+        self.fuel_acknowledge = False
+        self.low_fuel = False
+
+        # Ship contents
+        self.total_decoys = TOTAL_DECOYS
+        self.total_missiles = TOTAL_MISSILES
+
+        # Physical characteristics
+        self.health = SHIP_MAX_HEALTH
+        self.rect = pygame.Rect(self.pos_x, self.pos_y, 200, 200)
+        self.radar_cross_section = 100
+        self.visibility = 0
         self.cloaking_value = 0.0
         self.radiation_buildup = 0.0
         self.time_not_moving = 0.0
-
-        self.braking = False  # tab held; drives the BRAKE readout (set from local input)
-        self.dampening = True
-
-        self.painted = False  # someone else's laser is on this ship
-        self.jammed = False
-
-        self.alive = True
         self.repair_rate = 1
 
-        # Radar hits write here (see RadarSystem); purely informational.
-        self.enemy_radar_ping_coordinates = []
+        # Mining
+        self.mining_target = None  # net_id of the rock being mined
+        self.mining_progress = 0.0  # 0.0 to 1.0
 
-        self.took_damage = False
+        # Timer / Cooldown
+        self.missile_cooling_down = False
+        self.missile_cooldown_timer = 0
+        self.missile_cooldown = 5
+
         self.damage_timer = 0
         self.damage_cooldown = 0.2
         self.called_print = 0
 
-        self.position_record = []
-        self.position_record.append((self.pos_x, self.pos_y))
         self.record_position_timer = Timer()
         self.shrink_timer = Timer()
         self.shrink = 0
 
-        self.was_blinking = False  # blinking as record_flights saw its last frame
+        # Relationship to the world
+        self.mining_vessel_sees_you = False
+        self.painted = False  # someone else's laser is on this ship
+        self.jammed = False
+        self.took_damage = False
+        self.position_record = []
+        self.position_record.append((self.pos_x, self.pos_y))
+
+        # Instrument related
+        self.enemy_radar_ping_coordinates = []
 
     def run_ship(self, dt, width, height):
-
         self.calculate_draw_and_use_fuel(dt)
         self.cloak_fuel_clamp()
         self.calculate_visibility()

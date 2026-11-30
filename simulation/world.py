@@ -245,14 +245,19 @@ class World:
             return None
         return self.contacts.find(net_id)
 
-    def outcome_for(self, my_id):
-        """'dead' if my ship is gone, 'won' if there were other pilots and none are left
-        flying, otherwise 'playing'. Dead wins over won when both are true."""
+    # 'dead' if my ship is gone; 'won' if there were other pilots and no enemy is still flying;
+    # otherwise 'playing'. Dead wins over won. teams is {player_id: team} from the server; a pilot
+    # with no team (or no teams given) has every other pilot as an enemy.
+    def outcome_for(self, my_id, teams=None):
+        teams = teams or {}
         mine = self.get_ship(my_id)
         if mine is None or not mine.alive:
             return 'dead'
+        my_team = teams.get(my_id)
         others = [ship for ship in self.ships if ship.player_id != my_id]
-        if others and not any(ship.alive for ship in others):
+        enemies_flying = [ship for ship in others
+                          if ship.alive and (my_team is None or teams.get(ship.player_id) != my_team)]
+        if others and not enemies_flying:
             return 'won'
         return 'playing'
 
@@ -333,13 +338,6 @@ class World:
                         and squared_distance(origin, ship.rect.center) < JAMMING_RANGE ** 2):
                     ship.jammed = True
 
-    def _step_ships(self, dt):
-        for ship in self.ships:
-            if not ship.alive:
-                continue
-            ship.run_ship(dt, self.width, self.height)
-            self._die_on_asteroids(ship, announce=True)
-
     def _die_on_asteroids(self, ship, announce=False):
         for asteroid in self.asteroids.near(ship.rect.center[0], ship.rect.center[1]):
             if squared_distance(ship.rect.center, (asteroid.pos_x, asteroid.pos_y)) < asteroid.size ** 2:
@@ -374,6 +372,59 @@ class World:
         for decoy in self.decoys:
             decoy.ease_correction(dt)
 
+    # MINING
+    # ------------------------------------------------------------------------------------
+    def _start_mining(self, ship, target_id):
+        """Switch the beam on and lock it onto the rock, if the ship can mine it from here."""
+        rock = self.find(target_id)
+        if rock is None or not ship.alive or not _can_mine(ship, rock):
+            return
+        ship.mining_on = True
+        ship.mining_target = rock.net_id
+        ship.mining_progress = 0.0
+
+    def _step_mining(self, dt):
+        for ship in self.ships:
+            if not ship.alive or not ship.mining_on or ship.mining_target is None:
+                _drop_mining(ship)
+                continue
+
+            rock = self.find(ship.mining_target)
+            if rock is None or not _can_mine(ship, rock):
+                _drop_mining(ship)
+                continue
+
+            ship.mining_progress += dt / MINING_TIME
+            if ship.mining_progress >= 1.0:
+                self._finish_mining(ship, rock)
+                _drop_mining(ship)
+
+    def _finish_mining(self, ship, mineable_object):
+
+        if mineable_object.material == 'advanced_composite_type_n':
+            _refill_entirely(ship)
+        else:
+            for resource in MINING_YIELD[mineable_object.material]:
+                _give_yield(ship, resource)
+
+        mineable_object.alive = False
+        if hasattr(mineable_object, 'wreckage_alive'):
+            mineable_object.wreckage_alive = False
+
+        # _step_asteroids removes it and tells the clients
+        ship.mining_on = False  # the beam switches itself off once the rock is burned out
+        self.events.append(('mined', ship.player_id, mineable_object.material))
+
+    # STEPPERS
+    # --------------------------------------------------------------------------------------------------
+
+    def _step_ships(self, dt):
+        for ship in self.ships:
+            if not ship.alive:
+                continue
+            ship.run_ship(dt, self.width, self.height)
+            self._die_on_asteroids(ship, announce=True)
+
     def _step_missiles(self, dt):
         for missile in list(self.missiles):
             # We pass asteroids here for guidance, not targeting/removal.
@@ -405,40 +456,6 @@ class World:
         for ai in self.ai_list:
             for action in ai.run(dt, self.ships, self.asteroids, self.drones, self.bullets, self.lasers):
                 self.do_action(ai.ship, action)
-
-    def _step_mining(self, dt):
-        for ship in self.ships:
-            if not ship.alive or not ship.mining_on or ship.mining_target is None:
-                _drop_mining(ship)
-                continue
-
-            rock = self.find(ship.mining_target)
-            if rock is None or not _can_mine(ship, rock):
-                _drop_mining(ship)
-                continue
-
-            ship.mining_progress += dt / MINING_TIME
-            if ship.mining_progress >= 1.0:
-                self._finish_mining(ship, rock)
-                _drop_mining(ship)
-
-    def _start_mining(self, ship, target_id):
-        """Switch the beam on and lock it onto the rock, if the ship can mine it from here."""
-        rock = self.find(target_id)
-        if rock is None or not ship.alive or not _can_mine(ship, rock):
-            return
-        ship.mining_on = True
-        ship.mining_target = rock.net_id
-        ship.mining_progress = 0.0
-
-    def _finish_mining(self, ship, rock):
-
-        for resource in MINING_YIELD[rock.material]:
-            _give_yield(ship, resource)
-
-        rock.alive = False  # _step_asteroids removes it and tells the clients
-        ship.mining_on = False  # the beam switches itself off once the rock is burned out
-        self.events.append(('mined', ship.player_id, rock.material))
 
     def _step_asteroids(self):
         for asteroid in self.asteroids:
@@ -596,15 +613,31 @@ def _generate_asteroid_names(rng):
     return name
 
 
-def _can_mine(ship, rock):
-    if getattr(rock, 'kind', None) != 'asteroid' or not rock.alive:
+def _can_mine(ship, mineable_object):
+    # Reject things that aren't asteroids or ships.
+    if getattr(mineable_object, 'kind', None) != 'asteroid' and getattr(mineable_object, 'kind', None) != 'ship':
         return False
-    if rock.material not in MINING_YIELD:
+
+    # If it doesnt have a material in the yield, return.
+    if mineable_object.material not in MINING_YIELD:
         return False
+
+    # If the asteroid is not alive, return.
+    if isinstance(mineable_object, Asteroid):
+        if not mineable_object.alive:
+            return False
+
+    # If the ship has already been mined, return.
+    if isinstance(mineable_object, Ship):
+        if mineable_object.alive:
+            return False
+        if not mineable_object.wreckage_alive:
+            return False
+
     cx, cy = ship.center
-    if math.hypot(rock.pos_x - cx, rock.pos_y - cy) > MINING_RANGE:
+    if squared_distance((cx, cy), mineable_object.center) > MINING_RANGE ** 2:
         return False
-    return any(_has_room_for(ship, resource) for resource in MINING_YIELD[rock.material])
+    return any(_has_room_for(ship, resource) for resource in MINING_YIELD[mineable_object.material])
 
 
 def _has_room_for(ship, resource):
@@ -617,6 +650,13 @@ def _has_room_for(ship, resource):
     if resource == 'decoy':
         return ship.total_decoys < TOTAL_DECOYS
     return False
+
+
+def _refill_entirely(ship):
+    ship.fuel = SHIP_MAX_FUEL
+    ship.total_missiles = TOTAL_MISSILES
+    ship.total_decoys = TOTAL_DECOYS
+    ship.health = SHIP_MAX_HEALTH
 
 
 def _give_yield(ship, resource):

@@ -1,7 +1,7 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
-from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL
+from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.session import MatchConfig
@@ -87,7 +87,11 @@ class MainScene:
         self.view = 'play'  # what draw() shows: play, spectate, end or replay
         self.end_message = None
         self.is_host = config.is_host  # the host decides whether the match goes back to the lobby
-        self.spectate_id = None  # player_id of the pilot we're watching, once our own ship is gone
+        # Free camera after our ship is gone: a world position and a zoom (1.0 is the flight window's scale)
+        self.spectate_x = 0
+        self.spectate_y = 0
+        self.spectate_zoom = 1.0
+        self._spectate_surface = None  # offscreen world surface, rebuilt when the zoom changes
         self.replay = None  # a ReplayState while the after-action replay is on screen (from the end screen)
 
         # Fun cinematic type stuff
@@ -118,7 +122,7 @@ class MainScene:
             return None
 
         if self.world.outcome != 'playing':
-            self.handle_outcome(clicks, events)
+            self.handle_outcome(dt, clicks, events)
             return None
 
         self.handle_laser()
@@ -145,16 +149,16 @@ class MainScene:
         if target is not None and target.drop_lock:
             self.laser_assessor.current_target = None
 
-    def handle_outcome(self, clicks, events):
+    def handle_outcome(self, dt, clicks, events):
         # The World decides the outcome (locally, or by the server's snapshot); here we only show it
         if self.world.outcome == 'dead':
             # Nothing we send matters anymore; stop repeating the last command
             self.last_command = empty_command()
-            # Two or more others still flying: watch them instead of the debrief screen. With one left that pilot has won, so the match is over for everyone.
-            targets = self.spectate_targets()
-            if not self.local and len(targets) > 1:
-                self.view = 'spectate'
-                self.update_spectate(clicks, targets)
+            # Two or more others still flying: float a free camera over the match instead of the debrief screen. With one left that pilot has won, so the match is over for everyone.
+            if not self.local and len(self.spectate_targets()) > 1:
+                if self.view != 'spectate':
+                    self.start_spectate()
+                self.update_spectate(dt, clicks, events)
             else:
                 self.view = 'end'
                 self.end_message = ("SIGNAL LOST", "SYNCHRONIZATION LOST. DEBUG:42*1a2", 'death_screen')
@@ -460,6 +464,45 @@ class MainScene:
         return sorted((ship for ship in self.world.ships if ship is not self.player_ship and ship.alive),
                       key=lambda ship: ship.player_id)
 
+    def start_spectate(self):
+        self.view = 'spectate'
+        self.spectate_x, self.spectate_y = self.player_ship.rect.center
+        self.spectate_zoom = 1.0
+
+    def update_spectate(self, dt, clicks, events):
+        """Free camera after our ship is gone: WASD or the arrows pan, the mouse wheel or - and = zoom."""
+
+        # Continue to predict otherwise nothing moves on spectators' screens.
+
+        self.world.predict(self.my_id, None, dt)
+        self.last_command = empty_command()
+        for event in events:
+            if event.type == pygame.MOUSEWHEEL:
+                self.zoom_spectate(event.y)
+        if key_pressed(events, pygame.K_EQUALS):
+            self.zoom_spectate(1)
+        if key_pressed(events, pygame.K_MINUS):
+            self.zoom_spectate(-1)
+
+        # Zoomed out, the same screen speed covers more of the world
+        step = SPECTATE_PAN_SPEED * dt / self.spectate_zoom
+        if key_held(pygame.K_w, pygame.K_UP):
+            self.spectate_y -= step
+        if key_held(pygame.K_s, pygame.K_DOWN):
+            self.spectate_y += step
+        if key_held(pygame.K_a, pygame.K_LEFT):
+            self.spectate_x -= step
+        if key_held(pygame.K_d, pygame.K_RIGHT):
+            self.spectate_x += step
+        self.spectate_x = min(max(self.spectate_x, 0), self.world.width)
+        self.spectate_y = min(max(self.spectate_y, 0), self.world.height)
+
+        self.check_leave_match(clicks, events)
+
+    def zoom_spectate(self, direction):
+        """direction is +1 to zoom in, -1 to zoom out. Each step is the same factor, so in and out cancel."""
+        self.spectate_zoom = min(max(self.spectate_zoom * 1.25 ** direction, SPECTATE_MIN_ZOOM), 1.0)
+
     # DRAW STUFF
     # --------------------------------------
     def draw_replay(self):
@@ -473,29 +516,45 @@ class MainScene:
         if self.view == 'play':
             self.draw_scene()
         elif self.view == 'spectate':
-            self.draw_spectate(self.spectate_targets())
+            self.draw_spectate()
         elif self.view == 'end':
             message, subtitle, _ = self.end_message
             self.draw_ui.draw_debrief_screen(message, subtitle, [('replay', "REPLAY FLIGHT", "R")] + self.end_options())
         elif self.view == 'replay':
             self.draw_replay()
 
-    def draw_spectate(self, targets):
-        world = self.world
+    def draw_spectate(self):
         self.draw_ui.buttons.begin_frame()
 
-        camera_x, camera_y = self.find_camera()
-        self.draw_world(camera_x, camera_y)
-        self.draw_ui.draw_world_grid(camera_x, camera_y, self.grid_on)
-
-        watched = self.focus_ship()
-        name = world.callsigns.get(watched.player_id, f"PILOT-{watched.player_id}")
-        number = [ship.player_id for ship in targets].index(watched.player_id) + 1
-        self.draw_ui.draw_spectate_hud(world.callsigns.get(self.my_id), name, number, len(targets),
+        self.draw_spectate_world()
+        self.draw_ui.draw_spectate_hud(self.world.callsigns.get(self.my_id), self.spectate_zoom,
                                        self.end_options(key_hints=False))
         self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)
 
         self.draw_ui.buttons.end_frame()
+
+    def draw_spectate_world(self):
+        """The world from the free camera. Zooming out shows more than the window holds, so it is drawn onto a bigger surface and scaled down into the window."""
+        window = self.draw_ui.screen
+        surface = self.spectate_surface()
+        # The draw code draws to draw_game.screen and draw_ui.screen, so both point at the surface while the world is drawn
+        self.draw_game.screen = surface
+        self.draw_ui.screen = surface
+        camera_x = self.spectate_x - surface.get_width() / 2 / VIEW_ZOOM
+        camera_y = self.spectate_y - surface.get_height() / 2 / VIEW_ZOOM
+        surface.fill((0, 0, 0))
+        self.draw_world(camera_x, camera_y)
+        self.draw_ui.draw_world_grid(camera_x, camera_y, self.grid_on)
+        self.draw_game.screen = window
+        self.draw_ui.screen = window
+        pygame.transform.scale(surface, window.get_size(), window)
+
+    def spectate_surface(self):
+        window_width, window_height = self.draw_ui.screen.get_size()
+        size = (round(window_width / self.spectate_zoom), round(window_height / self.spectate_zoom))
+        if self._spectate_surface is None or self._spectate_surface.get_size() != size:
+            self._spectate_surface = pygame.Surface(size)
+        return self._spectate_surface
 
     def draw_scene(self):
         world = self.world
@@ -534,6 +593,7 @@ class MainScene:
                                             hidden_buttons=self.hud_hidden,
                                             sensor_buttons=[b for i in self.instruments for b in i.console_buttons()])
         self.draw_ui.draw_missile_lock_warning(self.enemy_has_missile_solution)
+        self.draw_ui.draw_team_compass(self.player_ship, world.ships, world.callsigns)
 
         for instrument in self.instruments:
             if self.instrument_hidden(instrument):
@@ -584,26 +644,6 @@ class MainScene:
 
         self.draw_game.draw_laser(world.lasers, (camera_x, camera_y))
 
-    def focus_ship(self):
-        """The ship the camera is on: ours, or the pilot we're watching."""
-        if self.spectate_id is not None:
-            for ship in self.world.ships:
-                if ship.player_id == self.spectate_id and ship.alive:
-                    return ship
-        return self.player_ship
-
-    def update_spectate(self, clicks, targets):
-        """Our ship is gone: follow another living pilot, with PREV / NEXT to switch."""
-        self.last_command = empty_command()
-        ids = [ship.player_id for ship in targets]
-        if self.spectate_id not in ids:
-            self.spectate_id = ids[0]
-        if 'spectate_next' in clicks:
-            self.spectate_id = ids[(ids.index(self.spectate_id) + 1) % len(ids)]
-        elif 'spectate_prev' in clicks:
-            self.spectate_id = ids[(ids.index(self.spectate_id) - 1) % len(ids)]
-        self.check_leave_match(clicks)
-
     def instrument_hidden(self, instrument):
         if instrument is self.radar_system:
             return 'radar' in self.hud_hidden
@@ -613,10 +653,12 @@ class MainScene:
             return 'laser' in self.hud_hidden
         if instrument is self.material_assessor:
             return 'material' in self.hud_hidden
+        if instrument is self.jammer:
+            return 'jammer' in self.hud_hidden
         return False
 
     def find_camera(self):
-        focus = self.focus_ship().rect.center
+        focus = self.player_ship.rect.center
         view_width, view_height = self.draw_ui.view_size()
         # The camera is the world position of the screen's top-left corner
         camera_x = focus[0] - view_width / 2 / VIEW_ZOOM

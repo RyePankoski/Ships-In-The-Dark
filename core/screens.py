@@ -2,7 +2,7 @@
 itself, handles input, and returns an action string (or None) for the Client to act on."""
 import pygame
 
-from config.constants import CALLSIGN_MAX
+from config.constants import CALLSIGN_MAX, TEAM_CHOICES
 from core.replay import record_flights
 from simulation.settings import LAYOUT_NAMES
 from utility.text_input import blink_cursor, edit_text
@@ -118,7 +118,8 @@ class LobbyScreen(Screen):
             self.edit_callsign(events)
 
         for action in self.actions(events, {pygame.K_ESCAPE: 'cancel', pygame.K_RETURN: 'confirm',
-                                            pygame.K_F5: 'launch', pygame.K_F6: 'settings'}):
+                                            pygame.K_F5: 'launch', pygame.K_F6: 'settings',
+                                            pygame.K_F7: 'team'}):
             if action == 'cancel':
                 return 'cancel'
             if action == 'confirm':
@@ -127,6 +128,8 @@ class LobbyScreen(Screen):
                 session.launch()  # commits the callsign first
             if action == 'ready':
                 net.set_ready(not net.ready)
+            if action == 'team':
+                net.set_team(TEAM_CHOICES[(TEAM_CHOICES.index(net.team) + 1) % len(TEAM_CHOICES)])
             if action == 'settings' and session.is_host:
                 return 'settings'
 
@@ -152,13 +155,15 @@ class LobbyScreen(Screen):
         session = self.session
         net = session.net
         # Our own light is read from the net client so it changes at once; the others come from the roster
-        roster = [(pid, name, net.ready if pid == net.player_id else pid in net.ready_pids)
+        roster = [(pid, name, net.ready if pid == net.player_id else pid in net.ready_pids,
+                   net.team if pid == net.player_id else net.teams.get(pid))
                   for pid, name in sorted(net.roster.items())]
         settings_lines = session.settings.summary().split("  //  ")
 
         # The status block shows only its first two lines, so the ready line goes first
         status = ["YOU ARE READY" if net.ready else "YOU ARE NOT READY"]
-        buttons = [("READY UP", None, 'ready', True, net.ready)]
+        team_text = f"TEAM {net.team}" if net.team else "NO TEAM"
+        buttons = [("READY UP", None, 'ready', True, net.ready), (team_text, "F7", 'team')]
         if session.is_host:
             ready = session.can_launch
             status.append(f"HOSTING ON {session.host_address}")

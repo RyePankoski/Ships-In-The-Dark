@@ -132,7 +132,7 @@ class LaserAssessor(Instrument):
         # Moving is read from the contact's velocity, not from its centre changing between
         # frames. A remote ship's centre is whole pixels and eased toward each snapshot, so it
         # often reads unchanged for a frame while still moving, and that reset the dwell.
-        if not contact.speed > 1:
+        if not contact.speed > 10:
             self.dwell_timer = 0
             return "STATIC", signature_distance
         if (contact.kind == 'ship' or contact.kind == 'decoy') and self._dwell(dt):

@@ -30,8 +30,8 @@ MOTION_FIELDS = {'pos_x', 'pos_y', 'dir_x', 'dir_y', 'vel_x', 'vel_y', 'speed', 
 
 SHIP_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('heading', 1),
-    ('thrusting', BOOL), ('health', 1), ('health_low', BOOL), ('total_missiles', INT),
-    ('missile_cooling_down', BOOL), ('missile_cooldown_timer', 2), ('alive', BOOL),
+    ('thrusting', BOOL), ('health', 1), ('health_low', BOOL), ('total_missiles', INT), ('total_decoys', INT),
+    ('missile_cooling_down', BOOL), ('missile_cooldown_timer', 2), ('alive', BOOL), ('wreckage_alive', BOOL),
     ('painted', BOOL), ('jammed', BOOL), ('took_damage', BOOL), ('mining_vessel_sees_you', BOOL), ('blinking', BOOL),
     ('fuel', 1), ('current_draw', 2), ('low_fuel', BOOL),
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),

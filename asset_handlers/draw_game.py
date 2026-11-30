@@ -95,6 +95,7 @@ class DrawGame:
         self.ship_invisible_sprite = load_sprite(os.path.join(asset_path, "pngs/ship_invisible.png"))
 
         self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/ship_debris.png"))
+        self.ally_ship = load_sprite(os.path.join(asset_path, "pngs/ally_ship.png"))
 
         self.enemy_ship_sprite = load_sprite(os.path.join(asset_path, "pngs/enemy_ship.png"))
         self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/missile.png"))
@@ -258,12 +259,17 @@ class DrawGame:
 
         for ship in ships:
             screen_x, screen_y = world_to_view(*ship.rect.center, camera_x, camera_y)
-            if not ship.alive:
+
+            # DEAD SHIPS
+            if not ship.alive and ship.wreckage_alive:
                 sprite = pygame.transform.rotate(self.ship_debris, ship.heading)
                 rotated_rect = sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(sprite, rotated_rect)
                 continue
+            elif not ship.wreckage_alive:
+                continue
 
+            # PLAYER SHIP
             if ship.player_id == player_ship.player_id:
                 # Never fainter than SELF_MIN_ALPHA, so you can always find your own ship
                 sprite = self.pick_player_sprite(ship)
@@ -273,16 +279,26 @@ class DrawGame:
                 self.screen.blit(rotated_sprite, rotated_rect)
 
 
-
+            # OTHER SHIPS
             elif prox_scan:
+
+                if ship.ally:
+                    rotated_sprite = pygame.transform.rotate(self.ally_ship, ship.heading)
+
+                    rotated_sprite.set_alpha(ship.visibility)
+                    rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(rotated_sprite, rotated_rect)
+                    continue
+
                 rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
+
+
                 if ship.cloaking_value == 5:
                     continue
 
                 if player_ship.jammed:
 
                     random_flicker = random.uniform(0, 1.5)
-
                     # If the enemy flickers
                     if random_flicker < 1:
                         continue
@@ -292,7 +308,6 @@ class DrawGame:
                     random_offset_y = random.randint(-SPRITE_RANDOM_OFFSET, SPRITE_RANDOM_OFFSET)
                     screen_x += random_offset_x
                     screen_y += random_offset_y
-
 
                     rotated_sprite.set_alpha(ship.visibility - JAMMING_VISIBILITY_FACTOR)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))

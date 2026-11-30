@@ -207,6 +207,9 @@ class Session:
         """Bring our copy of the world up to date with what the server sent."""
         net = self.net
         apply_snapshot(self.world, state, age=SNAPSHOT_AGE, my_id=net.player_id)
+        # Team is ours to work out: the snapshot is the same for everyone, so it can't carry it
+        for ship in self.world.ships:
+            ship.ally = net.is_ally(ship.player_id)
         self.world.time = state['tick'] * TICK_DT
         # The server's verdict for us; the client only displays it
         self.world.outcome = state.get('outcome', 'playing')

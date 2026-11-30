@@ -2,6 +2,8 @@ import math
 
 from instruments.instrument import Instrument
 from config.constants import MINING_RANGE, MINING_YIELD
+from objects.ship import Ship
+from utility.geometry import squared_distance
 
 
 class MiningLaser(Instrument):
@@ -18,11 +20,11 @@ class MiningLaser(Instrument):
         if self.on:
             self.shared_references.outbox.append({'type': 'mine_off'})
         else:
-            rock = self._nearest_mineable_rock()
-            if rock is None:
+            mineable_object = self._nearest_mineable_object()
+            if mineable_object is None:
                 self.shared_references.sfx('cancel')
                 return
-            self.shared_references.outbox.append({'type': 'mine', 'target': rock.net_id})
+            self.shared_references.outbox.append({'type': 'mine', 'target': mineable_object.net_id})
 
     def console_buttons(self):
         return [("MINING LASER", 'toggle_mining', dict(key="1", lit=self.on, sub="CUT ASTEROIDS FOR ORE"))]
@@ -42,10 +44,20 @@ class MiningLaser(Instrument):
             ui.draw_mining_beam(self.ship, rock, self.ship.mining_progress, camera_x, camera_y)
 
     # --- Designation --------------------------------------------------------
-    def _nearest_mineable_rock(self):
-        """The closest asteroid within mining range that pays out something, or None.
-        The world checks again when the action arrives."""
+    def _nearest_mineable_object(self):
         cx, cy = self.ship.center
-        rocks = [rock for rock in self.contacts.within(cx, cy, MINING_RANGE, exclude=self.ship)
-                 if rock.kind == 'asteroid' and rock.alive and rock.material in MINING_YIELD]
-        return min(rocks, key=lambda rock: math.hypot(rock.pos_x - cx, rock.pos_y - cy), default=None)
+        candidates = [obj for obj in self.contacts.within(cx, cy, MINING_RANGE, exclude=self.ship)
+                      if (obj.kind == 'asteroid' and obj.alive and obj.material in MINING_YIELD)
+                      or (obj.kind == 'ship' and not obj.alive and obj.wreckage_alive)]
+
+
+
+        nearest = None
+        nearest_distance = None
+        for candidate in candidates:
+            distance = squared_distance((cx, cy), candidate.center)
+            if nearest_distance is None or distance < nearest_distance:
+                nearest = candidate
+                nearest_distance = distance
+
+        return nearest

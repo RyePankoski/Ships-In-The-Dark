@@ -37,9 +37,11 @@ class NetClient:
 
         # player_id -> callsign, and which version of it the server sent
         self.roster = {}
+        self.teams = {}  # player_id -> team number, from the same roster
         self.roster_version = 0
         self.ready_pids = set()  # pilots in the lobby who have readied up
         self.ready = False  # our own READY UP light, sent to the server with each hello
+        self.team = None  # our team, or None for no team; sent to the server with each hello
 
         # Destroyed asteroid ids not yet handed to the game, and how many of the
         # server's list we have (told back to the server so it stops resending)
@@ -72,7 +74,7 @@ class NetClient:
         # (in the lobby, or if the game stops sending for a moment)
         self.since_sent += dt
         if self.since_sent >= HELLO_INTERVAL:
-            self.send({'type': 'hello', 'callsign': self.callsign, 'ready': self.ready})
+            self.send({'type': 'hello', 'callsign': self.callsign, 'ready': self.ready, 'team': self.team})
 
         if self.match_over_pending:
             self.since_report += dt
@@ -101,7 +103,19 @@ class NetClient:
     def set_ready(self, ready):
         """Our READY UP light. Sent at once; the server's roster tells everyone else."""
         self.ready = ready
-        self.send({'type': 'hello', 'callsign': self.callsign, 'ready': ready})
+        self.send({'type': 'hello', 'callsign': self.callsign, 'ready': ready, 'team': self.team})
+
+    def set_team(self, team):
+        """Our team, picked in the lobby. Sent at once; the server's roster tells everyone else."""
+        self.team = team
+        self.send({'type': 'hello', 'callsign': self.callsign, 'ready': self.ready, 'team': team})
+
+    def is_ally(self, player_id):
+        """True if this pilot is on our team. Ourselves never count as an ally."""
+        if player_id == self.player_id or self.player_id not in self.teams:
+            return False
+        mine = self.teams[self.player_id]
+        return mine is not None and self.teams.get(player_id) == mine
 
     def set_settings(self, settings):
         """Host only (the server ignores everyone else): ask for new world parameters in the lobby.
@@ -136,8 +150,9 @@ class NetClient:
             version, entries = message['roster']
             if version > self.roster_version:
                 self.roster_version = version
-                self.roster = {pid: callsign for pid, callsign, _ in entries}
-                self.ready_pids = {pid for pid, _, ready in entries if ready}
+                self.roster = {pid: callsign for pid, callsign, _ready, _team in entries}
+                self.teams = {pid: team for pid, _callsign, _ready, team in entries}
+                self.ready_pids = {pid for pid, _callsign, ready, _team in entries if ready}
 
         if 'dead' in message:
             start, *ids = message['dead']

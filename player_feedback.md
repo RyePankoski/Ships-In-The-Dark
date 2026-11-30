@@ -11,27 +11,34 @@ DONE:
 ~~— The decoys need to be resupplied alongside missiles.~~
 ~~— Mining yield is too low, bump that value (for fuel).~~
 ~~— Players report that the jamming is not very effective. My idea is it makes the player jamming you invisible.~~~~
+~~— The spectating is broken; you can't see people doing stuff unless they are moving? Unsure, haven't seen the bug myself.~~
+~~— The wreckage of enemy players trips the dfs scan and the radar range rings.~~
+~~— Reward for looting wreckage of players. Maybe a full ship reset, full fuel, full missiles, decoys, chaff.~~
+~~— Spectate the player can just move around and do what they want, no following others, and can zoom all the way out if they want.~~
+~~- Teams~~
 
+REJECTED FOR NOW:
+— Kame-kaze mode, if the player chooses, they can start a timer and rush an enemy exploding to damage them.
+— Machine gun, maybe. Players like the idea, but I'm not sold.
+
+
+PENDING:
+— The end of the game is a little broken, sometimes players break back into play.
 
 EASY:
 N/A
 
 MEDIUM:
-— Players think mines would be a cool addition. They don't show up on any instrument, but can be seen. They are partly cloaked.
-— More events need to be added to the replay, like when a missile was fired, and if a person was hit.
-— When someone leaves, their historic position data is lost, and we can't see where they went.
-— The spectating is broken; you can't see people doing stuff unless they are moving? Unsure, haven't seen the bug myself.
-— The wreckage of enemy players trips the dfs scan and the radar range rings.
-— The end of the game is a little broken, sometimes players break back into play.
-— Reward for looting wreckage of players. Maybe a full ship reset, full fuel, full missiles, decoys, chaff.
-— Kame-kaze mode, if the player chooses, they can start a timer and rush an enemy exploding to damage them.
+
 — There needs to be a way to break the lock on by a missile. Maybe chaff which has some % of breaking the lock.
 
-- Teams
-- Spectate the player can just move around and do what they want, no following others, and can zoom all the way out if they want.
+
+— More events need to be added to the replay, like when a missile was fired and if a person was hit.
+— Players think mines would be a cool addition. They don't show up on any instrument, but can be seen. They are partly cloaked.
+— When someone leaves, their historic position data is lost, and we can't see where they went.
+
 
 
 HARD:
 — Game-mode: Players respawn, whoever has most kills wins.
-— Machine gun, maybe. Players like the idea, but I'm not sold.
 

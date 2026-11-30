@@ -32,6 +32,7 @@ class PlayerSlot:
         self.callsign = None  # what they are called (see Server.set_callsign)
         self.wanted_callsign = None  # what they last asked to be called
         self.ready = False  # the pilot's READY UP light in the lobby
+        self.team = None  # the team the pilot picked in the lobby, or None for no team (see Server.set_team)
         self.roster_version = 0  # the newest roster this client has confirmed it has
         self.reset_for_match()
 
@@ -52,10 +53,11 @@ class Server:
     and return_to_lobby() drops it.
 
     Protocol (JSON over UDP, see also netcode/net_client.py):
-      client -> server  {'type': 'hello', 'callsign', 'ready', 'rv', 'dk'}
+      client -> server  {'type': 'hello', 'callsign', 'ready', 'team', 'rv', 'dk'}
                             sent until welcomed, then as a heartbeat whenever no
                             input has gone out lately; also how a pilot renames
-                            themselves in the lobby and says whether they are ready
+                            themselves in the lobby, says whether they are ready,
+                            and picks a team
                         {'type': 'input', 'seq', 'move', 'laser_target', 'jammer',
                          'actions': [... each with 'aid'], 'power', 'rv', 'dk'}
       server -> client  {'type': 'welcome', 'player_id'}
@@ -63,7 +65,7 @@ class Server:
                         {'type': 'state', 'phase', 'tick', 'started', 'ack', 'settings',
                          only during a match: 'seed', 'outcome', 'events', ...snapshot,
                          and only when this client is missing them:
-                         'roster': [rv, [[player_id, callsign, ready], ...]],
+                         'roster': [rv, [[player_id, callsign, ready, team], ...]],
                          'dead': [index, asteroid_id, ...]}
 
     'rv' and 'dk' are the client saying what it already has: the roster version,
@@ -180,6 +182,8 @@ class Server:
                 self.set_callsign(slot, slot.wanted_callsign)
             if not self.started:
                 self.set_ready(slot, bool(message.get('ready', False)))
+                if 'team' in message:  # older clients don't send one, and mustn't clear it
+                    self.set_team(slot, message['team'])
             # Resent every time, in case the first welcome got lost
             self.network.send({'type': 'welcome', 'player_id': slot.player_id}, address)
 
@@ -244,6 +248,12 @@ class Server:
             slot.ready = ready
             self.roster_version += 1
 
+    def set_team(self, slot, team):
+        # Anything that isn't no-team or a team we know about leaves the pilot where they were
+        if team in TEAM_CHOICES and slot.team != team:
+            slot.team = team
+            self.roster_version += 1
+
     def drop_silent_players(self):
         now = time.monotonic()
         for address, slot in list(self.players.items()):
@@ -282,7 +292,7 @@ class Server:
 
     def broadcast(self):
         roster = [self.roster_version,
-                  [[slot.player_id, slot.callsign, slot.ready]
+                  [[slot.player_id, slot.callsign, slot.ready, slot.team]
                    for slot in sorted(self.players.values(), key=lambda s: s.player_id)]]
         snapshot = make_snapshot(self.world) if self.started else None
 
@@ -304,7 +314,8 @@ class Server:
     def add_match_state(self, message, slot, snapshot):
         message.update(snapshot)
         message['seed'] = self.world.seed
-        message['outcome'] = self.world.outcome_for(slot.player_id)
+        teams = {other.player_id: other.team for other in self.players.values()}
+        message['outcome'] = self.world.outcome_for(slot.player_id, teams)
         message['events'] = [event for _, event, audience in self.recent_events
                              if audience is None or slot.player_id in audience]
         dead_log = self.world.dead_asteroid_log
