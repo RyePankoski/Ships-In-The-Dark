@@ -243,6 +243,20 @@ class DrawGame:
             screen_x, screen_y = world_to_view(decoy.pos_x, decoy.pos_y, camera_x, camera_y)
             self.screen.blit(self.decoy_sprite, (screen_x, screen_y))
 
+    def draw_chaff(self, chaff_list, camera_x, camera_y, show=True):
+        if not show:
+            return
+        for chaff in chaff_list:
+            if not is_visible_to_camera(chaff, camera_x, camera_y, self.screen.get_width(), self.screen.get_height()):
+                continue
+            t = chaff.lifetime / chaff.max_lifetime
+            fade = max(0.0, 1.0 - t * t)
+            color = (int(255 * fade), int(255 * fade), int(255 * fade))
+            screen_x, screen_y = world_to_view(chaff.pos_x, chaff.pos_y, camera_x, camera_y)
+            for dot in chaff.puff:
+                pygame.draw.circle(self.screen, color,
+                                   (screen_x + dot['x'] * VIEW_ZOOM, screen_y + dot['y'] * VIEW_ZOOM), 1)
+
     def draw_derelicts(self, derelicts, camera_x, camera_y, show=True):
         if not show:
             return

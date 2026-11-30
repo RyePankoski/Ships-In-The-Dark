@@ -21,6 +21,7 @@ def edit_text(events, text, allowed, max_len, on_type=None):
                 return "[INVALID ENTRY, RETRY]"
         return data
 
+    # Otherwise, handle typing.
     for event in events:
         if event.type != pygame.KEYDOWN:
             continue

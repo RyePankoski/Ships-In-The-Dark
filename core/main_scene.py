@@ -108,6 +108,8 @@ class MainScene:
         self.ship_destroyed = Timer(2.0)
         self.ship_destroyed_name = ""
 
+        self.chaff_timer = Timer(0.1)
+
     def update(self, dt, events=()):
         buttons = self.draw_ui.buttons
         clicks = buttons.clicked_actions(events)
@@ -130,7 +132,7 @@ class MainScene:
         if self.pause.is_open:
             self.handle_pause(events, clicks)
         else:
-            self.handle_inputs(events, clicks)
+            self.handle_inputs(events, dt, clicks)
             self.laser_assessor.aim_at_mouse(self.draw_ui)
             self.jammer.aim_at_mouse(self.draw_ui)
 
@@ -178,7 +180,10 @@ class MainScene:
             self.outcome = 'menu'
         return ()
 
-    def handle_inputs(self, events, clicks=()):
+    def handle_inputs(self, events, dt, clicks=()):
+
+        keys = pygame.key.get_pressed()
+
         if self.lock_inputs:
             return
         if key_pressed(events, pygame.K_MINUS):
@@ -224,6 +229,11 @@ class MainScene:
             self.deep_field_scan.toggle()
         if key_pressed(events, pygame.K_LALT) and not self.player_ship.jammer_fuel_low():
             self.jammer.toggle()
+        # if key_pressed(events, pygame.K_LCTRL):
+        #     self._chaff()
+
+        if keys[pygame.K_LCTRL]:
+            self._chaff(dt)
 
         # When the player clicks on a button on their screen
         for action in clicks:
@@ -638,6 +648,7 @@ class MainScene:
             self.draw_game.draw_drones(world.drones, camera_x, camera_y)
             self.draw_game.draw_pirates(world.pirates, camera_x, camera_y)
             self.draw_game.draw_decoys(world.decoys, camera_x, camera_y)
+            self.draw_game.draw_chaff(world.chaff_list, camera_x, camera_y)
             self.draw_game.draw_bullets(world.bullets, camera_x, camera_y)
             self.draw_game.draw_missiles(world.missiles, camera_x, camera_y)
             self.draw_game.draw_explosions(self.explosions, camera_x, camera_y)
@@ -678,6 +689,15 @@ class MainScene:
         if self.player_ship.can_deploy_decoy():
             self._outbox.append({'type': 'decoy'})
             self.audio_manager.play_sfx('deploy_decoy')
+
+    def _chaff(self, dt):
+
+        if not self.chaff_timer.is_running():
+            self.chaff_timer.start(0.2)
+
+        if self.chaff_timer.update(dt):
+            if self.player_ship.can_deploy_chaff():
+                self._outbox.append({'type': 'chaff'})
 
     def _fire_missile(self):
         target_id = getattr(self.laser_assessor.missile_target, 'net_id', None)

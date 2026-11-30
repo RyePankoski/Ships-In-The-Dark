@@ -63,6 +63,7 @@ class Ship(DirectionSteered):
         # Ship contents
         self.total_decoys = TOTAL_DECOYS
         self.total_missiles = TOTAL_MISSILES
+        self.total_chaff = TOTAL_CHAFF
 
         # Physical characteristics
         self.health = SHIP_MAX_HEALTH
@@ -223,6 +224,15 @@ class Ship(DirectionSteered):
 
     def deploy_decoy(self):
         self.total_decoys -= 1
+
+    def can_deploy_chaff(self):
+        if self.total_chaff > 0:
+            return True
+        return False
+
+    def deploy_chaff(self):
+        self.total_chaff -= 1
+
 
     def can_fire_missile(self):
         if self.missile_cooling_down:

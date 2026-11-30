@@ -10,8 +10,8 @@ from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
 from config.constants import (BLINK_RECORD_MARK, GRID_SIZE, HIGH_USE, LASER_RANGE, LOW_FUEL_FRACTION,
-                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_DECOYS, TOTAL_MISSILES,
-                              VIEW_ZOOM)
+                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_CHAFF, TOTAL_DECOYS,
+                              TOTAL_MISSILES, VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
 from asset_handlers.grime import build_panel
@@ -1341,7 +1341,8 @@ class DrawUI:
         else:
             threat = ("THREAT  NONE", LABEL)
         dcy = (f"DCY  {ship.total_decoys:02d}/{TOTAL_DECOYS:02d}", on(ship.total_decoys > 0))
-        tactical = [("TACTICAL", LABEL), threat, msl, dcy, (f"HULL  {health:03d}/100", hull_col)]
+        chf = (f"CHF  {ship.total_chaff:02d}/{TOTAL_CHAFF:02d}", on(ship.total_chaff > 0))
+        tactical = [("TACTICAL", LABEL), threat, msl, dcy, chf, (f"HULL  {health:03d}/100", hull_col)]
 
         columns = [subsystems, tactical]
         rendered = [[font.render(t, True, c) for t, c in col] for col in columns]

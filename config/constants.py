@@ -128,6 +128,15 @@ TOTAL_DECOYS = 3
 DECOY_LIFETIME = 30
 
 # ---------------------------------------------------------------------------
+# Chaff
+# ---------------------------------------------------------------------------
+TOTAL_CHAFF = 100
+CHAFF_LIFETIME = 4
+
+# 1/n in this case
+SHAKE_CHANCE = 20
+
+# ---------------------------------------------------------------------------
 # Enemy AI
 # ---------------------------------------------------------------------------
 LOOKAHEAD = 200  # how far the AI's feeler reaches for rocks
@@ -143,10 +152,11 @@ MINING_RANGE = 200  # center to center, world units
 MINING_TIME = 8.0  # seconds of beam on one rock
 MINING_FUEL_YIELD = SHIP_MAX_FUEL / 2  # fuel from an icy rock
 MINING_MISSILE_YIELD = 1
-MINING_DECOY_YIELD = 1  # missiles from a metallic rock
+MINING_DECOY_YIELD = 1
+MINING_CHAFF_YIELD = 20
 
 # What each mine able material pays out. Anything not listed can't be mined.
-MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel']}
+MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull', 'chaff'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel', 'chaff']}
 
 # ---------------------------------------------------------------------------
 # World

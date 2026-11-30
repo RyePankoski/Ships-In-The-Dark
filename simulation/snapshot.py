@@ -14,6 +14,7 @@ field says how to pack it:
 """
 import math
 
+from objects.chaff import Chaff
 from objects.decoy import Decoy
 from objects.drone import Drone
 from objects.mining_vessel import MiningVessel
@@ -33,7 +34,7 @@ SHIP_FIELDS = (
     ('thrusting', BOOL), ('health', 1), ('health_low', BOOL), ('total_missiles', INT), ('total_decoys', INT),
     ('missile_cooling_down', BOOL), ('missile_cooldown_timer', 2), ('alive', BOOL), ('wreckage_alive', BOOL),
     ('painted', BOOL), ('jammed', BOOL), ('took_damage', BOOL), ('mining_vessel_sees_you', BOOL), ('blinking', BOOL),
-    ('fuel', 1), ('current_draw', 2), ('low_fuel', BOOL),
+    ('fuel', 1), ('current_draw', 2), ('low_fuel', BOOL), ('total_chaff', INT),
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),
     ('drop_lock', BOOL), ('visibility', INT), ('cloaking_value', 1), ('shrink', INT),
 )
@@ -42,6 +43,8 @@ MISSILE_FIELDS = (
     ('fuel', 1), ('owner', INT), ('alive', BOOL),
 )
 DECOY_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1))
+CHAFF_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('lifetime', 1))
+
 # Drones and pirates are sent as positions only: they are slow, and the client just places them
 DRONE_FIELDS = (('pos_x', 1), ('pos_y', 1), ('am_mining', BOOL))
 PIRATE_FIELDS = (('pos_x', 1), ('pos_y', 1), ('heading', 1), ('resting', BOOL))
@@ -58,6 +61,7 @@ def make_snapshot(world):
         'decoys': [_pack(d, DECOY_FIELDS, d.net_id) for d in world.decoys],
         'drones': [_pack(d, DRONE_FIELDS, d.net_id) for d in world.drones],
         'pirates': [_pack(p, PIRATE_FIELDS, p.net_id) for p in world.pirates],
+        'chaff_list': [_pack(p, CHAFF_FIELDS, p.net_id) for p in world.chaff_list],
     }
 
 
@@ -79,6 +83,12 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
                age=age, mine=my_id)
     for ship in world.ships:
         ship.update_rect()
+
+    chaff = [_unpack(row, CHAFF_FIELDS) for row in snapshot['chaff_list']]
+
+    _sync_list(world.chaff_list, chaff, CHAFF_FIELDS,
+               lambda d: Chaff(d['pos_x'], d['pos_y'], d['dir_x'], d['dir_y'], d['speed']),
+               age=age)
 
     decoys = [_unpack(row, DECOY_FIELDS) for row in snapshot['decoys']]
     _sync_list(world.decoys, decoys, DECOY_FIELDS,

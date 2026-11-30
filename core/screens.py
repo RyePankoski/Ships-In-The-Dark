@@ -7,6 +7,7 @@ from core.replay import record_flights
 from simulation.settings import LAYOUT_NAMES
 from utility.text_input import blink_cursor, edit_text
 
+
 class Screen:
     def __init__(self, session, draw_ui, audio):
         self.session = session
@@ -105,10 +106,6 @@ class IpScreen(Screen):
 
 
 class LobbyScreen(Screen):
-    """Contacting the server, then the lobby until the host launches.
-    Returns 'cancel' (we left), 'refused' (no slot), 'settings' (host: open the world settings)
-    or 'started' (session.world is ready)."""
-
     def run(self, events, dt):
         session = self.session
         net = session.net

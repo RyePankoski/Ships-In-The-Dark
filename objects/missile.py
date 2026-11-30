@@ -5,6 +5,7 @@ from config.constants import *
 
 from objects.base import WorldObject
 from objects.ship import Ship
+from simulation.settings import WorldSettings
 
 
 class Missile(WorldObject):
@@ -90,6 +91,8 @@ class Missile(WorldObject):
 
         self.vel_x = (desired_x / d) * self.speed
         self.vel_y = (desired_y / d) * self.speed
+
+
 
     def _avoidance(self, tx, ty, asteroids):
 

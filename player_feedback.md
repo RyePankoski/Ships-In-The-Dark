@@ -16,6 +16,9 @@ DONE:
 ~~— Reward for looting wreckage of players. Maybe a full ship reset, full fuel, full missiles, decoys, chaff.~~
 ~~— Spectate the player can just move around and do what they want, no following others, and can zoom all the way out if they want.~~
 ~~- Teams~~
+~~— Copy paste~~
+~~— There needs to be a way to break the lock on by a missile. Maybe chaff which has some % of breaking the lock.~~
+
 
 REJECTED FOR NOW:
 — Kame-kaze mode, if the player chooses, they can start a timer and rush an enemy exploding to damage them.
@@ -29,15 +32,9 @@ EASY:
 N/A
 
 MEDIUM:
-
-— There needs to be a way to break the lock on by a missile. Maybe chaff which has some % of breaking the lock.
-
-
 — More events need to be added to the replay, like when a missile was fired and if a person was hit.
 — Players think mines would be a cool addition. They don't show up on any instrument, but can be seen. They are partly cloaked.
 — When someone leaves, their historic position data is lost, and we can't see where they went.
-
-
 
 HARD:
 — Game-mode: Players respawn, whoever has most kills wins.

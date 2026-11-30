@@ -4,6 +4,7 @@ import string
 from typing import TypedDict
 
 from objects.asteroid import Asteroid
+from objects.chaff import Chaff
 from objects.decoy import Decoy
 from objects.drone import Drone
 from objects.mining_vessel import MiningVessel
@@ -40,7 +41,8 @@ class World:
         self.missiles = []
         self.decoys = []
         self.bullets = []
-        self.lasers = []  # MiningLaser, fired by mining vessels
+        self.lasers = []
+        self.chaff_list = []
         self.asteroids = Grid()
         self.drones = Grid()
         self.pirates = Grid()
@@ -134,6 +136,7 @@ class World:
         self._step_ships(dt)
         self._step_missiles(dt)
         self._step_decoys(dt)
+        self._step_chaff(dt)
         self._step_mining(dt)  # before the asteroid sweep, so a mined-out rock goes this step
         self._step_asteroids()
         self._step_mining_lasers(dt)
@@ -245,6 +248,15 @@ class World:
             return None
         return self.contacts.find(net_id)
 
+    def shake_lock(self, ship):
+        for missile in self.missiles:
+            if missile.target is None:
+                continue
+
+            if missile.target.player_id == ship.player_id:
+                if self.rng.uniform(0, SHAKE_CHANCE) < 1:
+                    missile.target = None
+
     # 'dead' if my ship is gone; 'won' if there were other pilots and no enemy is still flying;
     # otherwise 'playing'. Dead wins over won. teams is {player_id: team} from the server; a pilot
     # with no team (or no teams given) has every other pilot as an enemy.
@@ -275,6 +287,17 @@ class World:
                 decoy = Decoy(ship.rect.center[0], ship.rect.center[1], self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25))
                 decoy.net_id = self.new_id()
                 self.decoys.append(decoy)
+
+        elif kind == 'chaff':
+            if ship.can_deploy_chaff():
+                ship.deploy_chaff()
+                chaff = Chaff(ship.rect.center[0], ship.rect.center[1], ship.dir_x, ship.dir_y, ship.speed)
+                chaff.net_id = self.new_id()
+                self.chaff_list.append(chaff)
+
+                self.shake_lock(ship)
+
+
 
         elif kind == 'cloak_up':
             ship.increase_cloaking()
@@ -372,6 +395,10 @@ class World:
         for decoy in self.decoys:
             decoy.ease_correction(dt)
 
+        for chaff in self.chaff_list:
+            chaff.run_chaff(dt)
+            chaff.ease_correction(dt)
+
     # MINING
     # ------------------------------------------------------------------------------------
     def _start_mining(self, ship, target_id):
@@ -429,7 +456,13 @@ class World:
         for missile in list(self.missiles):
             # We pass asteroids here for guidance, not targeting/removal.
             missile.run(dt, self.asteroids)
-            if missile.alive is False:
+
+            if missile.pos_x > self.width or missile.pos_y > self.height:
+                missile.alive = False
+            if missile.pos_x < 0 or missile.pos_y < 0:
+                missile.alive = False
+
+            if not missile.alive:
                 if missile.reached_target:
                     if isinstance(missile.target, Ship):
                         self.events.append(('missile_damage', missile.target.player_id))
@@ -451,6 +484,12 @@ class World:
             decoy.run(dt)
             if decoy.alive is False:
                 self.decoys.remove(decoy)
+
+    def _step_chaff(self, dt):
+        for chaff in list(self.chaff_list):
+            chaff.run_chaff(dt)
+            if chaff.alive is False:
+                self.chaff_list.remove(chaff)
 
     def _step_ai(self, dt):
         for ai in self.ai_list:
@@ -649,6 +688,8 @@ def _has_room_for(ship, resource):
         return ship.health < SHIP_MAX_HEALTH
     if resource == 'decoy':
         return ship.total_decoys < TOTAL_DECOYS
+    if resource == 'chaff':
+        return ship.total_chaff < TOTAL_CHAFF
     return False
 
 
@@ -657,6 +698,7 @@ def _refill_entirely(ship):
     ship.total_missiles = TOTAL_MISSILES
     ship.total_decoys = TOTAL_DECOYS
     ship.health = SHIP_MAX_HEALTH
+    ship.total_chaff = TOTAL_CHAFF
 
 
 def _give_yield(ship, resource):
@@ -668,6 +710,8 @@ def _give_yield(ship, resource):
         ship.total_decoys = min(TOTAL_DECOYS, ship.total_decoys + MINING_DECOY_YIELD)
     if resource == 'hull':
         ship.health = SHIP_MAX_HEALTH
+    if resource == 'chaff':
+        ship.total_chaff = min(TOTAL_CHAFF, ship.total_chaff + MINING_CHAFF_YIELD)
 
 
 def empty_command() -> Command:
