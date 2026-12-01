@@ -17,6 +17,8 @@ class Root:
         self.audio = AudioManager()
         self.client = Client(self.screen, self.draw, self.audio)
         self.splashing = False
+        self.ergot_eye = True
+        self.ergot_timer = 0
         self.splash_screen_timer = 0
 
     @property
@@ -27,7 +29,9 @@ class Root:
 
         self.screen.fill((0, 0, 0))
 
-        if self.splashing:
+        if self.ergot_eye:
+            self.ergot(dt)
+        elif self.splashing:
             self.splash(dt, events)
         elif not self.client.run_client(dt, events):
             return
@@ -37,9 +41,17 @@ class Root:
         self.screen.blit(label, (10, 10))
         pygame.display.flip()
 
+    def ergot(self, dt):
+        self.ergot_timer += dt
+
+        if self.ergot_timer > 5:
+            self.ergot_eye = False
+            self.splashing = True
+
+        self.draw.draw_ergot_splash()
+
     def splash(self, dt, events=()):
         self.splash_screen_timer += dt
-
 
         if self.splash_screen_timer > SPLASH_SCREEN_DURATION:
             if key_pressed(events, pygame.K_RETURN):
@@ -47,4 +59,3 @@ class Root:
                 self.audio.play_sfx('keyboard_clack')
 
         self.draw.draw_splash_screen(self.splashing, self.splash_screen_timer)
-

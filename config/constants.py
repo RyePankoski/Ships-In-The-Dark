@@ -67,7 +67,7 @@ RADAR_SCAN_DRAW = 0.25
 RANGE_BANDS_DRAW = 0.8
 MATERIAL_ASSESSOR_DRAW = 0.25
 
-HIGH_USE = 4  # total draw at or above this shows the "WARNING, HIGH DRAW!" readout
+HIGH_USE = 8  # total draw at or above this shows the "WARNING, HIGH DRAW!" readout
 
 # ---------------------------------------------------------------------------
 # Sensors
@@ -101,8 +101,8 @@ ARRIVAL_SECONDS = 2
 # ---------------------------------------------------------------------------
 # Weapons: missiles
 # ---------------------------------------------------------------------------
-MISSILE_THRUST = 200
-MISSILE_MAX_SPEED = 500
+MISSILE_THRUST = 300
+MISSILE_MAX_SPEED = 800
 MISSILE_FUEL = 15
 MISSILE_FUEL_USE_RATE = 3
 TOTAL_MISSILES = 5

@@ -1,7 +1,7 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
-from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM
+from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.session import MatchConfig
@@ -132,7 +132,7 @@ class MainScene:
         if self.pause.is_open:
             self.handle_pause(events, clicks)
         else:
-            self.handle_inputs(events, dt, clicks)
+            self.handle_inputs(events, dt, clicks, held)
             self.laser_assessor.aim_at_mouse(self.draw_ui)
             self.jammer.aim_at_mouse(self.draw_ui)
 
@@ -180,7 +180,7 @@ class MainScene:
             self.outcome = 'menu'
         return ()
 
-    def handle_inputs(self, events, dt, clicks=()):
+    def handle_inputs(self, events, dt, clicks=(), held=None):
 
         keys = pygame.key.get_pressed()
 
@@ -227,12 +227,12 @@ class MainScene:
             self.range_bands.toggle()
         if key_pressed(events, pygame.K_k):
             self.deep_field_scan.toggle()
-        if key_pressed(events, pygame.K_LALT) and not self.player_ship.jammer_fuel_low():
-            self.jammer.toggle()
+        if key_pressed(events, pygame.K_LALT):
+            self._toggle_jammer()
         # if key_pressed(events, pygame.K_LCTRL):
         #     self._chaff()
 
-        if keys[pygame.K_LCTRL]:
+        if keys[pygame.K_LCTRL] or held == 'chaff':
             self._chaff(dt)
             self.shared_references.sfx('deploy_chaff')
         else:
@@ -302,6 +302,8 @@ class MainScene:
             self._fire_missile()
         elif action == 'decoy':
             self._decoy()
+        elif action == 'toggle_jammer':
+            self._toggle_jammer()
         elif action == 'toggle_dampening':
             self._toggle_dampening()
         elif action == 'silent':
@@ -522,7 +524,7 @@ class MainScene:
     def draw_replay(self):
         replay = self.replay
         self.draw_ui.buttons.begin_frame()
-        self.draw_ui.draw_replay_map(replay.asteroids, replay.pilots, replay.width, replay.height,
+        self.draw_ui.draw_replay_map(replay.asteroids, replay.derelicts, replay.pilots, replay.width, replay.height,
                                      replay.progress, replay.playing, replay.last_sample)
         self.draw_ui.buttons.end_frame()
 
@@ -589,12 +591,21 @@ class MainScene:
                                          len(world.callsigns), self.local)
         if 'power' not in self.hud_hidden:
             self.draw_ui.draw_power_readout(self.player_ship)
+        self.draw_ui.draw_blink_panel(self.player_ship, blink_busy=self.blink.busy,
+                                      charge=self.blink.charge_fraction, show='blink' not in self.hud_hidden)
+        self.draw_ui.draw_warning_panel(
+            laser_painted=self.player_ship.painted,
+            jammed=self.player_ship.jammed,
+            hostile_gun=self.player_ship.mining_vessel_sees_you,
+            hull_critical=self.player_ship.health_low,
+            radiation=any(ship.alive and ship.shrink > 0 for ship in world.ships),
+            low_fuel=self.player_ship.low_fuel and not self.player_ship.fuel_acknowledge,
+            high_draw=self.player_ship.current_draw >= HIGH_USE and not self.player_ship.fuel_acknowledge,
+            fuel_depleted=self.player_ship.fuel <= 0)
         if 'navcom' not in self.hud_hidden:
             self.draw_ui.draw_navcom(self.player_ship)
         if 'cloaking' not in self.hud_hidden:
             self.draw_ui.draw_cloaking_level(self.player_ship)
-        self.draw_ui.draw_laser_painted_warning(self.player_ship.painted)
-        self.draw_ui.draw_jamming_warning(self.player_ship.jammed)
         if 'ship_info' not in self.hud_hidden:
             self.draw_ui.draw_ship_info(self.player_ship, self.laser_assessor.missile_target,
                                         self.enemy_has_missile_solution,
@@ -603,9 +614,11 @@ class MainScene:
             self.draw_ui.draw_ship_vectors(self.player_ship, camera_x, camera_y)
         if 'control_banks' not in self.hud_hidden:
             self.draw_ui.draw_control_banks(self.player_ship, self.laser_assessor.missile_target,
-                                            blink_busy=self.blink.busy, vectors_on=self.vectors_on,
+                                            vectors_on=self.vectors_on,
                                             hidden_buttons=self.hud_hidden,
-                                            sensor_buttons=[b for i in self.instruments for b in i.console_buttons()])
+                                            sensor_buttons=[b for i in self.instruments
+                                                            if not self.instrument_hidden(i)
+                                                            for b in i.console_buttons()])
         self.draw_ui.draw_missile_lock_warning(self.enemy_has_missile_solution)
         self.draw_ui.draw_team_compass(self.player_ship, world.ships, world.callsigns)
 
@@ -630,9 +643,6 @@ class MainScene:
                                        markers=self.map.markers, marker_mode=self.map.marker_mode)
         self.draw_ui.draw_corpo_miner_fire_warning(self.player_ship.mining_vessel_sees_you)
         self.draw_ui.draw_bullet_damage_glitch(self.player_ship.took_damage)
-        self.draw_ui.draw_low_health_warning(self.player_ship.health_low)
-        self.draw_ui.draw_radiation_warning(self.world.ships, self.player_ship)
-        self.draw_ui.draw_out_of_fuel_warning(self.player_ship.fuel <= 0)
 
         # Last, so the console sits on top of everything else
         self.draw_ui.draw_pause_console(self.pause)
@@ -693,6 +703,10 @@ class MainScene:
         if self.player_ship.can_deploy_decoy():
             self._outbox.append({'type': 'decoy'})
             self.audio_manager.play_sfx('deploy_decoy')
+
+    def _toggle_jammer(self):
+        if not self.player_ship.jammer_fuel_low():
+            self.jammer.toggle()
 
     def _chaff(self, dt):
         if not self.chaff_timer.is_running():

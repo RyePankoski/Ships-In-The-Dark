@@ -17,7 +17,7 @@ pygame.display.init()  # Ship reads the desktop size on construction
 def _world(paths):
     ships = [SimpleNamespace(player_id=i, position_record=path) for i, path in enumerate(paths)]
     callsigns = {i: f"PILOT-{i}" for i in range(len(paths))}
-    return SimpleNamespace(asteroids=[], width=1000, height=1000, ships=ships, callsigns=callsigns)
+    return SimpleNamespace(asteroids=[], derelicts=[], width=1000, height=1000, ships=ships, callsigns=callsigns)
 
 
 def test_last_sample_is_longest_path_minus_one():

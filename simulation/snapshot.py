@@ -37,6 +37,7 @@ SHIP_FIELDS = (
     ('fuel', 1), ('current_draw', 2), ('low_fuel', BOOL), ('total_chaff', INT),
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),
     ('drop_lock', BOOL), ('visibility', INT), ('cloaking_value', 1), ('shrink', INT),
+    ('in_interference_zone', BOOL),
 )
 MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),

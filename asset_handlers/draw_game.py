@@ -262,7 +262,7 @@ class DrawGame:
             return
         for derelict, image in zip(derelicts, self.derelict_images):
             # add some extra width and height so the derelict doesn't pop in and out of existence since its so large
-            if is_visible_to_camera(derelict, camera_x, camera_y, self.screen.get_width(), self.screen.get_height(), -600):
+            if is_visible_to_camera(derelict, camera_x, camera_y, self.screen.get_width(), self.screen.get_height(), -800):
                 screen_x, screen_y = world_to_view(derelict.pos_x, derelict.pos_y, camera_x, camera_y)
                 image_rect = image.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(image, image_rect)
@@ -291,14 +291,13 @@ class DrawGame:
                 rotated_sprite.set_alpha(max(ship.visibility, SELF_MIN_ALPHA))
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(rotated_sprite, rotated_rect)
+                continue
 
 
             # OTHER SHIPS
             elif prox_scan:
-
                 if ship.ally:
                     rotated_sprite = pygame.transform.rotate(self.ally_ship, ship.heading)
-
                     rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
@@ -306,15 +305,24 @@ class DrawGame:
 
                 rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
 
-
                 if ship.cloaking_value == 5:
                     continue
 
-                if player_ship.jammed:
+                if player_ship.in_interference_zone and not player_ship.jammed:
+                    if random.uniform(0, 3) < 1:
+                        continue
+                    random_offset_x = random.randint(-10, 10)
+                    random_offset_y = random.randint(-10, 10)
+                    screen_x += random_offset_x
+                    screen_y += random_offset_y
 
-                    random_flicker = random.uniform(0, 1.5)
-                    # If the enemy flickers
-                    if random_flicker < 1:
+                    rotated_sprite.set_alpha(ship.visibility - JAMMING_VISIBILITY_FACTOR)
+                    rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(rotated_sprite, rotated_rect)
+                    continue
+
+                elif player_ship.jammed:
+                    if random.uniform(0, 1.5) < 1:
                         continue
 
                     # Make the enemy sprite jump around.
@@ -572,30 +580,6 @@ class DrawGame:
             text_surf = fonts.font(16).render("BLINK COMPLETE // POS LOCKED", True, theme.GREEN)
             text_surf.set_alpha(text_alpha)
             self.screen.blit(text_surf, text_surf.get_rect(midtop=(sx, sy + 100)))
-
-    def draw_charge_animation(self, is_charging, charge_timer, max_charge_time=2.0, show=True):
-        if not show:
-            return
-        if not is_charging or charge_timer <= 0:
-            return
-
-        screen_x = self.screen.get_width() // 2
-        screen_y = self.screen.get_height() // 2
-        progress = min(1.0, charge_timer / max_charge_time)
-
-        ready = progress >= 1.0
-        accent = theme.AMBER_BRIGHT if ready else theme.GREEN
-
-        # |####----------------| : filled cells, then empty ones
-        cells = 20
-        filled = int(cells * progress)
-        bar = "|" + "#" * filled + "-" * (cells - filled) + "|"
-        text = f"BLINK READY {bar}" if ready else f"CHARGING {bar} {int(progress * 100):3d}%"
-
-        surf = fonts.font(16).render(text, True, accent)
-        # Well below the ship (which sits at a screen centre), so nothing is drawn over it
-        rect = surf.get_rect(midtop=(screen_x, screen_y + 90))
-        self.screen.blit(surf, rect)
 
     def draw_laser(self, lasers, camera, show=True):
 

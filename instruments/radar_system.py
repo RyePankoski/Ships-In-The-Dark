@@ -1,4 +1,5 @@
 import math
+import random
 
 from instruments.instrument import Instrument
 from config import theme
@@ -8,8 +9,8 @@ from config.constants import (
 from config.ui_constants import RANGE_BAND_COUNT
 from config.precomputed_angles import RADAR_DIRECTIONS
 
-PAINTED_COLOR = theme.AMBER_BRIGHT   # a return off something you've painted with your laser
-RETURN_COLOR = theme.GREEN           # an ordinary radar return
+PAINTED_COLOR = theme.AMBER_BRIGHT  # a return off something you've painted with your laser
+RETURN_COLOR = theme.GREEN  # an ordinary radar return
 
 
 class RadarSystem(Instrument):
@@ -45,6 +46,8 @@ class RadarSystem(Instrument):
         movers = self.prox_scan.moving_now() if self.prox_scan else []
         ui.draw_radar(self.ship, self.signatures, self.scanning, self._sweep_angle(), rings, movers,
                       jammed=self.ship.jammed)
+        if self.ship.in_interference_zone:
+            ui.draw_interference_alert()
 
     def _sweep_angle(self):
         """Direction of the ray being cast right now, or None when no sweep is running."""
@@ -80,6 +83,7 @@ class RadarSystem(Instrument):
         origin_x, origin_y = self.ship.center
 
         while self.current_ray < target_ray:
+
             dx, dy = self.radar_rays[self.current_ray]
             self.current_ray += 1
 
@@ -90,6 +94,11 @@ class RadarSystem(Instrument):
                 ray_distance += RADAR_PULSE_SPEED
                 ray_x += dx * RADAR_PULSE_SPEED
                 ray_y += dy * RADAR_PULSE_SPEED
+
+                if self.ship.in_interference_zone:
+                    if random.uniform(0, 200) < 1:
+                        signatures.append((ray_x, ray_y, RETURN_COLOR))
+                        break
 
                 hit = self._first_hit(ray_x, ray_y)
                 if hit is not None:

@@ -39,6 +39,12 @@ class BlinkDrive(Instrument):
             self.charge.stop()
 
     @property
+    def charge_fraction(self):
+        if not self.charging:
+            return 0.0
+        return min(1.0, self.charge.elapsed / self.charge.duration)
+
+    @property
     def arriving(self):
         return self.arrival.running
 
@@ -58,8 +64,6 @@ class BlinkDrive(Instrument):
             self.shared_references.sfx('blink_denied')
 
     def draw_effects(self, draw_game, camera_x, camera_y):
-        if self.charging:
-            draw_game.draw_charge_animation(True, self.charge.elapsed, self.charge.duration)
         if self.arriving:
             draw_game.draw_blink_arrival(self.ship.rect.center, self.arrival.elapsed,
                                          camera_x, camera_y, self.arrival.duration)

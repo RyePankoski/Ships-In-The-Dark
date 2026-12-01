@@ -32,6 +32,10 @@ class Jammer(Instrument):
     def toggle(self):
         self.on = not self.on
 
+    def console_buttons(self):
+        return [("JAMMER", 'toggle_jammer', dict(key="L-ALT", lit=self.on, enabled=not self.ship.jammer_fuel_low(),
+                                                 sub="NARROW INTERFERENCE CONE"))]
+
     def draw_panel(self, ui):
         ui.draw_jammer_panel(self.on, self.angle, HALF_WIDTH, JAMMING_RANGE, blocked=self.ship.jammer_fuel_low())
         if self.on:

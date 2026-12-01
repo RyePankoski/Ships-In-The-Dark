@@ -1,21 +1,27 @@
 import math
 import random
 import re
+import sys
 import zlib
 from datetime import datetime, timezone
+from pathlib import Path
+import os
 
 import pygame
 
+from asset_handlers import fonts
+from asset_handlers.draw_game import load_sprite
 from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
-from config.constants import (BLINK_RECORD_MARK, GRID_SIZE, HIGH_USE, LASER_RANGE, LOW_FUEL_FRACTION,
+from config.constants import (BLINK_FUEL_THRESHOLD, BLINK_RECORD_MARK, GRID_SIZE, LASER_RANGE,
                               POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_CHAFF, TOTAL_DECOYS,
                               TOTAL_MISSILES, VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
 from asset_handlers.grime import build_panel
 from asset_handlers.ui_scale import px, ui_font, ui_legacy_font
+from config.theme import GREEN_BRIGHT
 from simulation.settings import WorldSettings
 from utility.geometry import map_to_range_linear, world_to_view
 from utility.text_input import blink_cursor
@@ -45,17 +51,22 @@ class DrawUI:
         # Shared by the missile lock, laser painted and catastrophe flashes
         self.lock_blink_counter = 0
         self.pirate_sweep_counter = 0
-        self.health_blink_counter = 0
-        self.radiation_blink_counter = 0
         self.tutorial_splash_elapsed = 0.0
 
         # Filled in by the draw calls that own them, read by overlays drawn later
         self._panel_cache_key = None
         self._panel_cache = None
         self._band_layer = None
-        self._fuel_bar_rect = None  # the fuel bar: the DEPLETED tag sits over it
-        self._throttle_rect = None  # the free row under the bar: SYSTEMS THROTTLED sits there
         self._map_view = None  # (center, scale, player_x, player_y) of the last tactical map
+
+        if getattr(sys, "frozen", False):
+            base_path = Path(sys._MEIPASS)  # noqa
+        else:
+            base_path = Path(__file__).resolve().parent.parent
+
+        asset_path = base_path / "assets"
+
+        self.ergot_eye = load_sprite(os.path.join(asset_path, "pngs/ergot_logo.png"))
 
     # ------------------------------------------------------------------
     # Shared drawing primitives
@@ -256,6 +267,23 @@ class DrawUI:
     # The pilot ID box: top-left of the top panel.
     def _callsign_rect(self):
         return pygame.Rect(px(24), px(22), px(380), px(ui.THIN_HEIGHT - 44))
+
+    # The team box: top panel, just left of the blink drive box.
+    def _team_panel_rect(self):
+        strip = self._get_panel_rects()[0]
+        blink = self._blink_panel_rect()
+        width = px(290)
+        box = pygame.Rect(0, 0, width, strip.height - px(24))
+        box.right = blink.left - px(24)
+        box.centery = strip.centery
+        return box
+
+    # The warnings box: top panel, between the pilot ID box and the team box.
+    def _warning_panel_rect(self):
+        callsign = self._callsign_rect()
+        team = self._team_panel_rect()
+        left = callsign.right + px(24)
+        return pygame.Rect(left, callsign.top, team.left - px(24) - left, callsign.height)
 
     # The laser assessor box: under the radar, half of the space down to the bottom console.
     def _laser_box_rect(self):
@@ -699,6 +727,30 @@ class DrawUI:
     # Boot and training splashes
     # ------------------------------------------------------------------
 
+    def draw_ergot_splash(self):
+
+        x, y = self.screen.get_size()
+        s = 600
+        self.draw_box(x / 2, y / 2, s)
+
+        surf = fonts.font(80).render("ERGOT VISIONS", True, theme.GREEN)
+        surf_rect = surf.get_rect()
+
+        self.screen.blit(surf, (x/2 - surf_rect.width/2 , y / 2 - (s/2 + 100)))
+
+        sprite = self.ergot_eye
+        sprite_rect = sprite.get_rect(center=(x / 2, y / 2))
+
+        self.screen.blit(sprite, sprite_rect)
+
+    def draw_box(self, cx, cy, sh):
+        sh = sh / 2
+
+        pygame.draw.line(self.screen, theme.GREEN, (cx - sh, cy - sh), (cx - sh, cy + sh), 4)
+        pygame.draw.line(self.screen, theme.GREEN, (cx - sh, cy + sh), (cx + sh, cy + sh), 4)
+        pygame.draw.line(self.screen, theme.GREEN, (cx + sh, cy + sh), (cx + sh, cy - sh), 4)
+        pygame.draw.line(self.screen, theme.GREEN, (cx + sh, cy - sh), (cx - sh, cy - sh), 4)
+
     # Boot screen in the operator-console style: an identification strip, labelled
     # sections with left-aligned fields, a scrolling boot log with status words, and a
     # load block that states progress as numbers and text.
@@ -1064,7 +1116,7 @@ class DrawUI:
     # Switch banks in the left column, two buttons per row: helm and weapons on top,
     # sensors and displays beneath. The cloaking, deep field scan, laser and material
     # assessor keep their buttons on their own panels.
-    def draw_control_banks(self, ship, missile_target, blink_busy=False,
+    def draw_control_banks(self, ship, missile_target,
                            vectors_on=True, sensor_buttons=(), hidden_buttons=(), show=True):
         if not show:
             return
@@ -1075,8 +1127,8 @@ class DrawUI:
              dict(key="SPC", lit=missile_target is not None, enabled=can_fire, lit_color=theme.AMBER_BRIGHT,
                   states=("LOCK", "----"), sub="LAUNCH AT BEAM TARGET")),
             ("DECOY", 'decoy', dict(key="R-ALT", sub="DEPLOY DUMMY DRONE")),
-            ("BLINK", 'blink', dict(key="T", lit=blink_busy, enabled=not blink_busy, lit_color=theme.AMBER_BRIGHT,
-                                    states=("BUSY", "RDY"), sub="RANDOM SHORT-RANGE JUMP")),
+            (f"CHAFF {ship.total_chaff:03d}", 'chaff', dict(key="CTRL", hold=True, enabled=ship.can_deploy_chaff(),
+                                                            sub="HOLD TO DROP CHAFF")),
             ("INERT DAMP", 'toggle_dampening', dict(key="Q", lit=ship.dampening, sub="AUTO-SLOW WHEN COASTING")),
             ("SILENT", 'silent', dict(key="Z", sub="POWER DOWN ALL EMITTERS")),
         ]
@@ -1109,27 +1161,31 @@ class DrawUI:
         bw = (inner.width - gap * (cols - 1)) // cols
         bh = min(px(92), (inner.height - gap * (rows - 1)) // rows)
         top = inner.top + (inner.height - (bh * rows + gap * (rows - 1))) // 2
-        big, small, key_font = ui_font(21), ui_font(14), ui_font(14)
+        big, small, key_font = ui_font(21), ui_font(14), ui_font(26)
         for i, (label, action, kwargs) in enumerate(specs):
             r, c = divmod(i, cols)
             style = dict(font=big, sub_font=small, key_font=key_font, **kwargs)
             self._button((inner.left + c * (bw + gap), top + r * (bh + gap), bw, bh), label, action, **style)
 
+    # The fuel and draw box in the top panel, framed to the width of the radar.
+    def _power_box_rect(self):
+        top = self._get_panel_rects()[0]
+        line_h = ui_font(26).get_height() + px(6)
+        box_h = 2 * line_h + px(24)  # frame: 12 above the two rows and 12 below
+        y = top.centery - box_h // 2 + px(12)  # so the frame is centred in the top panel
+        radar_x, _, radar_size = self._get_radar_bounds()
+        return pygame.Rect(radar_x, y - px(12), radar_size, box_h)
+
     # Fuel and current draw, in the top panel, framed to the width of the radar.
     def draw_power_readout(self, ship, show=True):
         if not show:
             return
-        top = self._get_panel_rects()[0]
         font = ui_font(26)
         line_h = font.get_height() + px(6)
 
-        radar_x, _, radar_size = self._get_radar_bounds()
         pad, gap, ack_w = px(16), px(16), px(170)
-        alert_font = ui_font(20)
-        box_h = 2 * line_h + px(14) + alert_font.get_height() + px(20 + 12)  # frame: 12 above the block, to the alert row's bottom
-        y = top.centery - box_h // 2 + px(12)  # so the frame is centred in the top panel
-        alert_y = y + 2 * line_h + px(14)
-        panel_box = pygame.Rect(radar_x, y - px(12), radar_size, box_h)
+        panel_box = self._power_box_rect()
+        y = panel_box.top + px(12)
         self._frame(panel_box, fill=theme.BG, tick=10, width=1)
 
         # Top rows: [fault button] then label / bar / value columns filling the rest
@@ -1149,8 +1205,6 @@ class DrawUI:
 
         self.screen.blit(font.render("FUEL", True, theme.AMBER_DIM), (x_lab, y))
         self.screen.blit(bar, (x_bar, y))
-        self._fuel_bar_rect = pygame.Rect(x_bar, y, bar.get_width(), bar.get_height())
-        self._throttle_rect = pygame.Rect(x_bar, y + line_h, bar.get_width(), font.get_height())
         fuel_val = font.render(f"{int(fuel):04d}", True, bar_col)
         self.screen.blit(fuel_val, fuel_val.get_rect(topright=(x_val, y)))
 
@@ -1162,30 +1216,105 @@ class DrawUI:
         self._button(pygame.Rect(panel_box.left + pad, y, ack_w, 2 * line_h),
                      "FAULT ACK", 'fuel_acknowledge', lit=ship.fuel_acknowledge)
 
-        if ship.fuel_acknowledge:
-            return
+    # The blink drive panel in the top strip, just left of the fuel box. Under the blink
+    # threshold the button says why it cannot be pressed.
+    # charge: 0..1 progress of a blink being charged, shown as a bar along the bottom edge.
+    def _blink_panel_rect(self):
+        power = self._power_box_rect()
+        rect = pygame.Rect(0, power.top, px(380), power.height)
+        rect.right = power.left - px(16)
+        return rect
 
-        # Alerts sit on a row under the readout. Each has a fixed slot so it never moves:
-        # LOW FUEL bottom-left, HIGH DRAW bottom-right. The box only shows while its alert
-        # is on, and the words flash inside it.
-        low_fuel = SHIP_MAX_FUEL * LOW_FUEL_FRACTION
-        blink_on = (pygame.time.get_ticks() // 300) % 2 == 0
-        slots = [
-            (fuel <= low_fuel, "LOW FUEL!", "left"),
-            (ship.current_draw >= HIGH_USE, "WARNING, HIGH DRAW!", "right"),
+    def draw_blink_panel(self, ship, blink_busy=False, charge=0.0, show=True):
+        if not show:
+            return
+        rect = self._blink_panel_rect()
+        self._frame(rect, fill=theme.BG, tick=10, width=1)
+        self._box_title(rect, "BLINK DRIVE")
+        need = ui_font(15).render(f"NEEDS MORE THAN {BLINK_FUEL_THRESHOLD} FUEL", True, theme.AMBER_DIM)
+        self.screen.blit(need, need.get_rect(topright=(rect.right - px(22), rect.top + px(6))))
+
+        pad, head, foot = px(22), px(24), px(34)
+        btn = pygame.Rect(rect.left + pad, rect.top + head, rect.width - 2 * pad, rect.height - head - foot)
+        font = ui_font(21)
+        if ship.fuel > BLINK_FUEL_THRESHOLD:
+            self._button(btn, "BLINK", 'blink', key="T", lit=blink_busy, enabled=not blink_busy,
+                         lit_color=theme.AMBER_BRIGHT, states=("BUSY", "RDY"), font=font)
+        else:
+            self._button(btn, "LOW FUEL, CAN'T BLINK", 'blink', enabled=False, align="center", font=font)
+
+        self._blink_gauge(charge, pygame.Rect(rect.left + pad, rect.bottom - px(26), rect.width - 2 * pad, px(12)))
+
+    # The charge bar along the foot of the blink panel: |####----| across the box, with the
+    # percentage at the right. Grey and empty when no blink is charging.
+    def _blink_gauge(self, charge, rect):
+        font = ui_font(15)
+        charging = charge > 0
+        color = theme.AMBER_BRIGHT if charging else theme.AMBER_FAINT
+
+        label = font.render("CHARGE", True, color if charging else theme.AMBER_DIM)
+        self.screen.blit(label, label.get_rect(midleft=(rect.left, rect.centery)))
+        value = font.render(f"{int(charge * 100):3d}%", True, color)
+        self.screen.blit(value, value.get_rect(midright=(rect.right, rect.centery)))
+
+        # Fit as many cells as the space between the label and the percentage allows
+        left = rect.left + label.get_width() + px(12)
+        right = rect.right - value.get_width() - px(12)
+        cells = max(4, (right - left - font.size("||")[0]) // font.size("#")[0])
+        filled = round(cells * charge)
+        bar = f"|{'#' * filled}{'-' * (cells - filled)}|"
+        bar_surf = font.render(bar, True, color)
+        self.screen.blit(bar_surf, bar_surf.get_rect(midleft=(left, rect.centery)))
+
+    # Every warning light in one box in the top panel. Each tile is grey while its warning is
+    # off, and takes the warning's own colour while it is on.
+    def draw_warning_panel(self, laser_painted, jammed, hostile_gun,
+                           hull_critical, radiation, low_fuel, high_draw, fuel_depleted):
+        rect = self._warning_panel_rect()
+        self._frame(rect, theme.AMBER, fill=theme.BG)
+        self._border_tab(rect, "WARNINGS", theme.AMBER, fill=theme.BG)
+
+        tiles = [
+            ("PAINTED BY\nLASER", theme.RED_BRIGHT, laser_painted),
+            ("JAMMED BY\nENEMY", k.JAMMER_CONE_COLOR, jammed),
+            ("ENEMY FIRE\nDETECTED", theme.RED, hostile_gun),
+            ("HULL CRITICAL", theme.RED, hull_critical),
+            ("RADIATION", k.RADIATION_YELLOW, radiation),
+            ("LOW FUEL", theme.RED, low_fuel),
+            ("HIGH DRAW", theme.RED, high_draw),
+            ("FUEL DEPLETED", theme.RED, fuel_depleted),
         ]
-        for active, text, side in slots:
-            if not active:
-                continue
-            surf = alert_font.render(text, True, theme.RED)
-            box = pygame.Rect(0, 0, surf.get_width() + px(24), surf.get_height() + px(12))
-            if side == "left":
-                box.topleft = (panel_box.left + pad, alert_y)
-            else:
-                box.topright = (panel_box.right - pad, alert_y)
-            self._frame(box, theme.RED, fill=theme.BG, tick=8, width=2)
-            if blink_on:
-                self.screen.blit(surf, surf.get_rect(center=box.center))
+        cols, rows, gap = 4, 2, px(12)
+        pad = px(22)
+        top = rect.top + px(26)
+        tile_w = (rect.width - 2 * pad - gap * (cols - 1)) // cols
+        tile_h = (rect.bottom - px(14) - top - gap * (rows - 1)) // rows
+        for i, (label, color, active) in enumerate(tiles):
+            r, c = divmod(i, cols)
+            tile = pygame.Rect(rect.left + pad + c * (tile_w + gap), top + r * (tile_h + gap), tile_w, tile_h)
+            self._warning_tile(tile, label, color, active)
+
+    # One warning light: its label in the middle of a small frame.
+    def _warning_tile(self, rect, label, color, active):
+        edge = color if active else theme.GREY
+        self._frame(rect, edge, fill=theme.BG, tick=6, width=2 if active else 1)
+        # Labels may break onto lines with \n. Use the largest size up to 18 where every
+        # line fits across the tile and the stack fits down it.
+        lines = label.split("\n")
+        size = 18
+        while size > 10 and not self._lines_fit(lines, size, rect):
+            size -= 1
+        font = ui_font(size)
+        line_h = font.get_height()
+        top = rect.centery - (line_h * len(lines)) // 2
+        for i, line in enumerate(lines):
+            surf = font.render(line, True, edge)
+            self.screen.blit(surf, surf.get_rect(midtop=(rect.centerx, top + i * line_h)))
+
+    def _lines_fit(self, lines, size, rect):
+        font = ui_font(size)
+        widest = max(font.size(line)[0] for line in lines)
+        return widest <= rect.width - px(12) and font.get_height() * len(lines) <= rect.height - px(6)
 
     # Pilot ID readout: callsign, IFF code and link status.
     def draw_callsign_plate(self, callsign, player_id, pilots_on_net, local, show=True):
@@ -1488,31 +1617,6 @@ class DrawUI:
                              (world_left, world_top, world_right - world_left, world_bottom - world_top),
                              px(k.LOCK_BORDER_WIDTH))
 
-    # Flashing warning text when the ship is laser painted by an enemy.
-    def draw_laser_painted_warning(self, painted, show=True):
-        if not show or not painted:
-            return
-        world_left, world_right, world_top, world_bottom = self._get_world_bounds()
-        self.lock_blink_counter += 1
-        if (self.lock_blink_counter // k.LASER_PAINTED_BLINK_FREQUENCY) % 2 == 0:
-            # Bottom-right corner, clear of the gun-solution banner up top
-            warning_text = ui_legacy_font(k.FONT_SIZE_BODY).render("LASER LOCK DETECTED", True, theme.RED_BRIGHT)
-            self.screen.blit(warning_text, (world_right - warning_text.get_width() - px(20),
-                                            world_bottom - warning_text.get_height() - px(20)))
-
-    # Blinking yellow text along the bottom of the flight window while another pilot's jammer reaches us.
-    def draw_jamming_warning(self, jammed, show=True):
-        if not show or not jammed:
-            return
-        if (pygame.time.get_ticks() // k.JAMMING_WARNING_BLINK_MS) % 2 != 0:
-            return
-        world_left, world_right, _, world_bottom = self._get_world_bounds()
-        text = ui_legacy_font(k.FONT_SIZE_BODY).render("JAMMING DETECTED", True, k.JAMMER_CONE_COLOR)
-        text_rect = text.get_rect(midbottom=((world_left + world_right) // 2, world_bottom - px(20)))
-        pygame.draw.rect(self.screen, theme.BLACK, text_rect.inflate(px(16), px(6)))
-        pygame.draw.rect(self.screen, k.JAMMER_CONE_COLOR, text_rect.inflate(px(16), px(6)), px(1))
-        self.screen.blit(text, text_rect)
-
     # Subtle catastrophe alert: a pulsing red border, a faint vignette and corner Xs.
     def draw_catastrophe_warning(self, active, show=True):
         if not show or not active:
@@ -1547,51 +1651,8 @@ class DrawUI:
             pygame.draw.rect(self.screen, theme.RED_BRIGHT,
                              (world_left, world_top, world_right - world_left, world_bottom - world_top), px(2))
 
-    # Flashing red box in the bottom-left of the flight window while hull is critical.
-    def draw_low_health_warning(self, low_health, show=True):
-        if not show or not low_health:
-            return
-
-        world_left, _, _, world_bottom = self._get_world_bounds()
-        box_x = world_left + px(10)
-        box_y = world_bottom - px(120)
-        box_w = px(150)
-        box_h = px(100)
-
-        self.health_blink_counter += 1
-        if (self.health_blink_counter // 10) % 2 == 0:  # on for 10 frames, off for 10
-            color = theme.RED
-            pygame.draw.rect(self.screen, color, (box_x, box_y, box_w, box_h), px(2))
-            pygame.draw.line(self.screen, color, (box_x, box_y), (box_x + box_w, box_y + box_h), px(2))
-            pygame.draw.line(self.screen, color, (box_x + box_w, box_y), (box_x, box_y + box_h), px(2))
-
-            text = ui_font(15).render("HULL CRITICAL", True, color)
-            text_x = box_x + (box_w - text.get_width()) // 2
-            text_y = box_y + box_h - text.get_height() - px(6)
-            self.screen.blit(text, (text_x, text_y))
-
-    # Blinking yellow box with a warning while any living ship's shrink value is above 0.
-    def draw_radiation_warning(self, ships, player_ship, show=True):
-        if not show or not any(ship.alive and ship.shrink > 0 for ship in ships):
-            return
-
-        if player_ship.shrink > 0:
-            message = "RADIATION BUILD UP, MOVE TO DISSAPATE"
-        else:
-            message = "RADIATION DETECTED"
-
-        world_left, world_right, world_top, _ = self._get_world_bounds()
-        text = ui_font(15).render(message, True, k.RADIATION_YELLOW)
-        box = pygame.Rect(0, 0, text.get_width() + px(24), text.get_height() + px(14))
-        box.midtop = ((world_left + world_right) // 2, world_top + px(12))
-
-        self.radiation_blink_counter += 1
-        if (self.radiation_blink_counter // k.RADIATION_BLINK_FREQUENCY) % 2 == 0:
-            pygame.draw.rect(self.screen, k.RADIATION_YELLOW, box, px(2))
-            self.screen.blit(text, text.get_rect(center=box.center))
-
-    # A single orange line sweeping left to right across the flight window, with the
-    # warning text, while pirates have a lock and are firing.
+    # A single orange line sweeping left to right across the flight window while pirates
+    # have a lock and are firing. Its label lives in the warnings panel.
     def draw_corpo_miner_fire_warning(self, pirate_firing, show=True):
         if not show or not pirate_firing:
             return
@@ -1610,13 +1671,6 @@ class DrawUI:
         brightness = int(255 * pulse)
         color = (brightness, brightness // 4, brightness // 5)
         pygame.draw.line(self.screen, color, (line_x, world_top), (line_x, world_bottom), px(2))
-
-        # Text pulses between readable and bright, never as dim as the sweep line
-        text_color = theme.RED if pulse < 0.7 else theme.RED_BRIGHT
-        warning_text = ui_legacy_font(24).render("HOSTILE GUN SOLUTION DETECTED", True, text_color)
-        text_rect = warning_text.get_rect(midtop=((world_left + world_right) // 2, world_top + px(18)))
-        pygame.draw.rect(self.screen, theme.BLACK, text_rect.inflate(px(16), px(6)))
-        self.screen.blit(warning_text, text_rect)
 
     # Random horizontal bands of light across the screen when the ship takes a hit.
     def draw_bullet_damage_glitch(self, ship_took_damage, show=True):
@@ -1637,29 +1691,6 @@ class DrawUI:
             pygame.draw.rect(glitch, glitch_color, (glitch_x, glitch_y, glitch_width, glitch_height))
 
         self.screen.blit(glitch, (0, 0))
-
-    # Flashing red tag over the fuel bar, and a second one under it, while the tank is empty.
-    def draw_out_of_fuel_warning(self, out_of_fuel, show=True):
-        if not show or not out_of_fuel or self._fuel_bar_rect is None:
-            return
-
-        box = self._fuel_bar_rect.inflate(px(8), px(8))
-        on = (pygame.time.get_ticks() // 350) % 2 == 0
-        col = theme.RED_BRIGHT if on else theme.RED
-        self._frame(box, col, fill=theme.BG, tick=10, width=2)
-
-        title = ui_font(20).render("DEPLETED", True, col)
-        self.screen.blit(title, title.get_rect(center=box.center))
-
-        # Systems throttled: a second tag in the free space under the bar, the largest size that fits
-        if self._throttle_rect is not None:
-            tag = self._throttle_rect.inflate(px(8), px(4))
-            size = 18
-            while size > 10 and ui_font(size).size("SYSTEMS THROTTLED")[0] > tag.width - px(8):
-                size -= 1
-            self._frame(tag, col, fill=theme.BG, tick=10, width=2)
-            sub = ui_font(size).render("SYSTEMS THROTTLED", True, col)
-            self.screen.blit(sub, sub.get_rect(center=tag.center))
 
     # Large text centred at the top of the flight window, on a dark plate. Call it every
     # frame the message should show. Starts a little lower than the gun-solution banner.
@@ -1706,23 +1737,13 @@ class DrawUI:
         if not show:
             return
         allies = [ship for ship in ships if ship.ally and ship.alive]
-        # In the top strip, in the gap between the pilot ID plate and the radar column
-        strip = self._get_panel_rects()[0]
-        gap_left = self._callsign_rect().right + px(24)
-        gap_right = self._get_radar_bounds()[0] - px(24)
-        width = min(px(290), gap_right - gap_left)
-        box = pygame.Rect(0, 0, width, strip.height - px(40))
-        box.center = ((gap_left + gap_right) // 2, strip.centery)
+        # In the top strip, between the warnings box and the blink drive box
+        box = self._team_panel_rect()
         self._frame(box, theme.AMBER_DIM, fill=theme.BG, tick=8, width=1)
-        self._titled_box(box, "TEAM")
-
-        cx, cy = box.centerx, box.centery + px(16)
-        ring = px(50)
-        label_font = ui_font(18)
+        cx, cy = box.centerx, box.centery
+        ring = px(72)
+        label_font = ui_font(16)
         pygame.draw.circle(self.screen, theme.AMBER_FAINT, (cx, cy), ring, 1)
-        # Fixed to the world: the top of the panel is the world's top edge, whichever way the ship faces
-        north = label_font.render("N", True, theme.AMBER_DIM)
-        self.screen.blit(north, north.get_rect(center=(cx, cy - ring - px(14))))
         # Off state: no allies, so the ring stays dim and the panel says so
         if not allies:
             off = ui_font(15).render("NO TEAMMATES", True, theme.AMBER_DIM)
@@ -1741,8 +1762,13 @@ class DrawUI:
             pygame.draw.circle(self.screen, theme.GREEN, (round(tip[0]), round(tip[1])), px(4))
             name = callsigns.get(ally.player_id, f"PILOT-{ally.player_id:02d}")
             label = label_font.render(name, True, theme.GREEN)
-            label_pos = (cx + ux * (ring + px(18)), cy + uy * (ring + px(18)))
-            self.screen.blit(label, label.get_rect(center=(round(label_pos[0]), round(label_pos[1]))))
+            label_pos = (cx + ux * (ring + px(16)), cy + uy * (ring + px(16)))
+            label_rect = label.get_rect(center=(round(label_pos[0]), round(label_pos[1])))
+            # Keep the callsign inside the box, even when the ally sits at the top or bottom of the dial
+            label_rect.clamp_ip(box.inflate(-px(12), -px(12)))
+            # Filled behind the text so the ring and the bearing line don't run through the callsign
+            self.screen.fill(theme.BG, label_rect.inflate(px(6), px(2)))
+            self.screen.blit(label, label_rect)
 
     # Banner at the top of the flight window confirming a missile reached its contact.
     # Hard flicker as the hit registers, steady, then it stutters out over the last third.
@@ -1895,6 +1921,19 @@ class DrawUI:
         sweep = pygame.Rect(0, 0, px(112), px(34))
         sweep.topright = (radar_x + radar_size - px(12), radar_y + px(12))
         self._button(sweep, "SWEEP", 'radar_sweep', key="R", lit=is_scanning)
+
+    # Blinking alert across the bottom of the scope while the ship is inside an interference zone.
+    def draw_interference_alert(self, show=True):
+        if not show:
+            return
+        radar_x, radar_y, radar_size = self._get_radar_bounds()
+        if (pygame.time.get_ticks() // 500) % 2 != 0:
+            return
+        alert = ui_font(20).render("INTERFERENCE DETECTED", True, theme.RED)
+        box = pygame.Rect(0, 0, alert.get_width() + px(24), alert.get_height() + px(12))
+        box.midbottom = (radar_x + radar_size // 2, radar_y + radar_size - px(14))
+        self._frame(box, theme.RED, tick=8, width=2)
+        self.screen.blit(alert, alert.get_rect(center=box.center))
 
     # Tint each distance band (1 = innermost, of `band_count`) in `hot` on the radar.
     # Drawn after draw_radar, over the grid; faint enough to leave the blips readable.
@@ -2550,7 +2589,7 @@ class DrawUI:
     # pilot's recorded flight drawn up to `progress` (in samples, see ReplayState).
     # pilots: [(callsign, [(x, y), ...]), ...]. The control buttons are registered here
     # with replay_* actions, which MainScene routes.
-    def draw_replay_map(self, asteroids, pilots, world_width, world_height, progress, playing, last_sample, show=True):
+    def draw_replay_map(self, asteroids, derelicts, pilots, world_width, world_height, progress, playing, last_sample, show=True):
         if not show:
             return
         w, h = self.screen.get_size()
@@ -2598,6 +2637,12 @@ class DrawUI:
             centre = to_screen(asteroid.pos_x, asteroid.pos_y)
             pygame.draw.circle(self.screen, theme.ASTEROID, (int(centre[0]), int(centre[1])),
                                max(1, int(asteroid.size * scale)), px(1))
+
+        # Derelict sprites, already rotated, shrunk from flight-window size to map scale
+        for derelict in derelicts:
+            sprite = pygame.transform.rotozoom(derelict.image, 0, scale / VIEW_ZOOM)
+            centre = to_screen(derelict.pos_x, derelict.pos_y)
+            self.screen.blit(sprite, sprite.get_rect(center=(int(centre[0]), int(centre[1]))))
 
         for i, (_, path) in enumerate(pilots):
             color = k.REPLAY_PILOT_COLORS[i % len(k.REPLAY_PILOT_COLORS)]

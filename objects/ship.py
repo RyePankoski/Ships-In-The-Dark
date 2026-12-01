@@ -20,7 +20,9 @@ class Ship(DirectionSteered):
         self.player_id = player_id
         self.alive = True
         self.wreckage_alive = True
-        self.was_blinking = False  # blinking as record_flights saw its last frame
+        self.was_blinking = False
+        self.getting_token = False
+
 
         # Positional and movement
         self.pos_x = x
@@ -99,9 +101,12 @@ class Ship(DirectionSteered):
         self.took_damage = False
         self.position_record = []
         self.position_record.append((self.pos_x, self.pos_y))
+        self.in_interference_zone = False
 
         # Instrument related
         self.enemy_radar_ping_coordinates = []
+
+
 
     def run_ship(self, dt, width, height):
         self.calculate_draw_and_use_fuel(dt)

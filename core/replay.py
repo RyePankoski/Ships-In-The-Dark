@@ -17,6 +17,7 @@ def record_flights(world, dt):
 class ReplayState:
     def __init__(self, world):
         self.asteroids = list(world.asteroids)
+        self.derelicts = list(world.derelicts)
         self.width = world.width
         self.height = world.height
         # Copies: the records are ours to show now, even if the world is replaced later
