@@ -1,0 +1,1 @@
+- Ship read inputs directly and had no reference to keybinds.py. moved braking out of the ship into the input handler.

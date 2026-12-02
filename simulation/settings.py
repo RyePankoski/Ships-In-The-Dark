@@ -13,7 +13,8 @@ OPTIONS = {
     'asteroids': (0, 10, 50, 100, 200, 250, 500, 1000),  # rocks in the world
     'layout': ('scattered', 'clustered', 'belt'),  # scattered: spread evenly; clustered: in belts
     'drones': (0, 1, 2, 5, 10, 20, 40, 100),  # mining drones
-    'pirates': (0, 1, 2, 3, 4, 5),  # mining vessels that shoot at pilots
+    'pirates': (0, 1, 2, 3, 4, 5),
+    'derelicts': (0, 1, 2, 3, 4, 5),  # mining vessels that shoot at pilots
 }
 
 LAYOUT_NAMES = {'scattered': 'SCATTERED', 'clustered': 'CLUSTERED', 'belt': 'BELT'}
@@ -26,6 +27,7 @@ class WorldSettings:
     layout: str = OPTIONS['layout'][2]
     drones: int = OPTIONS['drones'][1]
     pirates: int = OPTIONS['pirates'][0]
+    derelicts: int = OPTIONS['derelicts'][2]
 
     def cycled(self, name):
         """The same settings with one of them moved to the next option (wrapping round)."""
@@ -49,4 +51,4 @@ class WorldSettings:
 
     def summary(self):
         return (f"WORLD {self.size} X {self.size}  //  {self.asteroids} ROCKS ({LAYOUT_NAMES[self.layout]})"
-                f"  //  {self.drones} DRONES  //  {self.pirates} PIRATES")
+                f"  //  {self.drones} DRONES  //  {self.pirates} PIRATES  //  {self.derelicts} DERELICTS")

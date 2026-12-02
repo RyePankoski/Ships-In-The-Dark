@@ -6,7 +6,7 @@ class InterferenceZone(WorldObject):
     def __init__(self, x, y):
         self.pos_x = x
         self.pos_y = y
-        self.size = 1000
+        self.size = 1500
 
     def is_point_inside(self, point):
         if squared_distance(point, (self.pos_x, self.pos_y)) < self.size ** 2:

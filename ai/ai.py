@@ -166,6 +166,7 @@ class AI:
         # The feeler always points at the destination and ignores rocks past LOOKAHEAD.
         # While avoiding, it uses the wider AVOID_MARGIN so the ship doesn't resume the moment a rock slips past the edge.
         margin = AVOID_MARGIN if self.asteroid_to_avoid else 0
+
         for asteroid in asteroids.near(self.ship.pos_x, self.ship.pos_y, 1):
             if ray_hits_circle(self.ship.rect.center, self.heading, LOOKAHEAD, (asteroid.pos_x, asteroid.pos_y), asteroid.size + margin):
                 return asteroid

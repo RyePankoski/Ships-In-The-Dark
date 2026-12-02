@@ -16,7 +16,7 @@ from simulation.contacts import Contacts
 from simulation.grid import Grid
 from simulation.settings import WorldSettings
 from ai.ai import AI
-from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance
+from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance, is_empty_space_derelict
 from config.constants import *
 
 
@@ -104,7 +104,6 @@ class World:
         self._update_painted(commands)
         self._update_jammed(commands)
 
-
         self._step_ships(dt)
         self._step_missiles(dt)
         self._step_decoys(dt)
@@ -180,7 +179,14 @@ class World:
             ship.decrease_cloaking()
 
         elif kind == 'blink':
-            ship.pos_x, ship.pos_y = self.random_clear_ship_spot()
+            attempts = 50
+            for _ in range(attempts):
+                ship.pos_x, ship.pos_y = self.random_clear_ship_spot()
+                if is_empty_space_derelict(self.derelicts, ship.pos_x, ship.pos_y):
+                    break
+                else:
+                    ship.pos_x, ship.pos_y = self.random_clear_ship_spot()
+
             ship.update_rect()
             ship.drop_lock = False
 
@@ -220,32 +226,28 @@ class World:
 
     def setup_derelict(self, rng):
         # Takes the generation rng, so server and client place it identically from the seed
-
         margin = 400
         attempts = 50
 
-        for _ in range(2):
-            x = rng.randint(0 + margin, self.width - margin)
-            y = rng.randint(0 + margin, self.height - margin)
-            angle = rng.randint(0, 360)
+        x = rng.randint(0 + margin, self.width - margin)
+        y = rng.randint(0 + margin, self.height - margin)
+        angle = rng.randint(0, 360)
 
-            derelict = Derelict(x, y, angle)
+        derelict = Derelict(x, y, angle)
 
+        if x is None or y is None:
+            for _ in range(attempts):
+                x, y = self.random_clear_ship_spot()
+                if all(squared_distance((x, y), derelict.center) > 3000 ** 2 for derelict in self.derelicts):
+                    break
 
-            if x is None or y is None:
-                for _ in range(attempts):
-                    x, y = self.random_clear_ship_spot()
-                    if all(squared_distance((x, y), derelict.center) > 3000 ** 2 for derelict in self.derelicts):
-                        break
+        interference_zone = InterferenceZone(x, y)
+        self.interference_zones.append(interference_zone)
+        self.derelicts.append(derelict)
 
-
-            interference_zone = InterferenceZone(x, y)
-            self.interference_zones.append(interference_zone)
-            self.derelicts.append(derelict)
-
-            for asteroid in self.asteroids:
-                if squared_distance((x, y), asteroid.center) < (derelict.radar_cross_section + 400) ** 2:
-                    asteroid.alive = False
+        for asteroid in self.asteroids:
+            if squared_distance((x, y), asteroid.center) < (derelict.radar_cross_section + 400) ** 2:
+                asteroid.alive = False
 
     def setup_single_player(self, callsign, player_id=1, enemy_id=2, enemy_callsign="UNKNOWN"):
         """The single-player scenario: the player and one AI opponent near each other."""
@@ -481,7 +483,7 @@ class World:
                 print("objective got")
 
             if derelict.hits_point(ship.rect.center[0], ship.rect.center[1]):
-                if ship.speed > 70:
+                if ship.speed > 70 and not ship.is_ai:
                     ship.alive = False
                 ship.dir_x *= -1.1
                 ship.dir_y *= -1.1
@@ -573,9 +575,8 @@ class World:
 
                 self._add_asteroid(pos_x, pos_y, rng)
 
-        # Before the NPC guard: clients (with_npcs=False) need the derelict too, or they neither draw it nor feel it.
-        self.setup_derelict(rng)
-        # self.setup_interference_zone(rng)
+        for _ in range(self.settings.derelicts):
+            self.setup_derelict(rng)
 
         if not self.with_npcs:
             return

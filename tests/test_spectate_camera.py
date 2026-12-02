@@ -7,6 +7,7 @@ import pygame
 
 from asset_handlers.draw_ui import DrawUI
 from config.constants import SPECTATE_MIN_ZOOM
+from config.keybinds import Keybinds
 from core.main_scene import MainScene
 from simulation.world import World
 
@@ -26,7 +27,8 @@ def _dead_pilot_scene():
         world.get_ship(player_id).alive = alive
     world.outcome = 'dead'
     config = SimpleNamespace(my_id=1, local=False, is_host=False)
-    return MainScene(screen, _SilentAudio(), world, config, DrawUI(screen))
+    binds = Keybinds()
+    return MainScene(screen, _SilentAudio(), world, config, DrawUI(screen, binds), binds)
 
 
 def test_free_camera_starts_where_our_ship_died():

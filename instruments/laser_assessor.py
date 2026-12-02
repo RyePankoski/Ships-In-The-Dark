@@ -151,7 +151,6 @@ class LaserAssessor(Instrument):
         if dx == 0 and dy == 0:
             return
         self.direction = math.degrees(math.atan2(dy, dx)) % 360
-        self.laser_locked = False
 
     # PRIVATE
     # ------------------------------------------------------------------------
@@ -164,14 +163,6 @@ class LaserAssessor(Instrument):
         else:
             self.see_enemy = False
             return False
-
-    def _change_direction(self, left, right, dt):
-        if left:
-            self.direction -= 40 * dt
-            self.laser_locked = False
-        if right:
-            self.direction += 40 * dt
-            self.laser_locked = False
 
     def _lock_laser(self):
         if self.current_target is None or not self.laser_locked:

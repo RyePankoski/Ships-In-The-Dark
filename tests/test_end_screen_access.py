@@ -6,6 +6,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from asset_handlers.draw_ui import DrawUI
+from config.keybinds import Keybinds
 from core.main_scene import MainScene
 from simulation.world import World
 
@@ -25,7 +26,8 @@ def _multiplayer_scene(alive_by_id):
         world.get_ship(player_id).alive = alive
     world.outcome = 'dead'
     config = SimpleNamespace(my_id=1, local=False, is_host=False)
-    return MainScene(screen, _SilentAudio(), world, config, DrawUI(screen))
+    binds = Keybinds()
+    return MainScene(screen, _SilentAudio(), world, config, DrawUI(screen, binds), binds)
 
 
 def test_dead_pilot_spectates_while_two_others_fly():

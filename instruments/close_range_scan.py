@@ -26,7 +26,7 @@ class CloseRangeScan(Instrument):
             self.scan()
 
     def console_buttons(self):
-        return [("PROX SCAN", 'toggle_prox_scan', dict(key="G", lit=self.on, sub="LOW-POWER NEARBY SCAN"))]
+        return [("PROX SCAN", 'toggle_prox_scan', dict(key="F", lit=self.on, sub="LOW-POWER NEARBY SCAN"))]
 
     # --- The scan -----------------------------------------------------------
     def scan(self):

@@ -135,22 +135,23 @@ Switch on the mining laser near a suitable asteroid. It takes 8 seconds to consu
 | A / D | Turn |
 | Shift + A / D | Strafe |
 | Tab (hold) | Brake |
-| G | Inertial dampener |
+| Q | Inertial dampener on/off |
 | T | Blink drive |
-| I | Laser on/off |
-| Left / Right, or hold left click | Aim laser |
-| Space | Lock / release laser |
-| N | Material scan |
-| P | Fire missile |
-| Right Alt | Deploy decoy |
-| E | Mining laser |
+| E | Laser on/off |
+| C | Laser lock / release |
+| Space | Fire missile |
+| Z | Deploy decoy |
+| Left Ctrl (hold) | Drop chaff |
+| 5 / Y | Cloak down / up |
+| B | Silent (all fuel draw off) |
+| G | Tactical map |
+| V | Heading / velocity vectors |
+| ` (backtick) | CRT filter |
+| 1 | Mining laser on/off |
+| 2 | Material scan |
 | R | Radar sweep |
-| L | Range bands |
-| Q | Proximity scan |
-| K | DFS on/off |
-| Up / Down | DFS direction |
-| O | Run DFS scan |
-| M | Tactical map |
-| H | Heading / velocity arrows |
-| F9 | CRT filter |
+| F | Close range scan on/off |
+| 3 | Range bands on/off |
+| 4 | Deep field scanner on/off |
+| Left Alt | Jammer on/off |
 | Esc | Close map / open console |

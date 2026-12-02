@@ -23,7 +23,6 @@ class Ship(DirectionSteered):
         self.was_blinking = False
         self.getting_token = False
 
-
         # Positional and movement
         self.pos_x = x
         self.pos_y = y
@@ -106,8 +105,6 @@ class Ship(DirectionSteered):
         # Instrument related
         self.enemy_radar_ping_coordinates = []
 
-
-
     def run_ship(self, dt, width, height):
         self.calculate_draw_and_use_fuel(dt)
         self.cloak_fuel_clamp()
@@ -137,14 +134,13 @@ class Ship(DirectionSteered):
             return
 
         self.move(dt)
+        self.bounce(width, height)
         self.handle_shrink(dt)
         self.cooldowns(dt)
         self.update_rect()
 
         if not self.thrusting:
             self.dampen(dt)
-
-        self.bounce(width, height)
 
     def record_position(self, dt):
         if not self.record_position_timer.is_running():
@@ -154,7 +150,7 @@ class Ship(DirectionSteered):
             self.record_position_timer.update(dt)
 
     def calculate_visibility(self):
-        self.visibility = map_to_range_log(self.cloaking_value, 0, 5, 255, 0, 0.08)
+        self.visibility = map_to_range_log(self.cloaking_value, 0, 5, 255, 35, 0.08)
 
     def calculate_draw_and_use_fuel(self, dt):
         if self.is_ai:
@@ -237,7 +233,6 @@ class Ship(DirectionSteered):
 
     def deploy_chaff(self):
         self.total_chaff -= 1
-
 
     def can_fire_missile(self):
         if self.missile_cooling_down:
@@ -345,10 +340,10 @@ class Ship(DirectionSteered):
                               max(speed_cap, self.speed))
 
         # Brakes: a hard, frame-rate independent bleed of velocity
-        self.braking = bool(inputs['tab'])
-        if self.braking:
-            factor = math.exp(-BRAKE_DRAG * dt)
-            self.set_velocity(self.vel_x * factor, self.vel_y * factor)
+
+    def brake_ship(self, dt):
+        factor = math.exp(-BRAKE_DRAG * dt)
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor)
 
     def dampen(self, dt):
         k = FLIGHT_ASSIST_DRAG if self.dampening else DRIFT_DRAG

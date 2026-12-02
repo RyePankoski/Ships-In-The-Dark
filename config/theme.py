@@ -64,7 +64,7 @@ FONT_SCALE = 1.3
 # CRT post-processing (see asset_handlers/crt.py)
 # ---------------------------------------------------------------------------
 CRT_ENABLED = True
-CRT_TOGGLE_KEY = pygame.K_F9
+CRT_TOGGLE_KEY = pygame.K_BACKQUOTE
 
 GLOW_STRENGTH = 110             # 0-255: how much of the blurred image is added back
 GLOW_DOWNSCALE = 6              # bigger = wider, softer glow (and cheaper)
@@ -74,12 +74,12 @@ SCANLINE_ALPHA = 70             # 0-255
 VIGNETTE_ALPHA = 110            # darkness at the very corners
 
 # Grunge (see asset_handlers/grime.py and crt.py). Set any number to 0 to turn that effect off.
-GRIME_ENABLED = True            # stained, scratched, burnt-in panel textures
+GRIME_ENABLED = True            # panel stencils, rivets and the scrolling background terminals
 GRAIN_STRENGTH = 14             # 0-255: brightest speckle of the animated static
 HUM_BAR_STRENGTH = 9            # 0-255: the slow bright band that rolls down the tube
 HUM_BAR_SPEED = 0.06            # pixels per millisecond
 TEAR_CHANCE = 0.02              # per frame: a strip of the picture jumps sideways
-GLASS_DIRT = 1.0                # dust, smudges and scratches on the tube glass (0 = clean)
+GLASS_DIRT = 0                  # dust, smudges and scratches on the tube glass (0 = clean)
 FLICKER_CHANCE = 0.005          # per frame: whole picture dims for a frame
 
 # Phosphor persistence: things that move leave a fading afterglow behind them

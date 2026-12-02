@@ -43,7 +43,7 @@ class RangeBands(Instrument):
         self.hot = hot
 
     def console_buttons(self):
-        return [("RANGE BANDS", 'toggle_range_bands', dict(key="L", lit=self.on, states=("ON", "OFF"), sub="DISTANCE RINGS ON RADAR"))]
+        return [("RANGE BANDS", 'toggle_range_bands', dict(key="3", lit=self.on, states=("ON", "OFF"), sub="DISTANCE RINGS ON RADAR"))]
 
     def status_line(self):
         return f"RANGE BANDS [{'ON' if self.on else 'OFF'}]", self.on

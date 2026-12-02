@@ -29,8 +29,8 @@ CALLSIGN_WORDS = ("GHOST", "VIPER", "WRAITH", "NOMAD", "RAVEN", "JACKAL", "SPECT
 @dataclass(frozen=True)
 class MatchConfig:
     """Everything that differs between a single-player and an online match."""
-    local: bool    # simulated entirely here (single player) rather than mirrored from a server
-    my_id: int     # our ship's id in the world
+    local: bool  # simulated entirely here (single player) rather than mirrored from a server
+    my_id: int  # our ship's id in the world
     is_host: bool  # we run the server, so we decide when the match returns to the lobby
 
     @property
@@ -144,12 +144,14 @@ class Session:
         self._queued_actions = []
         if mode == 'single':
             config = MatchConfig(local=True, my_id=1, is_host=False)
-            self.world = World(random.randrange(2 ** 31), with_npcs=config.with_npcs)
+            self.world = World(random.randrange(2 ** 31), with_npcs=config.with_npcs,
+                               settings=WorldSettings(derelicts=1))
             self.world.setup_single_player(self.callsign)
         elif mode == 'tutorial':
             config = MatchConfig(local=True, my_id=1, is_host=False)
-            self.world = World(random.randrange(2 ** 31), with_npcs=False)
-            self.world.setup_tutorial("NEWBIE")
+            tutorial_settings = WorldSettings(size=3000, asteroids=0, drones=0, pirates=0, derelicts=0)
+            self.world = World(random.randrange(2 ** 31), with_npcs=False, settings=tutorial_settings)
+            self.world.setup_tutorial(f"NEWBIE: {self.callsign}")
         elif mode == 'online':
             config = MatchConfig(local=False, my_id=self.net.player_id, is_host=self.is_host)
             self.world = World(state['seed'], with_npcs=config.with_npcs, settings=self.net.settings)
@@ -161,15 +163,6 @@ class Session:
         return config
 
     def step(self, command, dt):
-        """Advance our copy of the match by one frame; return the events it produced for us.
-
-        Single player: the World is stepped every frame by the frame's own time, so what is
-        drawn moves as smoothly as the frame rate. (Stepping at the server's TICK_RATE would
-        show each world state for several frames, which looks like a third of the frame rate.)
-        A long frame is split into steps no longer than TICK_DT, as the server would take them.
-        One-off actions go on the first step only.
-        Multiplayer: the World only predicts our own ship's motion; the server sends the rest.
-        """
         my_id = self.config.my_id
         if not self.config.local:
             self.world.predict(my_id, command, dt)

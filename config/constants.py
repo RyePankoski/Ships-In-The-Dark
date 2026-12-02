@@ -105,7 +105,7 @@ MISSILE_THRUST = 300
 MISSILE_MAX_SPEED = 800
 MISSILE_FUEL = 15
 MISSILE_FUEL_USE_RATE = 3
-TOTAL_MISSILES = 5
+TOTAL_MISSILES = 10
 
 # Missile obstacle avoidance (single-feeler steering)
 MISSILE_FEELER_LENGTH = 200  # how far ahead the missile looks for rocks
@@ -190,7 +190,7 @@ TICK_RATE = 25  # server simulation steps per second
 BROADCAST_RATE = 25
 TICK_DT = 1 / TICK_RATE
   # server state snapshots sent per second (independent of the frame rate)
-REF_HZ = 60  # the frame rate the per-step ship handling constants were tuned at
+REF_HZ = 60 # the frame rate the per-step ship handling constants were tuned at
 
 # Client-side prediction (see simulation/snapshot.py)
 SNAPSHOT_AGE = 0.06  # how old a snapshot is on arrival: one tick plus a LAN trip, roughly

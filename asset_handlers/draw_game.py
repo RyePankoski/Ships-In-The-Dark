@@ -10,6 +10,7 @@ from asset_handlers import fonts
 from asset_handlers.ui_scale import px
 from config import ui_constants as ui
 from objects.explosion import FLASH_COLOR, phosphor_color
+from simulation.settings import WorldSettings
 from utility.geometry import world_to_view
 from pathlib import Path
 
@@ -24,10 +25,13 @@ ASTEROID_COLORS = {
 }
 
 
-def generate_stars(star_count=100000, world_width=100000, world_height=100000):
+def generate_stars(size, star_count=100000, world_width=100000, world_height=100000):
     """Generate random stars across the world"""
     import random
     stars = []
+
+    star_count = math.floor(size / 5)
+
     for _ in range(star_count):
         x = random.randint(0, world_width)
         y = random.randint(0, world_height)
@@ -112,7 +116,7 @@ class DrawGame:
 
         # Generate starfield, then sort it into square world-space buckets so draw_stars
         # only visits the buckets the camera can see
-        self.stars = generate_stars(10000, world_width, world_height)
+        self.stars = generate_stars(world_width, 10000, world_width, world_height)
         self.star_buckets = {}
         for star in self.stars:
             key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
@@ -304,9 +308,6 @@ class DrawGame:
                     continue
 
                 rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
-
-                if ship.cloaking_value == 5:
-                    continue
 
                 if player_ship.in_interference_zone and not player_ship.jammed:
                     if random.uniform(0, 3) < 1:

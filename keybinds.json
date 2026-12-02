@@ -1,0 +1,23 @@
+{
+  "cloak_down": "-",
+  "cloak_up": "=",
+  "silent": "b",
+  "decoy": "z",
+  "fire_missile": "space",
+  "open_map": "m",
+  "toggle_dampening": "q",
+  "toggle_vectors": "v",
+  "toggle_laser": "e",
+  "lock_laser": "c",
+  "radar_sweep": "r",
+  "blink": "t",
+  "toggle_crs": "f",
+  "toggle_bands": "3",
+  "toggle_dfs": "4",
+  "toggle_jammer": "left alt",
+  "chaff": "left ctrl",
+  "brake": "tab",
+  "material_assessor": "2",
+  "mining_laser": "1",
+  "toggle_crt": "`"
+}

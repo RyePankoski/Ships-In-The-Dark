@@ -26,69 +26,21 @@ class PauseMenu:
     CONSOLE, CONTROLS, MANUAL = 'console', 'controls', 'manual'
 
     # Keys per screen -> this class's own action names. Clicks use the same names.
-    CONSOLE_KEYS = {pygame.K_ESCAPE: 'resume', pygame.K_c: 'controls', pygame.K_m: 'manual', pygame.K_q: 'quit'}
+    CONSOLE_KEYS = {pygame.K_ESCAPE: 'resume', pygame.K_c: 'controls', pygame.K_g: 'manual', pygame.K_q: 'quit'}
     CONTROLS_KEYS = {pygame.K_ESCAPE: 'back', pygame.K_c: 'back'}
-    MANUAL_KEYS = {pygame.K_ESCAPE: 'back', pygame.K_m: 'back', pygame.K_LEFT: 'prev', pygame.K_RIGHT: 'next'}
+    MANUAL_KEYS = {pygame.K_ESCAPE: 'back', pygame.K_g: 'back', pygame.K_LEFT: 'prev', pygame.K_RIGHT: 'next'}
 
     # Console options: (label, key hint, action)
     OPTIONS = (
         ("RETURN TO COCKPIT", "ESC", 'resume'),
         ("CONTROLS", "C", 'controls'),
-        ("MANUAL", "M", 'manual'),
+        ("MANUAL", "G", 'manual'),
         ("QUIT TO MENU", "Q", 'quit'),
     )
 
     # Shown on the controls screen. Left column, then right column; each is a
     # list of (section title, [(key, description), ...]). Keep in sync with
     # MainScene.handle_inputs.
-    CONTROLS_LAYOUT = (
-        [
-            ("FLIGHT", [
-                ("W S", "THRUST / REVERSE"),
-                ("A D", "TURN"),
-                ("SHIFT + A D", "SLIDE LEFT / RIGHT"),
-                ("TAB", "BRAKE (HOLD)"),
-                ("Q", "INERTIAL DAMPENER ON / OFF"),
-                ("T", "BLINK DRIVE"),
-            ]),
-            ("WEAPONS", [
-                ("SPACE", "FIRE MISSILE"),
-                ("R-ALT", "DEPLOY DECOY"),
-                ("L-CTRL", "DROP CHAFF (HOLD)"),
-                ("- =", "CLOAK DOWN / UP"),
-                ("Z", "SILENT (ALL FUEL OFF)"),
-            ]),
-            ("DISPLAYS", [
-                ("M", "TACTICAL MAP"),
-                ("H", "HEADING / VELOCITY VECTORS"),
-                ("F9", "CRT FILTER"),
-                ("ESC", "CONSOLE / CLOSE"),
-            ]),
-        ],
-        [
-            ("LASER", [
-                ("E", "LASER ON / OFF"),
-                ("I", "LOCK / RELEASE"),
-                ("L-DRAG", "AIM THE LASER"),
-                ("N", "MATERIAL SCAN"),
-            ]),
-            ("SENSORS", [
-                ("R", "RADAR SWEEP"),
-                ("G", "CLOSE RANGE SCAN ON / OFF"),
-                ("L", "RANGE BANDS ON / OFF"),
-            ]),
-            ("DEEP FIELD SCANNER", [
-                ("K", "DFS ON / OFF"),
-            ]),
-            ("MINING LASER", [
-                ("1", "MINING LASER ON / OFF"),
-            ]),
-            ("JAMMER", [
-                ("L-ALT", "JAMMER ON / OFF"),
-                ("R-DRAG", "AIM JAMMER CONE"),
-            ]),
-        ],
-    )
 
     # Shown on the manual screen, one topic per page: (section title, body text).
     # The body is word-wrapped to the page; it shrinks if it would run off the bottom.
@@ -114,10 +66,61 @@ class PauseMenu:
 
     )
 
-    def __init__(self):
+    def __init__(self, binds):
         self.is_open = False
         self.page = self.CONSOLE
         self.manual_page = 0
+        self.binds = binds
+        self.awaiting = None  # attribute name of the action waiting for a new key, if any
+
+        # A row's key is either fixed text, or a tuple of Keybinds attribute names
+        # whose current keys are drawn as clickable labels.
+        self.CONTROLS_LAYOUT = (
+            [
+                ("FLIGHT", [
+                    ("W S", "THRUST / REVERSE"),
+                    ("A D", "TURN"),
+                    ("SHIFT + A D", "SLIDE LEFT / RIGHT"),
+                    (('brake',), "BRAKE (HOLD)"),
+                    (('toggle_dampening',), "INERTIAL DAMPENER ON / OFF"),
+                    (('blink',), "BLINK DRIVE"),
+                ]),
+                ("WEAPONS", [
+                    (('fire_missile',), "FIRE MISSILE"),
+                    (('decoy',), "DEPLOY DECOY"),
+                    (('chaff',), "DROP CHAFF (HOLD)"),
+                    (('cloak_down', 'cloak_up'), "CLOAK DOWN / UP"),
+                    (('silent',), "SILENT (ALL FUEL OFF)"),
+                ]),
+                ("DISPLAYS", [
+                    (('open_map',), "TACTICAL MAP"),
+                    (('toggle_vectors',), "HEADING / VELOCITY VECTORS"),
+                    (('toggle_crt',), "CRT FILTER"),
+                    (f"{pygame.key.name(self.binds.escape)}", "CONSOLE / CLOSE"),
+                ]),
+            ],
+            [
+                ("LASER", [
+                    (('toggle_laser',), "LASER ON / OFF"),
+                    (('lock_laser',), "LOCK / RELEASE"),
+                    ("HOLD LEFT MOUSE", "AIM THE LASER"),
+                ]),
+                ("ASTEROIDS", [
+                    (('mining_laser',), "MINING LASER ON / OFF"),
+                    (('material_assessor',), "MATERIAL SCAN"),
+                ]),
+                ("SENSORS", [
+                    (('radar_sweep',), "RADAR SWEEP"),
+                    (('toggle_crs',), "CLOSE RANGE SCAN ON / OFF"),
+                    (('toggle_bands',), "RANGE BANDS ON / OFF"),
+                    (('toggle_dfs',), "DEEP FIELD SCANNER ON / OFF"),
+                ]),
+                ("JAMMER", [
+                    (('toggle_jammer',), "JAMMER ON / OFF"),
+                    ("HOLD RIGHT MOUSE", "AIM JAMMER CONE"),
+                ]),
+            ],
+        )
 
     @property
     def showing_controls(self):
@@ -126,8 +129,13 @@ class PauseMenu:
     def open(self):
         self.is_open = True
         self.page = self.CONSOLE
+        self.awaiting = None
 
     def handle(self, events, clicks):
+        if self.awaiting is not None:
+            self._take_new_key(events)
+            return None
+
         keymap = {
             self.CONSOLE: self.CONSOLE_KEYS,
             self.CONTROLS: self.CONTROLS_KEYS,
@@ -156,18 +164,30 @@ class PauseMenu:
                 self.manual_page = min(len(self.MANUAL_PAGES) - 1, self.manual_page + 1)
             elif action == 'back':
                 self.page = self.CONSOLE
+            elif action.startswith('rebind:'):
+                self.awaiting = action[len('rebind:'):]
+            elif action == 'reset_binds':
+                self.binds.set_to_defaults()
+                self.binds.save()
         return None
 
-    def draw(self, screen, buttons):
-        """Draw the current screen over the game, and register its buttons.
+    def _take_new_key(self, events):
+        # Only the first key press counts. Esc cancels; clicks are ignored while waiting.
+        for event in events:
+            if event.type != pygame.KEYDOWN:
+                continue
+            if event.key != pygame.K_ESCAPE:
+                self.binds.rebind(self.awaiting, event.key)
+                self.binds.save()
+            self.awaiting = None
+            return
 
-        Draw the game frame first, then call this. Nothing
-        drawn underneath stays clickable.
-        """
+    def draw(self, screen, buttons):
+
         if not self.is_open:
             return
-        if self.page == self.MANUAL:
-            # Opaque: the manual is reading material, so the feed doesn't show through
+        if self.page in (self.MANUAL, self.CONTROLS):
+            # Opaque: reading material, so the feed doesn't show through
             screen.fill(theme.BG)
         else:
             draw_blank_underlay(screen)
@@ -223,8 +243,8 @@ class PauseMenu:
         row_h = row_font.get_height() + px(8)
         section_gap = px(24)
         section_h = section_font.get_height() + px(10)
-        key_col_w = px(200)
-        col_w = px(540)
+        key_col_w = px(250)
+        col_w = px(620)
         col_gap = px(64)
 
         def column_height(sections):
@@ -257,8 +277,11 @@ class PauseMenu:
 
                 for key, description in rows:
                     # Plain tabulated key column, no outlined keycaps (that's <kbd> styling)
-                    key_surf = row_font.render(key, True, theme.GREEN_BRIGHT)
-                    _put(screen, key_surf, topleft=(x + px(8), y))
+                    if isinstance(key, str):
+                        key_surf = row_font.render(key, True, theme.GREEN_BRIGHT)
+                        _put(screen, key_surf, topleft=(x + px(8), y))
+                    else:
+                        self._draw_rebind_keys(screen, buttons, key, (x + px(8), y), row_font)
                     desc_surf = row_font.render(description, True, theme.GREEN)
                     _put(screen, desc_surf, topleft=(x + key_col_w, y))
                     y += row_h
@@ -267,6 +290,27 @@ class PauseMenu:
         back = pygame.Rect(0, 0, px(260), px(50))
         back.bottomleft = (left, h - px(40))
         buttons.button(screen, back, "BACK", 'back', key="ESC", align="left", font=row_font)
+
+        reset = pygame.Rect(back.right + px(16), back.top, px(340), px(50))
+        buttons.button(screen, reset, "RESET KEYS", 'reset_binds', align="left", font=row_font)
+
+        if self.awaiting is not None:
+            hint = small_font.render("PRESS THE NEW KEY  //  ESC CANCELS", True, theme.AMBER_BRIGHT)
+            _put(screen, hint, midleft=(reset.right + px(24), reset.centery))
+
+    def _draw_rebind_keys(self, screen, buttons, names, topleft, font):
+        """Draw each action's current key as a clickable label. Clicking one starts waiting for a new key."""
+        x, y = topleft
+        for name in names:
+            if self.awaiting == name:
+                label = "..."
+            else:
+                label = pygame.key.name(getattr(self.binds, name))
+            surf = font.render(label, True, theme.AMBER_BRIGHT if self.awaiting == name else theme.GREEN_BRIGHT)
+            _put(screen, surf, topleft=(x, y))
+            click_area = surf.get_rect(topleft=(x, y)).inflate(px(14), px(4))
+            buttons.register(click_area, f"rebind:{name}")
+            x = click_area.right + px(10)
 
     @staticmethod
     def _wrap(font, text, width):

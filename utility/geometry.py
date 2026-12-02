@@ -24,6 +24,15 @@ def is_empty_space(asteroids, x, y):
     return True
 
 
+# Temporary bandaid function.
+def is_empty_space_derelict(derelicts, x, y):
+    for derelict in derelicts:
+
+        if squared_distance((derelict.pos_x, derelict.pos_y), (x, y)) < (derelict.radar_cross_section / 2) ** 2:
+            return False
+    return True
+
+
 # True if a ship placed with its top-left at (x, y) would have a clear centre. The ship's
 # collision centre is SHIP_CENTRE_OFFSET from its top-left corner.
 def is_clear_ship_spot(asteroids, x, y):

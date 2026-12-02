@@ -1,6 +1,7 @@
 import pygame
 
 from asset_handlers import fonts
+from config.keybinds import Keybinds
 from utility.input import key_pressed
 from asset_handlers.crt import crt
 from .client import Client
@@ -13,13 +14,15 @@ SPLASH_SCREEN_DURATION = 5
 class Root:
     def __init__(self, screen):
         self.screen = screen
-        self.draw = DrawUI(screen)
+        self.binds = Keybinds()
+        self.draw = DrawUI(screen, self.binds)
         self.audio = AudioManager()
-        self.client = Client(self.screen, self.draw, self.audio)
+        self.client = Client(self.screen, self.draw, self.audio, self.binds)
         self.splashing = False
-        self.ergot_eye = True
+        self.ergot_eye = False
         self.ergot_timer = 0
         self.splash_screen_timer = 0
+        self.crt_frame = 2
 
     @property
     def exit_requested(self):
@@ -37,6 +40,7 @@ class Root:
             return
 
         crt.apply(self.screen)
+
         label = fonts.font(20).render(f"{fps:.0f} FPS", True, (255, 255, 0), (0, 0, 0))
         self.screen.blit(label, (10, 10))
         pygame.display.flip()

@@ -1,27 +1,33 @@
+import random
+
 import pygame
 import pygame.constants
+
+from objects.decoy import Decoy
 from utility.timer import Timer
-from config.tutorial_messages import STEPS
+from config.tutorial_messages import build_steps
 
 
 class Tutorial:
-    def __init__(self, audio_manager, draw_ui, session, main_scene):
+    def __init__(self, audio_manager, draw_ui, session, main_scene, binds):
         self.chimed = False
         self.audio = audio_manager
         self.draw = draw_ui
         self.session = session
         self.main_scene = main_scene
         self.text_timer = Timer()
+        self.binds = binds
+        self.steps = build_steps(binds)
 
         # Temp construct for debugging
-        self.index = 0
+        self.index = 25
         self.hide_unrevealed_panels()
 
         self.satisfied_inputs = {}
         self.required_inputs = []
         self.actions = []
 
-        self.has_been_dfs_scanned = False
+        self.decoy_spawned = False
 
         self.splash = True
 
@@ -34,19 +40,17 @@ class Tutorial:
                 self.splash = False
                 return
 
-        # self.main_scene.instrument_actions.append({'type': 'dfs_scan', 'targets': [1]})
-
-        if STEPS[self.index][3] == 'menu':
+        if self.steps[self.index][3] == 'menu':
             self.main_scene.outcome = 'menu'
             return
 
-        self.main_scene.hud_hidden -= STEPS[self.index][2]
+        self.main_scene.hud_hidden -= self.steps[self.index][2]
         self.apply_step_effects()
         self.check_current_step(events, dt)
-        self.draw.draw_viewport_banner(STEPS[self.index][0])
+        self.draw.draw_viewport_banner(self.steps[self.index][0], font_size=30)
 
     def check_current_step(self, events, dt):
-        required_inputs = STEPS[self.index][1]
+        required_inputs = self.steps[self.index][1]
 
         if required_inputs is None:
             self.timed_messages(dt)
@@ -75,26 +79,35 @@ class Tutorial:
     # Hides every panel that some step reveals, then re-reveals those from steps already passed.
     def hide_unrevealed_panels(self):
         self.main_scene.hud_hidden = set()
-        for _, _, reveals, _ in STEPS:
+        for _, _, reveals, _ in self.steps:
             self.main_scene.hud_hidden |= reveals
 
-        for _, _, reveals, _ in STEPS[:self.index]:
+        for _, _, reveals, _ in self.steps[:self.index]:
             self.main_scene.hud_hidden -= reveals
 
     def apply_step_effects(self):
+        if self.steps[self.index][3] == 'spawn_decoy':
+            if not self.decoy_spawned:
+                self.decoy_spawned = True
+                x = random.randint(-30, 30)
+                y = random.randint(-30, 30)
 
-        if STEPS[self.index][3] == 'dfs_scan_player':
-            if not self.has_been_dfs_scanned:
-                self.main_scene.deep_field_scan.mark_scanned()
-                self.has_been_dfs_scanned = True
+                n, m = self.main_scene.player_ship.rect.center
 
-        if STEPS[self.index][3] == 'set_low_fuel':
+                x += x
+                y += m
+
+                decoy = Decoy(self.main_scene.player_ship.rect.center[0], self.main_scene.player_ship.rect.center[1], 1, 0, 20)
+                decoy.net_id = self.main_scene.world.new_id()
+                self.main_scene.world.decoys.append(decoy)
+
+        if self.steps[self.index][3] == 'set_low_fuel':
             self.main_scene.player_ship.fuel = 20
-        if STEPS[self.index][3] == 'set_fuel_half':
+        if self.steps[self.index][3] == 'set_fuel_half':
             self.main_scene.player_ship.fuel = 200
-        if STEPS[self.index][3] == 'set_fuel_normal':
+        if self.steps[self.index][3] == 'set_fuel_normal':
             self.main_scene.player_ship.fuel = 500
-        if STEPS[self.index][3] == 'show_certificate':
+        if self.steps[self.index][3] == 'show_certificate':
             self.draw.draw_certificate("New Hire")
             if not self.chimed:
                 self.audio.play_sfx('tutorial_complete')

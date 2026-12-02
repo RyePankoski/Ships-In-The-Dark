@@ -2,6 +2,7 @@ import pygame
 
 from asset_handlers.draw_game import DrawGame
 from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
+from config.keybinds import Keybinds
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.session import MatchConfig
@@ -25,8 +26,9 @@ from utility.timer import Timer
 
 class MainScene:
 
-    def __init__(self, screen, audio_manager, world, config: MatchConfig, draw_ui):
+    def __init__(self, screen, audio_manager, world, config: MatchConfig, draw_ui, binds):
         # Classes
+        self.binds = binds
         self.audio_manager = audio_manager
         self.draw_game = DrawGame(screen, world.width, world.height, world.derelicts)
         draw_ui.set_world(world)
@@ -75,7 +77,7 @@ class MainScene:
         self._end_sound_played = False  # the game over sound plays once, on the first end screen frame
         self.grid_on = True
         self.vectors_on = False  # heading / velocity overlay on the ship (H / VECTORS button)
-        self.pause = PauseMenu()  # the operator console (Esc)
+        self.pause = PauseMenu(self.binds)  # the operator console (Esc)
 
         # HUD elements to skip drawing this frame, by name. The tutorial fills this in.
         self.hud_hidden = set()
@@ -181,58 +183,58 @@ class MainScene:
         return ()
 
     def handle_inputs(self, events, dt, clicks=(), held=None):
-
         keys = pygame.key.get_pressed()
-
         if self.lock_inputs:
             return
-        if key_pressed(events, pygame.K_MINUS):
-            self._cloak_down()
-        if key_pressed(events, pygame.K_EQUALS):
+        if key_pressed(events, self.binds.cloak_up):
             self._cloak_up()
-        if key_pressed(events, pygame.K_z):
+        if key_pressed(events, self.binds.cloak_down):
+            self._cloak_down()
+        if key_pressed(events, self.binds.silent):
             self.set_to_silent()
-        if key_pressed(events, pygame.K_RALT):
+        if key_pressed(events, self.binds.decoy):
             self._decoy()
-        if key_pressed(events, pygame.K_SPACE):
+        if key_pressed(events, self.binds.fire_missile):
             self._fire_missile()
-        if key_pressed(events, pygame.K_x):
+        if key_pressed(events, self.binds.debug_missile):
             self._debug_enemy_fire()
-        if key_pressed(events, pygame.K_SLASH):
+        if key_pressed(events, self.binds.debug_enemy_cloak):
             self._debug_enemy_visibility()
-        if key_pressed(events, pygame.K_m):
+        if key_pressed(events, self.binds.open_map):
             self._toggle_map()
-        if key_pressed(events, pygame.K_q):
+        if key_pressed(events, self.binds.toggle_dampening):
             self._toggle_dampening()
-        if key_pressed(events, pygame.K_h):
+        if key_pressed(events, self.binds.toggle_vectors):
             self._toggle_vectors()
-        if key_pressed(events, pygame.K_ESCAPE):
+        if key_pressed(events, self.binds.escape):
             self._escape()
-            # Instruments
-        if key_pressed(events, pygame.K_e):
+        if key_pressed(events, self.binds.toggle_laser):
             self.laser_assessor.toggle_laser()
-        if key_pressed(events, pygame.K_i):
+        if key_pressed(events, self.binds.lock_laser):
             self.laser_assessor.toggle_lock()
-        if key_pressed(events, pygame.K_t):
+        if key_pressed(events, self.binds.blink):
             self.blink.press()
-        if key_pressed(events, pygame.K_g):
+        if key_pressed(events, self.binds.toggle_crs):
             self.close_range_scan.toggle()
-        if key_pressed(events, pygame.K_n):
+        if key_pressed(events, self.binds.material_assessor):
             self.material_assessor.start_scan()
-        if key_pressed(events, pygame.K_1):
+        if key_pressed(events, self.binds.mining_laser):
             self.mining_laser.toggle()
-        if key_pressed(events, pygame.K_r):
+        if key_pressed(events, self.binds.radar_sweep):
             self.radar_system.sweep()
-        if key_pressed(events, pygame.K_l):
+        if key_pressed(events, self.binds.toggle_bands):
             self.range_bands.toggle()
-        if key_pressed(events, pygame.K_k):
+        if key_pressed(events, self.binds.toggle_dfs):
             self.deep_field_scan.toggle()
-        if key_pressed(events, pygame.K_LALT):
+        if key_pressed(events, self.binds.toggle_jammer):
             self._toggle_jammer()
-        # if key_pressed(events, pygame.K_LCTRL):
-        #     self._chaff()
+        if keys[self.binds.brake]:
+            self.player_ship.braking = True
+            self.player_ship.brake_ship(dt)
+        else:
+            self.player_ship.braking = False
 
-        if keys[pygame.K_LCTRL] or held == 'chaff':
+        if keys[self.binds.chaff] or held == 'chaff':
             self._chaff(dt)
             self.shared_references.sfx('deploy_chaff')
         else:
@@ -486,7 +488,7 @@ class MainScene:
         self.spectate_zoom = 1.0
 
     def update_spectate(self, dt, clicks, events):
-        """Free camera after our ship is gone: WASD or the arrows pan, the mouse wheel or - and = zoom."""
+        """Free camera after our ship is gone: WASD or the arrows pan, the mouse wheel or 5 and Y zoom."""
 
         # Continue to predict otherwise nothing moves on spectators' screens.
 
@@ -495,9 +497,9 @@ class MainScene:
         for event in events:
             if event.type == pygame.MOUSEWHEEL:
                 self.zoom_spectate(event.y)
-        if key_pressed(events, pygame.K_EQUALS):
+        if key_pressed(events, pygame.K_y):
             self.zoom_spectate(1)
-        if key_pressed(events, pygame.K_MINUS):
+        if key_pressed(events, pygame.K_5):
             self.zoom_spectate(-1)
 
         # Zoomed out, the same screen speed covers more of the world
@@ -692,6 +694,9 @@ class MainScene:
 
     # PRIVATE FUNCTIONS
     # --------------------------------------
+
+    def _append_outbox(self, string, dt):
+        self._outbox.append({'type': string})
 
     def _cloak_up(self):
         self._outbox.append({'type': 'cloak_up'})

@@ -43,8 +43,9 @@ def _utc_clock():
 
 
 class DrawUI:
-    def __init__(self, screen):
+    def __init__(self, screen, binds):
         self.screen = screen
+        self.binds = binds  # live Keybinds, so key hints follow the player's rebinds
         self.world_width = self.world_height = WorldSettings().size  # set per match by set_world
         self.buttons = ButtonLayer()
 
@@ -268,14 +269,12 @@ class DrawUI:
     def _callsign_rect(self):
         return pygame.Rect(px(24), px(22), px(380), px(ui.THIN_HEIGHT - 44))
 
-    # The team box: top panel, just left of the blink drive box.
+    # The team box: top panel, just left of the blink drive box. Same top and height as the pilot ID card.
     def _team_panel_rect(self):
-        strip = self._get_panel_rects()[0]
+        card = self._callsign_rect()
         blink = self._blink_panel_rect()
-        width = px(290)
-        box = pygame.Rect(0, 0, width, strip.height - px(24))
+        box = pygame.Rect(0, card.top, px(290), card.height)
         box.right = blink.left - px(24)
-        box.centery = strip.centery
         return box
 
     # The warnings box: top panel, between the pilot ID box and the team box.
@@ -1124,17 +1123,20 @@ class DrawUI:
         can_fire = ship.can_fire_missile() and has_target
         helm = [
             (f"FIRE MSL {ship.total_missiles:02d}", 'fire_missile',
-             dict(key="SPC", lit=missile_target is not None, enabled=can_fire, lit_color=theme.AMBER_BRIGHT,
-                  states=("LOCK", "----"), sub="LAUNCH AT BEAM TARGET")),
-            ("DECOY", 'decoy', dict(key="R-ALT", sub="DEPLOY DUMMY DRONE")),
-            (f"CHAFF {ship.total_chaff:03d}", 'chaff', dict(key="CTRL", hold=True, enabled=ship.can_deploy_chaff(),
+             dict(key=self.binds.label('fire_missile'), lit=missile_target is not None, enabled=can_fire,
+                  lit_color=theme.AMBER_BRIGHT, states=("LOCK", "----"), sub="LAUNCH AT BEAM TARGET")),
+            ("DECOY", 'decoy', dict(key=self.binds.label('decoy'), sub="DEPLOY DUMMY DRONE")),
+            (f"CHAFF {ship.total_chaff:03d}", 'chaff', dict(key=self.binds.label('chaff'), hold=True,
+                                                            enabled=ship.can_deploy_chaff(),
                                                             sub="HOLD TO DROP CHAFF")),
-            ("INERT DAMP", 'toggle_dampening', dict(key="Q", lit=ship.dampening, sub="AUTO-SLOW WHEN COASTING")),
-            ("SILENT", 'silent', dict(key="Z", sub="POWER DOWN ALL EMITTERS")),
+            ("INERT DAMP", 'toggle_dampening', dict(key=self.binds.label('toggle_dampening'), lit=ship.dampening,
+                                                    sub="AUTO-SLOW WHEN COASTING")),
+            ("SILENT", 'silent', dict(key=self.binds.label('silent'), sub="POWER DOWN ALL EMITTERS")),
         ]
         displays = [
             *sensor_buttons,
-            ("VECTORS", 'toggle_vectors', dict(key="H", lit=vectors_on, sub="HEADING / VELOCITY ARROWS")),
+            ("VECTORS", 'toggle_vectors', dict(key=self.binds.label('toggle_vectors'), lit=vectors_on,
+                                               sub="HEADING / VELOCITY ARROWS")),
         ]
         helm = [b for b in helm if b[1] not in hidden_buttons]
         displays = [b for b in displays if b[1] not in hidden_buttons]
@@ -1167,14 +1169,11 @@ class DrawUI:
             style = dict(font=big, sub_font=small, key_font=key_font, **kwargs)
             self._button((inner.left + c * (bw + gap), top + r * (bh + gap), bw, bh), label, action, **style)
 
-    # The fuel and draw box in the top panel, framed to the width of the radar.
+    # The fuel and draw box in the top panel, framed to the width of the radar and the height of the pilot ID card.
     def _power_box_rect(self):
-        top = self._get_panel_rects()[0]
-        line_h = ui_font(26).get_height() + px(6)
-        box_h = 2 * line_h + px(24)  # frame: 12 above the two rows and 12 below
-        y = top.centery - box_h // 2 + px(12)  # so the frame is centred in the top panel
+        card = self._callsign_rect()
         radar_x, _, radar_size = self._get_radar_bounds()
-        return pygame.Rect(radar_x, y - px(12), radar_size, box_h)
+        return pygame.Rect(radar_x, card.top, radar_size, card.height)
 
     # Fuel and current draw, in the top panel, framed to the width of the radar.
     def draw_power_readout(self, ship, show=True):
@@ -1185,7 +1184,7 @@ class DrawUI:
 
         pad, gap, ack_w = px(16), px(16), px(170)
         panel_box = self._power_box_rect()
-        y = panel_box.top + px(12)
+        y = panel_box.top + (panel_box.height - 2 * line_h) // 2  # the two rows, centred in the box
         self._frame(panel_box, fill=theme.BG, tick=10, width=1)
 
         # Top rows: [fault button] then label / bar / value columns filling the rest
@@ -1238,7 +1237,7 @@ class DrawUI:
         btn = pygame.Rect(rect.left + pad, rect.top + head, rect.width - 2 * pad, rect.height - head - foot)
         font = ui_font(21)
         if ship.fuel > BLINK_FUEL_THRESHOLD:
-            self._button(btn, "BLINK", 'blink', key="T", lit=blink_busy, enabled=not blink_busy,
+            self._button(btn, "BLINK", 'blink', key=self.binds.label('blink'), lit=blink_busy, enabled=not blink_busy,
                          lit_color=theme.AMBER_BRIGHT, states=("BUSY", "RDY"), font=font)
         else:
             self._button(btn, "LOW FUEL, CAN'T BLINK", 'blink', enabled=False, align="center", font=font)
@@ -1554,19 +1553,8 @@ class DrawUI:
         key = (screen_width, screen_height)
         if self._panel_cache_key != key:
             labels = ["PNL-A1  //  ACCESS 7C", "PNL-B4  //  NO STEP", "PNL-L2", "PNL-R2"]
-            # Old burned-in readouts go in the bottom panel's empty wings either side
-            # of ship telemetry (panel-local coords). Other panels are covered by instruments.
-            ghost_w = px(ui.PANEL_WIDTH - 140)
-            ghost_h = px(ui.THIN_HEIGHT - 44)
-            ghosts = [
-                (),
-                ((px(24), px(22), ghost_w, ghost_h),
-                 (screen_width - px(24) - ghost_w, px(22), ghost_w, ghost_h)),
-                (),
-                (),
-            ]
             self._panel_cache = [
-                build_panel(p.size, 1983 + i, labels[i], k.BORDER, ghosts[i])
+                build_panel(p.size, labels[i], k.BORDER)
                 for i, p in enumerate(panels)
             ]
             self._panel_cache_key = key
@@ -1694,11 +1682,11 @@ class DrawUI:
 
     # Large text centred at the top of the flight window, on a dark plate. Call it every
     # frame the message should show. Starts a little lower than the gun-solution banner.
-    def draw_viewport_banner(self, text, color=None, show=True):
+    def draw_viewport_banner(self, text, color=None, show=True, font_size=44):
         if not show or not text:
             return
         world_left, world_right, world_top, _ = self._get_world_bounds()
-        banner_font = ui_font(44)
+        banner_font = ui_font(font_size)
         line_color = color or theme.GREEN_BRIGHT
         max_width = (world_right - world_left) - px(120)
         lines = self._wrap_banner_text(text, banner_font, max_width)
@@ -1820,10 +1808,7 @@ class DrawUI:
         radar_rect, center_x, center_y, max_radius = self._radar_geometry()
         radar_x, radar_y, radar_size = radar_rect.x, radar_rect.y, radar_rect.width
 
-        # CRT phosphor background and scanlines
         pygame.draw.rect(self.screen, theme.BG_SENSOR, radar_rect)
-        for y in range(radar_y, radar_y + radar_size, px(4)):
-            pygame.draw.line(self.screen, theme.GREEN_FAINT, (radar_x, y), (radar_x + radar_size, y), px(1))
         self._frame(radar_rect, k.HUD_AMBER, fill=None, tick=15)
 
         # Tactical grid. The hardware clip keeps edge blips and grid lines inside the scope.
@@ -1920,7 +1905,7 @@ class DrawUI:
         radar_x, radar_y, radar_size = self._get_radar_bounds()
         sweep = pygame.Rect(0, 0, px(112), px(34))
         sweep.topright = (radar_x + radar_size - px(12), radar_y + px(12))
-        self._button(sweep, "SWEEP", 'radar_sweep', key="R", lit=is_scanning)
+        self._button(sweep, "SWEEP", 'radar_sweep', key=self.binds.label('radar_sweep'), lit=is_scanning)
 
     # Blinking alert across the bottom of the scope while the ship is inside an interference zone.
     def draw_interference_alert(self, show=True):
@@ -2180,9 +2165,10 @@ class DrawUI:
         # Buttons fill the bottom half of the box, edge to edge inside the frame
         controls = pygame.Rect(box.left + px(8), box.top + top_h + px(4), box.width - px(16), box.height - top_h - px(8))
         self._button_row(controls, [
-            (2, "LOCK", 'laser_lock', dict(key="I", lit=locked, enabled=enabled and (locked or has_contact),
+            (2, "LOCK", 'laser_lock', dict(key=self.binds.label('lock_laser'), lit=locked,
+                                           enabled=enabled and (locked or has_contact),
                                            lit_color=theme.AMBER_BRIGHT)),
-            (2, "PWR", 'toggle_laser', dict(key="E", lit=enabled)),
+            (2, "PWR", 'toggle_laser', dict(key=self.binds.label('toggle_laser'), lit=enabled)),
         ], gap=6)
 
         # Status readouts: one row in the top half, as large as fits there
@@ -2272,7 +2258,7 @@ class DrawUI:
         controls = pygame.Rect(box.left + px(8), box.top + top_h + px(4), box.width - px(16), box.height - top_h - px(8))
         can_scan = assessor.scanning is None and assessor.laser_target() is not None
         self._button_row(controls, [
-            (1, "SCAN", 'material_scan', dict(key="N", enabled=can_scan)),
+            (1, "SCAN", 'material_scan', dict(key=self.binds.label('material_assessor'), enabled=can_scan)),
         ])
 
     # Deep field scan readout in the bottom console: status, the last reading, the dial
@@ -2345,7 +2331,7 @@ class DrawUI:
 
         controls = pygame.Rect(rect.left + px(15), rect.bottom - px(15 + 42), px(180), px(42))
         self._button_row(controls, [
-            (1, "PWR", 'toggle_dfs', dict(key="K", lit=system_online)),
+            (1, "PWR", 'toggle_dfs', dict(key=self.binds.label('toggle_dfs'), lit=system_online)),
         ])
 
     # ------------------------------------------------------------------
@@ -2536,7 +2522,7 @@ class DrawUI:
 
         close = pygame.Rect(0, 0, px(110), px(34))
         close.topright = (map_rect.right - px(14), map_rect.top + px(14))
-        self._button(close, "CLOSE", 'toggle_map', key="M")
+        self._button(close, "CLOSE", 'toggle_map', key=self.binds.label('open_map'))
 
         # Marker controls, bottom right
         if marker_mode in k.MARKER_SHAPES:

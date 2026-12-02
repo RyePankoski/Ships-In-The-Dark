@@ -5,11 +5,12 @@ from core.tutorial import Tutorial
 
 
 class Client:
-    def __init__(self, screen, draw_ui, audio_manager):
+    def __init__(self, screen, draw_ui, audio_manager, binds):
         self.screen = screen
         self.draw_ui = draw_ui
         self.audio = audio_manager
         self.audio.play_menu_audio()
+        self.binds = binds
 
         self.exit_requested = False  # set by the menu's QUIT; main.py exits the program
         self.session = Session()
@@ -110,8 +111,8 @@ class Client:
         self.audio.play_menu_audio()
 
     def start_game(self, config, tutorial=False):
-        scene = MainScene(self.screen, self.audio, self.session.world, config, self.draw_ui)
-        lesson = Tutorial(self.audio, self.draw_ui, self.session, scene) if tutorial else None
+        scene = MainScene(self.screen, self.audio, self.session.world, config, self.draw_ui, self.binds)
+        lesson = Tutorial(self.audio, self.draw_ui, self.session, scene, self.binds) if tutorial else None
         self.play_screen = PlayScreen(self.session, self.draw_ui, self.audio, scene, lesson)
         self.active = self.play_screen
 
