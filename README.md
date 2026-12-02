@@ -117,7 +117,7 @@ Switch on the mining laser near a suitable asteroid. It takes 8 seconds to consu
 
 ### Audio and visuals
 - Sound effects for instruments, weapons, warnings, damage and menus, plus background ambience
-- Retro CRT cockpit: scanlines, glow, static and flicker, with screen tearing as your hull takes damage (F9 toggles)
+- Retro CRT cockpit: scan-lines, glow, static and flicker, with screen tearing as your hull takes damage (F9 toggles)
 - Worn instrument panels, explosions and weapon effects
 
 - A note about the sound effects, I have spent a lot of time finding the sound effects, and reworking them to fit the ALIEN style retro-future aesthetic. A lot of these
@@ -125,33 +125,9 @@ Switch on the mining laser near a suitable asteroid. It takes 8 seconds to consu
 
 
 ### Controls
+- Controls are completely rebindable. 
 
 <img width="2559" height="1439" alt="Screenshot 2026-11-24 154856" src="https://github.com/user-attachments/assets/77f687b9-7f4e-40a0-9808-41dfccb23a58" />
 
 
-| Key | Action |
-|---|---|
-| W / S | Thrust / reverse |
-| A / D | Turn |
-| Shift + A / D | Strafe |
-| Tab (hold) | Brake |
-| Q | Inertial dampener on/off |
-| T | Blink drive |
-| E | Laser on/off |
-| C | Laser lock / release |
-| Space | Fire missile |
-| Z | Deploy decoy |
-| Left Ctrl (hold) | Drop chaff |
-| 5 / Y | Cloak down / up |
-| B | Silent (all fuel draw off) |
-| G | Tactical map |
-| V | Heading / velocity vectors |
-| ` (backtick) | CRT filter |
-| 1 | Mining laser on/off |
-| 2 | Material scan |
-| R | Radar sweep |
-| F | Close range scan on/off |
-| 3 | Range bands on/off |
-| 4 | Deep field scanner on/off |
-| Left Alt | Jammer on/off |
-| Esc | Close map / open console |
+
