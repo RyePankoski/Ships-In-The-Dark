@@ -25,6 +25,12 @@ DONE:
 ~~— You can TP into derelicts~~
 
 EASY:
+— Make the game use an asset folder that lives next to the exe.
+— 
+— 
+— 
+— 
+— 
 
 MEDIUM:
 — Log dump file for errors

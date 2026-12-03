@@ -1,7 +1,11 @@
+import logging
+
 from .main_scene import MainScene
 from .screens import CallsignScreen, IpScreen, LobbyScreen, MenuScreen, PlayScreen, WorldSettingsScreen
 from .session import Session
 from core.tutorial import Tutorial
+
+log = logging.getLogger(__name__)
 
 
 class Client:

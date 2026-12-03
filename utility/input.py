@@ -1,6 +1,11 @@
-import pygame
 from config.constants import CALLSIGN_CHARS, CALLSIGN_MAX
+from utility.paths import config_dir
 import win32clipboard
+import logging
+import pygame
+
+
+
 
 
 def key_pressed(events, *keys):

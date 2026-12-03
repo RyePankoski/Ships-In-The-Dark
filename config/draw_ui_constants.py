@@ -71,7 +71,7 @@ DFS_HEADINGS = (("N", 0), ("NE", 45), ("E", 90), ("SE", 135),
                 ("S", 180), ("SW", 225), ("W", 270), ("NW", 315))
 
 # Training splash
-TUTORIAL_SPLASH_SECONDS = 4.0
+TUTORIAL_SPLASH_SECONDS = 3.4
 TUTORIAL_SPLASH_ORBIT_SCALE = 1.35  # size of the ship's lap relative to the ring
 TUTORIAL_SPLASH_BAR_LENGTH = 27     # '#' characters in a full loading bar
 

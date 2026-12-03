@@ -20,7 +20,7 @@ class Tutorial:
         self.steps = build_steps(binds)
 
         # Temp construct for debugging
-        self.index = 25
+        self.index = 0
         self.hide_unrevealed_panels()
 
         self.satisfied_inputs = {}
