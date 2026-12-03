@@ -271,12 +271,28 @@ class DrawGame:
                 image_rect = image.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(image, image_rect)
 
-    def draw_ships(self, ships, camera_x, camera_y, player_ship, prox_scan, show=True):
+    def draw_ships(self, ships, camera_x, camera_y, player_ship, prox_scan, show=True, spectating=False):
         if not show:
             return
 
         for ship in ships:
             screen_x, screen_y = world_to_view(*ship.rect.center, camera_x, camera_y)
+
+            # If we are spectating, we just skip all the junk below.
+            if spectating:
+                if ship.ally and ship.alive:
+                    rotated_sprite = pygame.transform.rotate(self.ally_ship, ship.heading)
+                    rotated_sprite.set_alpha(ship.visibility)
+                    rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(rotated_sprite, rotated_rect)
+                    continue
+                else:
+                    rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
+                    rotated_sprite.set_alpha(ship.visibility)
+                    rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(rotated_sprite, rotated_rect)
+                    continue
+
 
             # DEAD SHIPS
             if not ship.alive and ship.wreckage_alive:

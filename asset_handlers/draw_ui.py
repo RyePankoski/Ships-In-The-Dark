@@ -14,7 +14,7 @@ from asset_handlers.draw_game import load_sprite
 from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
-from config.constants import (BLINK_FUEL_THRESHOLD, BLINK_RECORD_MARK, GRID_SIZE, LASER_RANGE,
+from config.constants import (BLINK_FUEL_THRESHOLD, GRID_SIZE, LASER_RANGE,
                               POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_CHAFF, TOTAL_DECOYS,
                               TOTAL_MISSILES, VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
@@ -351,34 +351,6 @@ class DrawUI:
 
     # End-of-mission readout: plain left-aligned fields on black, no frame.
     # options: [(action, label, key hint), ...], each an underlined clickable line.
-    def draw_debrief_screen(self, status, detail, options, show=True):
-        if not show:
-            return
-        self.buttons.begin_frame()
-        w, h = self.screen.get_size()
-        x0 = px(k.PLAIN_MARGIN)
-        top = px(k.PLAIN_TOP)
-        head = ui_font(k.MENU_SMALL_SIZE)
-        body = ui_font(k.MENU_FONT_SIZE)
-
-        self.screen.blit(head.render("ERGOT SYSTEMS // MISSION LOG", True, theme.AMBER_DIM), (x0, top))
-        utc = head.render(f"UTC {_utc_clock()}", True, theme.AMBER_DIM)
-        self.screen.blit(utc, utc.get_rect(topright=(w - x0, top)))
-        rule_y = top + head.get_height() + px(10)
-        pygame.draw.line(self.screen, theme.AMBER_FAINT, (x0, rule_y), (w - x0, rule_y), px(1))
-
-        line_h = body.get_height() + px(10)
-        label_w = body.size("STATUS  ")[0]
-        y = rule_y + px(24)
-        for name, value, color in (("STATUS", status, theme.AMBER_BRIGHT), ("DETAIL", detail, theme.GREEN)):
-            self.screen.blit(body.render(name, True, theme.AMBER_DIM), (x0, y))
-            self.screen.blit(body.render(value, True, color), (x0 + label_w, y))
-            y += line_h
-
-        self.draw_options(options)
-
-        self.buttons.end_frame()
-
     # A framed certificate of completion, centred, with two decorative buttons
     # (DOWNLOAD, PRINT) under it. The buttons are drawn but never registered, so they
     # do nothing when clicked.
@@ -440,28 +412,6 @@ class DrawUI:
             draw_button(self.screen, rect, label, align="center", font=body_font, key_font=key_font)
 
     # Underlined text options down the bottom-left: [(action, label, key hint or None), ...].
-    def draw_options(self, options, show=True):
-        if not show:
-            return
-        x0 = px(k.PLAIN_MARGIN)
-        h = self.screen.get_height()
-        body = ui_font(k.MENU_FONT_SIZE)
-        head = ui_font(k.MENU_SMALL_SIZE)
-        step = body.get_height() + px(14)
-        first_y = h - px(48) - (len(options) - 1) * step
-        for i, (action, label, key_hint) in enumerate(options):
-            y = first_y + i * step
-            text = body.render(label, True, theme.AMBER)
-            key = head.render(f"  [{key_hint}]", True, theme.AMBER_DIM) if key_hint else pygame.Surface((0, 0))
-            self.screen.blit(text, (x0, y))
-            self.screen.blit(key, key.get_rect(bottomleft=(x0 + text.get_width(), y + text.get_height())))
-            underline_y = y + text.get_height() + px(2)
-            pygame.draw.line(self.screen, theme.AMBER_DIM, (x0, underline_y),
-                             (x0 + text.get_width() + key.get_width(), underline_y), px(1))
-            click = pygame.Rect(x0 - px(8), y - px(6),
-                                text.get_width() + key.get_width() + px(16), text.get_height() + px(12))
-            self.buttons.register(click, action)
-
     # ------------------------------------------------------------------
     # Framed menus: main menu, lobby, world settings
     # ------------------------------------------------------------------
@@ -1006,7 +956,7 @@ class DrawUI:
     # pans and zooms it); the only live control here is leaving.
     #
     # callsign: our own (lost) pilot name. zoom: the free camera's zoom, 1.0 is the flight window's scale.
-    # options: [(action, label, key hint), ...] as for draw_options.
+    # options: [(action, label, key hint), ...] for the leave buttons.
     def draw_spectate_hud(self, callsign, zoom, options):
         ERR = theme.RED
         ERR_DIM = theme.RED_DIM
@@ -2574,8 +2524,9 @@ class DrawUI:
     # After-action replay: the whole world with every asteroid as a circle, and each
     # pilot's recorded flight drawn up to `progress` (in samples, see ReplayState).
     # pilots: [(callsign, [(x, y), ...]), ...]. The control buttons are registered here
-    # with replay_* actions, which MainScene routes.
-    def draw_replay_map(self, asteroids, derelicts, pilots, world_width, world_height, progress, playing, last_sample, show=True):
+    # with replay_* actions, which MainScene routes. options: (action, label, key) for the
+    # leave buttons (BACK TO LOBBY, BACK TO MENU) that sit on the same row.
+    def draw_replay_map(self, asteroids, derelicts, pilots, world_width, world_height, progress, playing, last_sample, headline, options, show=True):
         if not show:
             return
         w, h = self.screen.get_size()
@@ -2584,7 +2535,7 @@ class DrawUI:
         head = ui_font(k.MENU_SMALL_SIZE)
         body = ui_font(k.MENU_FONT_SIZE)
 
-        self.screen.blit(head.render("ERGOT SYSTEMS // FLIGHT REPLAY", True, theme.AMBER_DIM), (x0, top))
+        self.screen.blit(head.render(f"ERGOT SYSTEMS // FLIGHT REPLAY // {headline}", True, theme.AMBER_DIM), (x0, top))
         elapsed = int(progress * POSITION_RECORD_SECONDS)
         clock = head.render(f"T+ {elapsed // 60:02d}:{elapsed % 60:02d}", True, theme.AMBER_BRIGHT)
         self.screen.blit(clock, clock.get_rect(topright=(w - x0, top)))
@@ -2654,15 +2605,15 @@ class DrawUI:
             (1, "BACK", 'replay_back', dict(key="LEFT", enabled=progress > 0)),
             (1, "PAUSE" if playing else "PLAY", 'replay_play', dict(key="SPACE", enabled=last_sample > 0)),
             (1, "STEP", 'replay_forward', dict(key="RIGHT", enabled=progress < last_sample)),
-            (1, "EXIT REPLAY", 'replay_exit', dict(key="ESC")),
         ]
+        specs += [(1, label, action, dict(key=key)) for action, label, key in options]
         self._button_row(pygame.Rect(map_rect.left, map_rect.bottom + px(20), map_rect.width, px(40)), specs)
 
     # A recorded path up to `progress` samples, as (runs, gaps).
     #
-    # runs: lists of points to join with lines. A blink mark ends a run, so nothing is
+    # runs: lists of points to join with lines. A blink ends a run, so nothing is
     # drawn across it. The last point of the final run is interpolated between the two
-    # samples the progress falls between.
+    # samples the progress falls between (never across a blink).
     # gaps: one (before, after) pair per blink. before is the last point before the jump,
     # after the first point past it. after is None until the progress reaches it.
     @staticmethod
@@ -2672,21 +2623,23 @@ class DrawUI:
         whole = min(int(progress), len(path) - 1)
         runs, gaps = [], []
         run = []
-        for point in path[:whole + 1]:
-            if point == BLINK_RECORD_MARK:
+        for entry in path[:whole + 1]:
+            if entry['type'] == 'blink_start':
                 if run:
                     runs.append(run)
-                    gaps.append((run[-1], None))
-                    run = []
-                continue
-            if gaps and gaps[-1][1] is None and not run:
-                gaps[-1] = (gaps[-1][0], point)
-            run.append(point)
+                run = []
+                gaps.append((entry['pos'], None))
+            elif entry['type'] == 'blink_end':
+                before, _ = gaps[-1]
+                gaps[-1] = (before, entry['pos'])
+                run = [entry['pos']]
+            else:
+                run.append(entry['pos'])
 
         fraction = progress - whole
         ahead = path[whole + 1] if whole + 1 < len(path) else None
-        if fraction > 0 and run and ahead is not None and ahead != BLINK_RECORD_MARK:
-            (x0, y0), (x1, y1) = path[whole], ahead
+        if fraction > 0 and run and ahead is not None and ahead['type'] == 'pos':
+            (x0, y0), (x1, y1) = path[whole]['pos'], ahead['pos']
             run.append((x0 + (x1 - x0) * fraction, y0 + (y1 - y0) * fraction))
         if run:
             runs.append(run)

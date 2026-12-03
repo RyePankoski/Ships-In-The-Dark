@@ -98,8 +98,10 @@ class Ship(DirectionSteered):
         self.painted = False  # someone else's laser is on this ship
         self.jammed = False
         self.took_damage = False
-        self.position_record = []
-        self.position_record.append((self.pos_x, self.pos_y))
+
+        self.position_record = [{'type': 'pos', 'pos': self.rect.center}]
+        self.last_center = self.rect.center
+
         self.in_interference_zone = False
 
         # Instrument related
@@ -145,7 +147,7 @@ class Ship(DirectionSteered):
     def record_position(self, dt):
         if not self.record_position_timer.is_running():
             self.record_position_timer.start(POSITION_RECORD_SECONDS)
-            self.position_record.append((int(self.pos_x), int(self.pos_y)))
+            self.position_record.append({'type': 'pos', 'pos': self.rect.center})
         else:
             self.record_position_timer.update(dt)
 

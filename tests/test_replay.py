@@ -8,32 +8,49 @@ import pygame
 from asset_handlers.draw_ui import DrawUI
 from core.replay import ReplayState, record_flights
 from simulation.snapshot import apply_snapshot, make_snapshot
-from config.constants import BLINK_RECORD_MARK, POSITION_RECORD_SECONDS
+from config.constants import POSITION_RECORD_SECONDS
 from simulation.world import World, empty_command
 
 pygame.display.init()  # Ship reads the desktop size on construction
 
 
+def _pos(x, y):
+    return {'type': 'pos', 'pos': (x, y)}
+
+
+def _start(x, y):
+    return {'type': 'blink_start', 'pos': (x, y)}
+
+
+def _end(x, y):
+    return {'type': 'blink_end', 'pos': (x, y)}
+
+
 def _world(paths):
-    ships = [SimpleNamespace(player_id=i, position_record=path) for i, path in enumerate(paths)]
+    ships = [SimpleNamespace(player_id=i, position_record=path, rect=SimpleNamespace(center=(0, 0)), last_center=(0, 0))
+             for i, path in enumerate(paths)]
     callsigns = {i: f"PILOT-{i}" for i in range(len(paths))}
     return SimpleNamespace(asteroids=[], derelicts=[], width=1000, height=1000, ships=ships, callsigns=callsigns)
 
 
+def _types(record):
+    return [entry['type'] for entry in record]
+
+
 def test_last_sample_is_longest_path_minus_one():
-    replay = ReplayState(_world([[(0, 0)] * 4, [(0, 0)] * 9]))
+    replay = ReplayState(_world([[_pos(0, 0)] * 4, [_pos(0, 0)] * 9]))
     assert replay.last_sample == 8
 
 
 def test_replay_copies_the_records():
-    world = _world([[(0, 0), (10, 10)]])
+    world = _world([[_pos(0, 0), _pos(10, 10)]])
     replay = ReplayState(world)
-    world.ships[0].position_record.append((99, 99))
-    assert replay.pilots[0][1] == [(0, 0), (10, 10)]
+    world.ships[0].position_record.append(_pos(99, 99))
+    assert replay.pilots[0][1] == [_pos(0, 0), _pos(10, 10)]
 
 
 def test_step_forward_and_back_land_on_whole_samples():
-    replay = ReplayState(_world([[(0, 0)] * 5]))
+    replay = ReplayState(_world([[_pos(0, 0)] * 5]))
     replay.progress = 1.4
     replay.step_forward()
     assert replay.progress == 2
@@ -45,14 +62,14 @@ def test_step_forward_and_back_land_on_whole_samples():
 
 
 def test_step_forward_stops_at_the_last_sample():
-    replay = ReplayState(_world([[(0, 0)] * 3]))
+    replay = ReplayState(_world([[_pos(0, 0)] * 3]))
     for _ in range(10):
         replay.step_forward()
     assert replay.progress == replay.last_sample == 2
 
 
 def test_play_stops_at_the_end_and_play_again_restarts():
-    replay = ReplayState(_world([[(0, 0)] * 3]))
+    replay = ReplayState(_world([[_pos(0, 0)] * 3]))
     replay.play_pause()
     replay.update(10.0)
     assert replay.progress == replay.last_sample
@@ -63,54 +80,54 @@ def test_play_stops_at_the_end_and_play_again_restarts():
 
 
 def test_track_runs_interpolates_the_head_between_samples():
-    path = [(0, 0), (100, 0), (100, 100)]
+    path = [_pos(0, 0), _pos(100, 0), _pos(100, 100)]
     assert DrawUI._track_runs(path, 0.0) == ([[(0, 0)]], [])
     assert DrawUI._track_runs(path, 1.5) == ([[(0, 0), (100, 0), (100, 50)]], [])
     assert DrawUI._track_runs(path, 2.0) == ([[(0, 0), (100, 0), (100, 100)]], [])
 
 
-def test_blink_mark_splits_the_line_and_pairs_both_sides():
-    path = [(0, 0), (100, 0), BLINK_RECORD_MARK, (500, 500), (600, 500)]
+def test_blink_splits_the_line_and_pairs_both_sides():
+    path = [_pos(0, 0), _pos(100, 0), _start(100, 0), _end(500, 500), _pos(600, 500)]
     runs, gaps = DrawUI._track_runs(path, 4.0)
     assert runs == [[(0, 0), (100, 0)], [(500, 500), (600, 500)]]
     assert gaps == [((100, 0), (500, 500))]
 
 
 def test_gap_waits_for_its_far_side_before_pairing():
-    path = [(0, 0), (100, 0), BLINK_RECORD_MARK, (500, 500)]
+    path = [_pos(0, 0), _pos(100, 0), _start(100, 0), _end(500, 500)]
     runs, gaps = DrawUI._track_runs(path, 2.0)
     assert runs == [[(0, 0), (100, 0)]]
     assert gaps == [((100, 0), None)]
 
 
-def test_no_gap_before_the_mark_is_reached():
-    path = [(0, 0), (100, 0), BLINK_RECORD_MARK, (500, 500)]
+def test_no_gap_before_the_blink_is_reached():
+    path = [_pos(0, 0), _pos(100, 0), _start(100, 0), _end(500, 500)]
     assert DrawUI._track_runs(path, 1.5) == ([[(0, 0), (100, 0)]], [])
 
 
-def test_no_interpolation_across_a_blink_mark():
-    path = [(0, 0), BLINK_RECORD_MARK, (500, 500)]
+def test_no_interpolation_across_a_blink():
+    path = [_pos(0, 0), _start(0, 0), _end(500, 500)]
     runs, gaps = DrawUI._track_runs(path, 1.5)
     assert runs == [[(0, 0)]]
     assert gaps == [((0, 0), None)]
 
 
-def test_record_flights_marks_a_blink_once_when_the_charge_ends():
-    world = _world([[(0, 0)]])
+def test_record_flights_adds_one_start_and_one_end_when_the_charge_ends():
+    world = _world([[_pos(0, 0)]])
     ship = world.ships[0]
     ship.record_position = lambda dt: None
     ship.was_blinking = False
     ship.blinking = True
     for _ in range(5):  # a blink takes several frames to charge
         record_flights(world, 0.05)
-    assert ship.position_record == [(0, 0)]
+    assert _types(ship.position_record) == ['pos']
     ship.blinking = False
     record_flights(world, 0.05)
     record_flights(world, 0.05)
-    assert ship.position_record == [(0, 0), BLINK_RECORD_MARK]
+    assert _types(ship.position_record) == ['pos', 'blink_start', 'blink_end']
 
 
-def test_blink_mark_sits_between_the_pre_jump_and_post_jump_samples():
+def test_blink_start_and_end_sit_either_side_of_the_jump():
     # Same frame order as single player: record, then the scene sets the flag and the
     # world applies the jump. Charge is 6 s (120 frames); samples come every 5 s.
     world = World(seed=1, with_npcs=False)
@@ -122,11 +139,11 @@ def test_blink_mark_sits_between_the_pre_jump_and_post_jump_samples():
         ship.blinking = frame < 120
         if frame == 120:
             ship.pos_x, ship.pos_y = 3000, 3000  # the jump, as do_action('blink') does it
+            ship.update_rect()
     record = ship.position_record
-    mark = record.index(BLINK_RECORD_MARK)
-    assert record[mark - 1] == (500, 500)  # last sample from before the jump
-    assert record[mark + 1] == (3000, 3000)  # first sample from after it
-    assert (3000, 3000) not in record[:mark]
+    start = _types(record).index('blink_start')
+    assert record[start] == _start(600, 600)  # the centre it jumped from
+    assert record[start + 1] == _end(3100, 3100)  # the centre it landed on
 
 
 def test_track_runs_handles_empty_path():
@@ -134,7 +151,7 @@ def test_track_runs_handles_empty_path():
 
 
 def test_each_blink_gets_its_own_pair():
-    path = [(0, 0), BLINK_RECORD_MARK, (10, 10), (20, 20), BLINK_RECORD_MARK, (30, 30)]
+    path = [_pos(0, 0), _start(0, 0), _end(10, 10), _pos(20, 20), _start(20, 20), _end(30, 30)]
     _, gaps = DrawUI._track_runs(path, 5.0)
     assert gaps == [((0, 0), (10, 10)), ((20, 20), (30, 30))]
 
@@ -170,4 +187,4 @@ def test_client_sees_a_blink_from_the_snapshot():
         apply_snapshot(client, make_snapshot(server), age=0.0)
         record_flights(client, 0.05)
 
-    assert client.get_ship(1).position_record.count(BLINK_RECORD_MARK) == 1
+    assert _types(client.get_ship(1).position_record).count('blink_start') == 1

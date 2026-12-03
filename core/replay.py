@@ -1,17 +1,23 @@
 import math
 
-from config.constants import BLINK_RECORD_MARK, POSITION_RECORD_SECONDS
-
 # Samples per second while playing. One sample is POSITION_RECORD_SECONDS of flight.
 PLAYBACK_SAMPLES_PER_SECOND = 2.0
 
 
+# Each entry in ship.position_record is a dict with a 'type' and a 'pos':
+#   {'type': 'pos', 'pos': (x, y)}          a sample of where the ship was
+#   {'type': 'blink_start', 'pos': (x, y)}  where the ship jumped from
+#   {'type': 'blink_end', 'pos': (x, y)}    where the ship landed
+
 def record_flights(world, dt):
     for ship in world.ships:
         if ship.was_blinking and not ship.blinking:
-            ship.position_record.append(BLINK_RECORD_MARK)
+            # The jump happened between the last frame and this one, so the departure is last frame's centre
+            ship.position_record.append({'type': 'blink_start', 'pos': ship.last_center})
+            ship.position_record.append({'type': 'blink_end', 'pos': ship.rect.center})
         ship.was_blinking = ship.blinking
         ship.record_position(dt)
+        ship.last_center = ship.rect.center
 
 
 class ReplayState:

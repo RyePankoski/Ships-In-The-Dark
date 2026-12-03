@@ -1,5 +1,8 @@
 import pygame
 from utility.input import copy_paste
+from utility.timer import Timer
+
+backspace_timer = Timer()
 
 
 def blink_cursor():

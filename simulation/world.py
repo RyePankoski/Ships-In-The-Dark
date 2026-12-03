@@ -283,6 +283,7 @@ class World:
         return ship
 
     def fire_missile(self, ship, target):
+        # ship.position_record.append(MISSILE_FIRED_MARK)
         missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
         missile.net_id = self.new_id()
         self.missiles.append(missile)

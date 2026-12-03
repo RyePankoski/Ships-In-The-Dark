@@ -74,7 +74,6 @@ class MainScene:
 
         # UI stuff
         self.map = TacticalMapState()
-        self._end_sound_played = False  # the game over sound plays once, on the first end screen frame
         self.grid_on = True
         self.vectors_on = False  # heading / velocity overlay on the ship (H / VECTORS button)
         self.pause = PauseMenu(self.binds)  # the operator console (Esc)
@@ -86,7 +85,7 @@ class MainScene:
         self.lock_inputs = False
         # Where the pilot leaves this scene, or None while the match is still on screen. 'menu' or 'lobby'. The client (PlayScreen) reads this and nothing else.
         self.outcome = None
-        self.view = 'play'  # what draw() shows: play, spectate, end or replay
+        self.view = 'play'  # what draw() shows: play, spectate or replay (the game over screen is the replay)
         self.end_message = None
         self.is_host = config.is_host  # the host decides whether the match goes back to the lobby
         # Free camera after our ship is gone: a world position and a zoom (1.0 is the flight window's scale)
@@ -94,7 +93,7 @@ class MainScene:
         self.spectate_y = 0
         self.spectate_zoom = 1.0
         self._spectate_surface = None  # offscreen world surface, rebuilt when the zoom changes
-        self.replay = None  # a ReplayState while the after-action replay is on screen (from the end screen)
+        self.replay = None  # a ReplayState while the after-action replay is on screen (the game over screen)
 
         # Fun cinematic type stuff
         self.ftl_traveling = False
@@ -111,6 +110,7 @@ class MainScene:
         self.ship_destroyed_name = ""
 
         self.chaff_timer = Timer(0.1)
+        self.spectating = False
 
     def update(self, dt, events=()):
         buttons = self.draw_ui.buttons
@@ -164,13 +164,11 @@ class MainScene:
                     self.start_spectate()
                 self.update_spectate(dt, clicks, events)
             else:
-                self.view = 'end'
                 self.end_message = ("SIGNAL LOST", "SYNCHRONIZATION LOST. DEBUG:42*1a2", 'death_screen')
-                self.update_end(clicks, events)
+                self.start_end_replay()
         if self.world.outcome == 'won':
-            self.view = 'end'
             self.end_message = ("TARGET DESTROYED", "HOSTILE SIGNAL TERMINATED", 'retro_beep')
-            self.update_end(clicks, events)
+            self.start_end_replay()
 
     def handle_pause(self, events, clicks):
         if clicks:
@@ -450,23 +448,18 @@ class MainScene:
         elif 'return_to_menu' in clicks or enter or escape:
             self.outcome = 'menu'
 
-    def update_end(self, clicks=(), events=()):
-        if 'replay' in clicks or key_pressed(events, pygame.K_r):
-            self.replay = ReplayState(self.world)
-        self.check_leave_match(clicks, events)
-        if not self._end_sound_played:
-            self.audio_manager.stop_all()
-            self.audio_manager.play_sfx(self.end_message[2])
-            self._end_sound_played = True
-
-    def update_replay(self, dt, events, clicks):
-        """Buttons and keys drive the replay; ESC or EXIT REPLAY returns to the end screen."""
-        replay = self.replay
-        if 'replay_exit' in clicks or key_pressed(events, pygame.K_ESCAPE):
-            self.replay = None
-            self.view = 'end'
-            return
+    # The game over screen is the flight replay. It starts playing on its own, with the leave buttons under it.
+    def start_end_replay(self):
         self.view = 'replay'
+        self.replay = ReplayState(self.world)
+        self.replay.playing = True
+        self.audio_manager.stop_all()
+        self.audio_manager.play_sfx(self.end_message[2])
+
+    # Buttons and keys drive the replay. Leaving the match (lobby or menu) goes through check_leave_match.
+    def update_replay(self, dt, events, clicks):
+        replay = self.replay
+        self.check_leave_match(clicks, events)
         # The client resends last_command every frame; a replay must not repeat old actions
         self.last_command = empty_command()
         if 'replay_play' in clicks or key_pressed(events, pygame.K_SPACE):
@@ -486,6 +479,7 @@ class MainScene:
         self.view = 'spectate'
         self.spectate_x, self.spectate_y = self.player_ship.rect.center
         self.spectate_zoom = 1.0
+        self.spectating = True
 
     def update_spectate(self, dt, clicks, events):
         """Free camera after our ship is gone: WASD or the arrows pan, the mouse wheel or 5 and Y zoom."""
@@ -512,6 +506,7 @@ class MainScene:
             self.spectate_x -= step
         if key_held(pygame.K_d, pygame.K_RIGHT):
             self.spectate_x += step
+
         self.spectate_x = min(max(self.spectate_x, 0), self.world.width)
         self.spectate_y = min(max(self.spectate_y, 0), self.world.height)
 
@@ -527,7 +522,8 @@ class MainScene:
         replay = self.replay
         self.draw_ui.buttons.begin_frame()
         self.draw_ui.draw_replay_map(replay.asteroids, replay.derelicts, replay.pilots, replay.width, replay.height,
-                                     replay.progress, replay.playing, replay.last_sample)
+                                     replay.progress, replay.playing, replay.last_sample,
+                                     self.end_message[0], self.end_options())
         self.draw_ui.buttons.end_frame()
 
     def draw(self):
@@ -535,9 +531,6 @@ class MainScene:
             self.draw_scene()
         elif self.view == 'spectate':
             self.draw_spectate()
-        elif self.view == 'end':
-            message, subtitle, _ = self.end_message
-            self.draw_ui.draw_debrief_screen(message, subtitle, [('replay', "REPLAY FLIGHT", "R")] + self.end_options())
         elif self.view == 'replay':
             self.draw_replay()
 
@@ -659,7 +652,7 @@ class MainScene:
         else:
             self.draw_game.draw_stars(camera_x, camera_y)
             self.draw_game.draw_asteroids(world.asteroids, camera_x, camera_y)
-            self.draw_game.draw_ships(world.ships, camera_x, camera_y, self.player_ship, self.close_range_scan.on)
+            self.draw_game.draw_ships(world.ships, camera_x, camera_y, self.player_ship, self.close_range_scan.on, spectating=self.spectating)
             self.draw_game.draw_derelicts(world.derelicts, camera_x, camera_y)
             self.draw_game.draw_drones(world.drones, camera_x, camera_y)
             self.draw_game.draw_pirates(world.pirates, camera_x, camera_y)

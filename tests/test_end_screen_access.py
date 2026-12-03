@@ -36,15 +36,32 @@ def test_dead_pilot_spectates_while_two_others_fly():
     assert scene.view == 'spectate'
 
 
-def test_dead_pilot_gets_end_screen_when_one_other_is_left():
+def test_dead_pilot_gets_replay_when_one_other_is_left():
     scene = _multiplayer_scene({1: False, 2: False, 3: True})
     scene.update(0.016, [])
-    assert scene.view == 'end'
+    assert scene.view == 'replay'
 
 
-def test_replay_option_is_on_the_end_screen_for_a_dead_pilot():
+def test_replay_starts_playing_by_itself_at_match_end():
     scene = _multiplayer_scene({1: False, 2: False, 3: False})
     scene.update(0.016, [])
     scene.draw()
-    scene.update_end(clicks=('replay',), events=[])
     assert scene.replay is not None
+    assert scene.replay.playing is True
+
+
+def test_host_replay_screen_offers_back_to_lobby():
+    scene = _multiplayer_scene({1: False, 2: False, 3: False})
+    scene.is_host = True
+    scene.update(0.016, [])
+    scene.update_replay(0.016, [], clicks=('return_to_lobby',))
+    assert scene.outcome == 'lobby'
+
+
+def test_non_host_replay_screen_leaves_to_menu_only():
+    scene = _multiplayer_scene({1: False, 2: False, 3: False})
+    scene.update(0.016, [])
+    scene.update_replay(0.016, [], clicks=('return_to_lobby',))
+    assert scene.outcome is None
+    scene.update_replay(0.016, [], clicks=('return_to_menu',))
+    assert scene.outcome == 'menu'

@@ -40,8 +40,7 @@ FUEL_RATE = 20/45
 # ---------------------------------------------------------------------------
 # How often each ship records its position for the after-action replay
 POSITION_RECORD_SECONDS = 2
-# Written into a flight record when a ship starts a blink. The replay breaks the line there.
-BLINK_RECORD_MARK = (-100, -100)
+MISSILE_FIRED_MARK = (-999, -999)
 
 # ---------------------------------------------------------------------------
 # Power draw

@@ -23,21 +23,23 @@ DONE:
 ~~— Config file for custom keybinds between releases~~
 ~~— More missiles, go to 10.~~
 ~~— You can TP into derelicts~~
+~~— The models are fucked up and jittery in the spectated camera.~~
+~~— Hide the cmd prompt when the game is running~~
+~~— The replay auto starts, and autoplay. Basically, make the replay screen, the post-game screen.~~
+
+
 
 EASY:
 — Make the game use an asset folder that lives next to the exe.
-— 
-— 
-— 
-— 
-— 
+—
+—
+—
+—
+
 
 MEDIUM:
 — Log dump file for errors
-— The models are fucked up and jittery in the spectated camera.
-— Hide the cmd prompt when the game is running
 — When your team wins, it should show a screen that says who won, before moving to the replay end screen.
-— The replay auto starts, and autoplay. Basically, make the replay screen, the post-game screen.
 — More events need to be added to the replay, like when a missile was fired and if a person was hit.
 — When someone leaves, their historic position data is lost, and we can't see where they went.
 — Players think mines would be a cool addition. They don't show up on any instrument, but can be seen. They are partly cloaked.
