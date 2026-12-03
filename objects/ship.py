@@ -96,6 +96,8 @@ class Ship(DirectionSteered):
         # Relationship to the world
         self.mining_vessel_sees_you = False
         self.painted = False  # someone else's laser is on this ship
+        self.locked_on_by_missile = False  # a live missile is aimed at this ship
+        self.catastrophic_warning = False  # that missile is close enough to be dangerous
         self.jammed = False
         self.took_damage = False
 

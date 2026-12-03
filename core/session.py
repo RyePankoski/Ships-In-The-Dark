@@ -145,7 +145,7 @@ class Session:
         if mode == 'single':
             config = MatchConfig(local=True, my_id=1, is_host=False)
             self.world = World(random.randrange(2 ** 31), with_npcs=config.with_npcs,
-                               settings=WorldSettings(derelicts=1))
+                               settings=WorldSettings(derelicts=0))
             self.world.setup_single_player(self.callsign)
         elif mode == 'tutorial':
             config = MatchConfig(local=True, my_id=1, is_host=False)

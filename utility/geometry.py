@@ -96,17 +96,17 @@ def heading_to(origin, target):
     return (-bearing) % 360
 
 
-# Returns "up", "down", "left" or "right" for where target sits relative to origin on screen (up is north, y grows downward).
-# Uses whichever axis the target is further along, so a diagonal target counts as vertical when |dy| >= |dx|.
+# Returns (horizontal, vertical) for where target sits relative to origin on screen, e.g. ("left", "up").
+# Horizontal is "left" or "right"; vertical is "up" or "down" (up is north, y grows downward).
 # Returns None when origin and target are the same point.
 def cardinal_direction(origin, target):
     rel_x = target[0] - origin[0]
     rel_y = target[1] - origin[1]
     if rel_x == 0 and rel_y == 0:
         return None
-    if abs(rel_y) >= abs(rel_x):
-        return "up" if rel_y < 0 else "down"
-    return "left" if rel_x < 0 else "right"
+    horizontal = "left" if rel_x < 0 else "right"
+    vertical = "up" if rel_y < 0 else "down"
+    return horizontal, vertical
 
 
 # Returns "left" or "right" depending on which side of the ship-style heading ray from origin the target lies.

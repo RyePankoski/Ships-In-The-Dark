@@ -1383,7 +1383,7 @@ class DrawUI:
     #
     # Column widths come from the text they hold, so nothing overlaps whatever the
     # numbers are; the box grows to fit and stays centred under the window.
-    def draw_ship_info(self, ship, missile_target, enemy_has_missile_solution, instrument_lines=(), show=True):
+    def draw_ship_info(self, ship, missile_target, instrument_lines=(), show=True):
         if not show:
             return
         font = ui_font(19)
@@ -1412,8 +1412,8 @@ class DrawUI:
             msl = (f"MSL  {ship.total_missiles:02d}/{TOTAL_MISSILES:02d}  READY", LIVE)
         health = int(ship.health)
         hull_col = THREAT if health < 20 else (CAUTION if health < 40 else LIVE)
-        if ship.painted or enemy_has_missile_solution:
-            threat = ("THREAT  LOCK ON YOU" if enemy_has_missile_solution else "THREAT  RADAR PAINTED", THREAT)
+        if ship.painted or ship.locked_on_by_missile:
+            threat = ("THREAT  LOCK ON YOU" if ship.locked_on_by_missile else "THREAT  RADAR PAINTED", THREAT)
         elif missile_target is not None:
             threat = ("TGT   ON BEAM", CAUTION)
         else:
@@ -2593,6 +2593,9 @@ class DrawUI:
                 if after is not None:
                     self._draw_blink_mark(to_screen(*after), color)
                     self._draw_dashed_line(to_screen(*before), to_screen(*after), color)
+            for point in self._missile_marks(path, progress):
+                mark_x, mark_y = to_screen(*point)
+                pygame.draw.circle(self.screen, color, (int(mark_x), int(mark_y)), px(6), px(1))
             if runs and runs[-1]:
                 head_x, head_y = to_screen(*runs[-1][-1])
                 pygame.draw.circle(self.screen, color, (int(head_x), int(head_y)), px(4))
@@ -2638,12 +2641,20 @@ class DrawUI:
 
         fraction = progress - whole
         ahead = path[whole + 1] if whole + 1 < len(path) else None
-        if fraction > 0 and run and ahead is not None and ahead['type'] == 'pos':
+        if fraction > 0 and run and ahead is not None and ahead['type'] != 'blink_start' and ahead['type'] != 'blink_end':
             (x0, y0), (x1, y1) = path[whole]['pos'], ahead['pos']
             run.append((x0 + (x1 - x0) * fraction, y0 + (y1 - y0) * fraction))
         if run:
             runs.append(run)
         return runs, gaps
+
+    # Where the ship fired a missile, for the entries the progress has reached.
+    @staticmethod
+    def _missile_marks(path, progress):
+        if not path:
+            return []
+        whole = min(int(progress), len(path) - 1)
+        return [entry['pos'] for entry in path[:whole + 1] if entry['type'] == 'missile_fired']
 
     def _draw_blink_mark(self, centre, color, size=5):
         cx, cy = int(centre[0]), int(centre[1])

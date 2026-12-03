@@ -106,6 +106,7 @@ class World:
 
         self._step_ships(dt)
         self._step_missiles(dt)
+        self._update_missile_threats()
         self._step_decoys(dt)
         self._step_chaff(dt)
         self._step_mining(dt)  # before the asteroid sweep, so a mined-out rock goes this step
@@ -283,7 +284,7 @@ class World:
         return ship
 
     def fire_missile(self, ship, target):
-        # ship.position_record.append(MISSILE_FIRED_MARK)
+        ship.position_record.append({'type': 'missile_fired', 'pos': ship.rect.center})
         missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
         missile.net_id = self.new_id()
         self.missiles.append(missile)
@@ -516,6 +517,20 @@ class World:
                 for player_id, command in commands.items()
                 if player_id != ship.player_id
             )
+
+    def _update_missile_threats(self):
+        # A ship is locked while a missile in flight is aimed at it. Catastrophic is a lock that is close.
+        for ship in self.ships:
+            ship.locked_on_by_missile = False
+            ship.catastrophic_warning = False
+
+        for missile in self.missiles:
+            if not isinstance(missile.target, Ship):
+                continue
+            target = missile.target
+            target.locked_on_by_missile = True
+            if squared_distance(target.rect.center, (missile.pos_x, missile.pos_y)) < 800 ** 2:
+                target.catastrophic_warning = True
 
     def _update_jammed(self, commands):
         # A ship is jammed while another pilot's jammer is on, reaches it, and it is inside the cone.

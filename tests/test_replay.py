@@ -146,6 +146,31 @@ def test_blink_start_and_end_sit_either_side_of_the_jump():
     assert record[start + 1] == _end(3100, 3100)  # the centre it landed on
 
 
+def test_missile_events_stay_on_the_line_and_do_not_stall_the_head():
+    path = [_pos(0, 0), {'type': 'missile_fired', 'pos': (50, 0)}, _pos(100, 0)]
+    assert DrawUI._track_runs(path, 0.5) == ([[(0, 0), (25, 0)]], [])
+    assert DrawUI._track_runs(path, 1.0) == ([[(0, 0), (50, 0)]], [])
+    assert DrawUI._track_runs(path, 1.5) == ([[(0, 0), (50, 0), (75, 0)]], [])
+    assert DrawUI._track_runs(path, 2.0) == ([[(0, 0), (50, 0), (100, 0)]], [])
+
+
+def test_firing_a_missile_adds_a_missile_event_to_the_ship_record():
+    world = World(seed=1, with_npcs=False)
+    world.asteroids.clear()
+    world.spawn_ship(1, is_ai=False, x=500, y=500)
+    world.spawn_ship(2, is_ai=False, x=900, y=900)
+    ship = world.get_ship(1)
+    world.fire_missile(ship, world.get_ship(2))
+    assert ship.position_record[-1] == {'type': 'missile_fired', 'pos': (600, 600)}
+
+
+def test_missile_marks_appear_once_the_progress_reaches_them():
+    path = [_pos(0, 0), {'type': 'missile_fired', 'pos': (50, 0)}, _pos(100, 0)]
+    assert DrawUI._missile_marks(path, 0.0) == []
+    assert DrawUI._missile_marks(path, 1.0) == [(50, 0)]
+    assert DrawUI._missile_marks(path, 2.0) == [(50, 0)]
+
+
 def test_track_runs_handles_empty_path():
     assert DrawUI._track_runs([], 3.0) == ([], [])
 

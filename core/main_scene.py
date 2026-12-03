@@ -19,7 +19,6 @@ from instruments.material_assessor import MaterialAssessor
 from instruments.radar_system import RadarSystem
 from instruments.range_bands import RangeBands
 from simulation.world import POWER_FLAGS, empty_command
-from utility.geometry import squared_distance
 from utility.input import held_movement, key_held, key_pressed
 from utility.timer import Timer
 
@@ -39,10 +38,6 @@ class MainScene:
         self.my_id = config.my_id
         self.local = config.local
         self.player_ship = world.get_ship(config.my_id)
-
-        # Threat warnings, worked out each frame by update_threats
-        self.enemy_has_missile_solution = False
-        self.catastrophic_warning = False
 
         # Outgoing actions (blink, instruments, decoy, fire) all queue here. handle_inputs drains it into the command, so there is only one list to track.
         self._outbox = []
@@ -141,7 +136,6 @@ class MainScene:
         for instrument in self.instruments:
             instrument.update(dt, held)
 
-        self.update_threats()
         self._update_ship_power_use()
         self.handle_general_sound_effects()
 
@@ -332,17 +326,6 @@ class MainScene:
             self.map.choose_shape(action[len('marker_shape_'):])
             self.audio_manager.play_sfx('map_marker')
 
-    def update_threats(self):
-        self.enemy_has_missile_solution = False
-        self.catastrophic_warning = False
-
-        for missile in self.world.missiles:
-            if missile.owner == self.my_id or missile.target is not self.player_ship:
-                continue
-            self.enemy_has_missile_solution = True
-            if squared_distance(self.player_ship.rect.center, (missile.pos_x, missile.pos_y)) < 800 ** 2:
-                self.catastrophic_warning = True
-
     def handle_general_sound_effects(self):
         ship = self.player_ship
         audio = self.audio_manager
@@ -358,8 +341,8 @@ class MainScene:
         # The beam hums while it has a rock locked. The world drops the lock when the
         # rock is mined out or the beam is switched off, so the hum stops with it.
         audio.play_while('mining_laser', ship.mining_target is not None, loops=-1)
-        audio.play_while('enemy_missile_lock', self.enemy_has_missile_solution)
-        audio.play_while('catastrophic_warning', self.catastrophic_warning)
+        audio.play_while('enemy_missile_lock', ship.locked_on_by_missile)
+        audio.play_while('catastrophic_warning', ship.catastrophic_warning)
         audio.play_while('laser_warning', ship.painted)
         audio.play_while('pirate_warning', ship.mining_vessel_sees_you)
         audio.play_while('low_health', ship.health_low and ship.alive)
@@ -603,7 +586,6 @@ class MainScene:
             self.draw_ui.draw_cloaking_level(self.player_ship)
         if 'ship_info' not in self.hud_hidden:
             self.draw_ui.draw_ship_info(self.player_ship, self.laser_assessor.missile_target,
-                                        self.enemy_has_missile_solution,
                                         [line for line in (i.status_line() for i in self.instruments) if line])
         if self.vectors_on:
             self.draw_ui.draw_ship_vectors(self.player_ship, camera_x, camera_y)
@@ -614,14 +596,14 @@ class MainScene:
                                             sensor_buttons=[b for i in self.instruments
                                                             if not self.instrument_hidden(i)
                                                             for b in i.console_buttons()])
-        self.draw_ui.draw_missile_lock_warning(self.enemy_has_missile_solution)
+        self.draw_ui.draw_missile_lock_warning(self.player_ship.locked_on_by_missile)
         self.draw_ui.draw_team_compass(self.player_ship, world.ships, world.callsigns)
 
         for instrument in self.instruments:
             if self.instrument_hidden(instrument):
                 continue
             instrument.draw_panel(self.draw_ui)
-        self.draw_ui.draw_catastrophe_warning(self.catastrophic_warning)
+        self.draw_ui.draw_catastrophe_warning(self.player_ship.catastrophic_warning)
 
         self.draw_ui.draw_missile_contact(self.missile_contact.remaining, self.missile_contact.duration)
         self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)

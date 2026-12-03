@@ -40,7 +40,6 @@ FUEL_RATE = 20/45
 # ---------------------------------------------------------------------------
 # How often each ship records its position for the after-action replay
 POSITION_RECORD_SECONDS = 2
-MISSILE_FIRED_MARK = (-999, -999)
 
 # ---------------------------------------------------------------------------
 # Power draw

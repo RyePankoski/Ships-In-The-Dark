@@ -8,6 +8,7 @@ PLAYBACK_SAMPLES_PER_SECOND = 2.0
 #   {'type': 'pos', 'pos': (x, y)}          a sample of where the ship was
 #   {'type': 'blink_start', 'pos': (x, y)}  where the ship jumped from
 #   {'type': 'blink_end', 'pos': (x, y)}    where the ship landed
+#   {'type': 'missile_fired', 'pos': (x, y)} where the ship fired a missile (added in World.fire_missile)
 
 def record_flights(world, dt):
     for ship in world.ships:
