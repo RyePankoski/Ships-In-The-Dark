@@ -107,6 +107,16 @@ class Server:
     def can_launch(self):
         return not self.started and len(self.players) >= MIN_PLAYERS_TO_LAUNCH
 
+    def run(self, dt):
+        for message, address in self.network.receive_all():
+            self.handle_message(message, address)
+        self.drop_silent_players()
+
+        if self.started:
+            self.run_match(dt)
+        else:
+            self.run_lobby(dt)
+
     def launch(self):
         if not self.can_launch:
             return
@@ -115,7 +125,9 @@ class Server:
         for slot in self.players.values():
             slot.reset_for_match()
             slot.ready = False
-            self.world.spawn_ship(slot.player_id)
+            cs = slot.callsign
+            print(cs)
+            self.world.spawn_ship(slot.player_id, callsign=cs)
         self.roster_version += 1
         self.phase += 1
         self.tick = 0
@@ -139,16 +151,6 @@ class Server:
         self.world = None
         self.phase += 1
         print(f"[SERVER] Match over, back to lobby (phase {self.phase})")
-
-    def run(self, dt):
-        for message, address in self.network.receive_all():
-            self.handle_message(message, address)
-        self.drop_silent_players()
-
-        if self.started:
-            self.run_match(dt)
-        else:
-            self.run_lobby(dt)
 
     def run_match(self, dt):
         self.accumulator += dt
@@ -231,9 +233,9 @@ class Server:
         player_id = next(i for i in range(1, self.max_players + 1) if i not in taken)
         slot = PlayerSlot(player_id)
         self.players[address] = slot
+
         if self.started:  # joining mid-match
             self.world.spawn_ship(player_id)
-        self.set_callsign(slot, None)
         print(f"[SERVER] Player {player_id} joined from {address}")
         return slot
 
@@ -246,6 +248,8 @@ class Server:
         if slot.callsign != name:
             slot.callsign = name
             self.roster_version += 1
+
+        return slot.callsign
 
     def set_ready(self, slot, ready):
         if slot.ready != ready:

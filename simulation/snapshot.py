@@ -11,6 +11,7 @@ field says how to pack it:
               finer than any sensor or the screen can tell apart)
     INT       whole number, sent as is
     BOOL      sent as 0/1, turned back into True/False on arrival
+    STR       text, sent as is
 """
 import math
 
@@ -25,6 +26,7 @@ from config.constants import SNAP_DISTANCE, LOCAL_VELOCITY_BLEND
 
 INT = 'int'
 BOOL = 'bool'
+STR = 'str'
 
 # The fields a client keeps moving itself between snapshots; see apply_snapshot
 MOTION_FIELDS = {'pos_x', 'pos_y', 'dir_x', 'dir_y', 'vel_x', 'vel_y', 'speed', 'heading'}
@@ -38,7 +40,7 @@ SHIP_FIELDS = (
     ('fuel', 1), ('current_draw', 2), ('low_fuel', BOOL), ('total_chaff', INT),
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),
     ('drop_lock', BOOL), ('visibility', INT), ('cloaking_value', 1), ('shrink', INT),
-    ('in_interference_zone', BOOL),
+    ('in_interference_zone', BOOL), ('callsign', STR),
 )
 MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),
@@ -134,7 +136,7 @@ def _pack(obj, fields, object_id):
         value = getattr(obj, name)
         if kind == BOOL:
             row.append(1 if value else 0)
-        elif kind == INT:
+        elif kind == INT or kind == STR:
             row.append(value)
         else:
             row.append(round(value, kind))

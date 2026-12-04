@@ -13,10 +13,12 @@ SPECTATE_MIN_ZOOM = 0.5  # the free camera can zoom out to half the flight windo
 # Ship handling
 # ---------------------------------------------------------------------------
 SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at its top-left, and collisions use its centre
-SHIP_THRUST = 40  # acceleration along the nose while thrusting
-SHIP_MAX_SPEED = 120
-THROTTLED_SPEED = 60
+SHIP_THRUST = 50  # acceleration along the nose while thrusting
+SHIP_MAX_SPEED = 180
+SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
+THROTTLED_SPEED = SHIP_MAX_SPEED/2
 RETRO_THRUST_FRACTION = 0.5  # reverse burn (down key) as a fraction of forward thrust
+
 
 SHIP_TURN_RATE = 150  # top turn rate, degrees per second
 SHIP_TURN_ACCEL = 600  # how quickly the turn rate eases toward its target, degrees per second squared

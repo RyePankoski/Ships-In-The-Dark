@@ -222,7 +222,6 @@ class MainScene:
             self._toggle_jammer()
         if keys[self.binds.brake]:
             self.player_ship.braking = True
-            self.player_ship.brake_ship(dt)
         else:
             self.player_ship.braking = False
 
@@ -433,6 +432,7 @@ class MainScene:
 
     # The game over screen is the flight replay. It starts playing on its own, with the leave buttons under it.
     def start_end_replay(self):
+        self.audio_manager.stop_all()
         self.view = 'replay'
         self.replay = ReplayState(self.world)
         self.replay.playing = True
@@ -521,8 +521,10 @@ class MainScene:
         self.draw_ui.buttons.begin_frame()
 
         self.draw_spectate_world()
+        contacts = [(ship.rect.centerx, ship.rect.centery, ship.alive) for ship in self.world.ships]
         self.draw_ui.draw_spectate_hud(self.world.callsigns.get(self.my_id), self.spectate_zoom,
-                                       self.end_options(key_hints=False))
+                                       self.end_options(key_hints=False), contacts, self.world.width,
+                                       self.spectate_x, self.spectate_y)
         self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)
 
         self.draw_ui.buttons.end_frame()

@@ -5,7 +5,7 @@ import sys
 import os
 
 from config import theme
-from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM, JAMMING_VISIBILITY_FACTOR, SPRITE_RANDOM_OFFSET
+from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM, SPRITE_RANDOM_OFFSET
 from asset_handlers import fonts
 from asset_handlers.ui_scale import px
 from config import ui_constants as ui
@@ -277,6 +277,13 @@ class DrawGame:
                 image_rect = image.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(image, image_rect)
 
+    def draw_player_name(self, ship, screen_x, screen_y):
+        if not ship.callsign:
+            return
+        print()
+        text_surf = fonts.font(15).render(ship.callsign, True, theme.GREEN)
+        self.screen.blit(text_surf, text_surf.get_rect(center=(screen_x, screen_y - 30)))
+
     def draw_ships(self, ships, camera_x, camera_y, player_ship, prox_scan, show=True, spectating=False):
         if not show:
             return
@@ -286,7 +293,20 @@ class DrawGame:
 
             # If we are spectating, we just skip all the junk below.
             if spectating:
-                if ship.ally and ship.alive:
+                self.draw_player_name(ship, screen_x, screen_y)
+
+                # Draw the wreckage of ships
+                if not ship.alive and ship.wreckage_alive:
+                    sprite = pygame.transform.rotate(self.ship_debris, ship.heading)
+                    rotated_rect = sprite.get_rect(center=(screen_x, screen_y))
+                    self.screen.blit(sprite, rotated_rect)
+                    continue
+
+                # Dont draw the wreckage of ships if its been mined.
+                if not ship.alive and not ship.wreckage_alive:
+                    continue
+
+                if ship.ally and ship.alive and ship.wreckage_alive:
                     rotated_sprite = pygame.transform.rotate(self.ally_ship, ship.heading)
                     rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
@@ -338,7 +358,7 @@ class DrawGame:
                     screen_x += random_offset_x
                     screen_y += random_offset_y
 
-                    rotated_sprite.set_alpha(ship.visibility - JAMMING_VISIBILITY_FACTOR)
+                    rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
                     continue
@@ -353,7 +373,7 @@ class DrawGame:
                     screen_x += random_offset_x
                     screen_y += random_offset_y
 
-                    rotated_sprite.set_alpha(ship.visibility - JAMMING_VISIBILITY_FACTOR)
+                    rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
                 else:

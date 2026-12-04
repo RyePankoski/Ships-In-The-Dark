@@ -260,7 +260,7 @@ class World:
         """The single-player scenario: the player and one AI opponent near each other."""
         # The fixed spots are kept when a rock isn't on them; otherwise we'd start inside one.
         px, py = self._clear_spot(SINGLE_PLAYER_SPAWN)
-        self.spawn_ship(player_id, x=px, y=py)
+        self.spawn_ship(player_id, x=px, y=py, callsign=callsign)
         ex, ey = self._clear_spot(SINGLE_PLAYER_ENEMY_SPAWN)
         self.spawn_ship(enemy_id, is_ai=True, x=ex, y=ey)
         self.callsigns = {player_id: callsign or f"PILOT-{player_id}", enemy_id: enemy_callsign}
@@ -271,7 +271,7 @@ class World:
         self.spawn_ship(player_id, x=px, y=py)
         self.callsigns = {player_id: callsign}
 
-    def spawn_ship(self, player_id, is_ai=False, x=None, y=None):
+    def spawn_ship(self, player_id, is_ai=False, x=None, y=None, callsign=None):
         attempts = 50
 
         if x is None or y is None:
@@ -280,11 +280,12 @@ class World:
                 if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
                     break
 
-        ship = Ship(x, y, player_id=player_id, is_ai=is_ai)
+        ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)
+
         self.ships.append(ship)
 
         return ship

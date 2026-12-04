@@ -28,37 +28,45 @@ DONE:
 ~~— The replay auto starts, and autoplay. Basically, make the replay screen, the post-game screen.~~
 ~~— Make the hitbox for the laser scale with distance up to 100, down to a true scale.~~
 ~~— Make the dfs scanner also an octagon around the ship in the ship window. Rather large.~~
+~~— Make the translation absolute, not relative~~
+~~— Brake does not work in mp.~~
+~~— Interference range is too large~~
+~~— Make jamming not reduce your visibility.~~
+~~— Corpses show up on the range bands~~
+~~— Give the spectate mode a gods eye map that shows everywhere wherever they are + a box that shows the spectate camera.~~
+~~— When the game ends, cut all active sound effects and reset ships to 100% health~~
+~~— Corpses need to be the right sprite in spectate~~
+~~— The low fuel throttled speed is too low
+— Max speed is too low~~
+~~— The mining laser animation is on pos_x and pos_y instead of rect.center~~
+~~— Finish adding events to the replay, decoys, missiles, deaths, mining.~~
+
+
+
+
+
+
+
+
+
+
 
 
 
 IN PROGRESS:
 — More events need to be added to the replay, like when a missile was fired and if a person was hit.
 
+
 EASY:
 — Make the game use an asset folder that lives next to the exe.
-— Make the translation absolute, not relative
-— Brake does not work in mp.
-— Interference range is too large
-— asteroids with resources are not drawn on the replay
-— Make jamming not reduce your visibility.
-— Corpses show up on the range bands
 — Because of the change above, make the hitbox reduction to 2/3, rather than 1/2
 — Leaving the edge of the map highlights you and announces your position.
-— When the game ends, cut all active sound effects and reset ships to 100% health
-— Give the spectate mode a gods eye map that shows everywhere wherever they are + a box that shows the spectate camera.
-— Corpses need to be the right sprite in spectate
-— The low fuel throttled speed is too low
-— Max speed is too low
-— Friendly need to not show up on the dfs scan.
-— The mining laser animation is on pos_x and pos_y instead of rect.center
-
 
 
 
 MEDIUM:
 — When someone leaves the match, their corpse disappears. 
 — add an escape menu higher up, in the client, so it can be used anywhere
-— Finish adding events to the replay, decoys, missiles, deaths, mining.
 — Teammates seem unable to destroy asteroids in teams mode.
 — Thrust seems sort of weak online? Could be placebo.
 — The blink dotted lines are often wrong, and it draws a solid line across the map.
@@ -76,5 +84,9 @@ REJECTED FOR NOW/UNSURE:
 — Kame-kaze mode, if the player chooses, they can start a timer and rush an enemy exploding to damage them.
 — Machine gun, maybe. Players like the idea, but I'm not sold.
 — Shields? Absorbs one missile, you have one charge.
+— Asteroids with resources are not drawn on the replay
+— Friendly need to not show up on the dfs scan.
+
+
 
 

@@ -11,7 +11,7 @@ class Ship(DirectionSteered):
     kind = 'ship'
     material = 'advanced_composite_type_n'
 
-    def __init__(self, x=None, y=None, player_id=None, is_ai=False):
+    def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.screen_width, self.screen_height = pygame.display.get_desktop_sizes()[0]
 
         # State and identity
@@ -21,6 +21,7 @@ class Ship(DirectionSteered):
         self.alive = True
         self.wreckage_alive = True
         self.getting_token = False
+        self.callsign = callsign
 
         # Positional and movement
         self.pos_x = x
@@ -325,6 +326,9 @@ class Ship(DirectionSteered):
             self.set_velocity(self.vel_x + rx * accel * dt,
                               self.vel_y + ry * accel * dt,
                               max(speed_cap, self.speed))
+
+        if inputs['tab']:
+            self.brake_ship(dt)
 
         # Brakes: a hard, frame-rate independent bleed of velocity
 

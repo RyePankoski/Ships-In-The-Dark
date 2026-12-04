@@ -685,7 +685,7 @@ class DrawUI:
         surf = fonts.font(80).render("ERGOT VISIONS", True, theme.GREEN)
         surf_rect = surf.get_rect()
 
-        self.screen.blit(surf, (x/2 - surf_rect.width/2 , y / 2 - (s/2 + 100)))
+        self.screen.blit(surf, (x / 2 - surf_rect.width / 2, y / 2 - (s / 2 + 100)))
 
         sprite = self.ergot_eye
         sprite_rect = sprite.get_rect(center=(x / 2, y / 2))
@@ -953,11 +953,13 @@ class DrawUI:
 
     # The HUD once our own ship is gone: the same panels and readouts, in the error
     # state. Values read as dashes and the boxes are red. The camera is free (MainScene
-    # pans and zooms it); the only live control here is leaving.
+    # pans and zooms it); the only live control here is leaving. The radar box is a gods-eye map instead.
     #
     # callsign: our own (lost) pilot name. zoom: the free camera's zoom, 1.0 is the flight window's scale.
     # options: [(action, label, key hint), ...] for the leave buttons.
-    def draw_spectate_hud(self, callsign, zoom, options):
+    # contacts: [(world_x, world_y, alive), ...] for every ship. world_size: the square world's side.
+    # camera_x, camera_y: the free camera's centre in world coordinates.
+    def draw_spectate_hud(self, callsign, zoom, options, contacts, world_size, camera_x, camera_y):
         ERR = theme.RED
         ERR_DIM = theme.RED_DIM
         ERR_BRIGHT = theme.RED_BRIGHT
@@ -1013,13 +1015,25 @@ class DrawUI:
             self._frame(box, ERR, tick=8, width=2)
             self.screen.blit(alert, alert.get_rect(center=box.center))
 
-        # Radar: no returns
+        # Gods-eye: the whole world as a dark square, every ship at its place, the camera as a cross
         radar = pygame.Rect(radar_x, radar_y, radar_size, radar_size)
-        self._frame(radar, ERR, tick=12)
-        self._box_title(radar, "RADAR // NO RETURNS", ERR)
-        if blink_on:
-            msg = ui_font(34).render("NO SIGNAL", True, ERR)
-            self.screen.blit(msg, msg.get_rect(center=radar.center))
+        pygame.draw.rect(self.screen, k.SCOPE_BG, radar)
+        scale = radar.width / world_size
+
+        def to_map(wx, wy):
+            return int(radar.left + wx * scale), int(radar.top + wy * scale)
+
+        for wx, wy, alive in contacts:
+            color = theme.AMBER_BRIGHT if alive else theme.AMBER_DIM
+            pygame.draw.circle(self.screen, color, to_map(wx, wy), px(3))
+
+        cross_x, cross_y = to_map(camera_x, camera_y)
+        arm = px(8)
+        pygame.draw.line(self.screen, ERR_BRIGHT, (cross_x - arm, cross_y), (cross_x + arm, cross_y), px(2))
+        pygame.draw.line(self.screen, ERR_BRIGHT, (cross_x, cross_y - arm), (cross_x, cross_y + arm), px(2))
+
+        self._frame(radar, ERR, fill=None, tick=12)
+        self._box_title(radar, "GODS-EYE // ALL CONTACTS", ERR)
 
         # Telemetry: the same three columns as ship info, all dashes
         font = ui_font(19)
@@ -2067,7 +2081,7 @@ class DrawUI:
         self.screen.set_clip(viewport)
 
         sx, sy = world_to_view(*ship.center, camera_x, camera_y)
-        ex, ey = world_to_view(rock.pos_x, rock.pos_y, camera_x, camera_y)
+        ex, ey = world_to_view(rock.center[0], rock.center[1], camera_x, camera_y)
 
         # Same three layers as the laser: glow, inner, hot core
         pygame.draw.line(self.screen, theme.RED_DIM, (sx, sy), (ex, ey), 8)
@@ -2667,15 +2681,15 @@ class DrawUI:
         return [action['pos'] for action in actions if action['type'] == kind and action['t'] <= progress]
 
     # Missiles are red triangles
-    def _draw_missile_mark(self, centre, size=6):
+    def _draw_missile_mark(self, centre, size=7):
         cx, cy, s = int(centre[0]), int(centre[1]), px(size)
         pygame.draw.polygon(self.screen, k.REPLAY_MISSILE_COLOR, [(cx, cy - s), (cx + s, cy + s), (cx - s, cy + s)])
 
     # Decoys are purple circles
-    def _draw_decoy_mark(self, centre, size=5):
+    def _draw_decoy_mark(self, centre, size=7):
         pygame.draw.circle(self.screen, k.REPLAY_DECOY_COLOR, (int(centre[0]), int(centre[1])), px(size))
 
-    def _draw_blink_mark(self, centre, color, size=5):
+    def _draw_blink_mark(self, centre, color, size=7):
         cx, cy = int(centre[0]), int(centre[1])
         size = px(size)
         pygame.draw.line(self.screen, color, (cx - size, cy - size), (cx + size, cy + size), px(2))
