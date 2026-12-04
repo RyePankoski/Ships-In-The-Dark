@@ -1,11 +1,6 @@
 import math
-
-from objects.asteroid import Asteroid
 from config.constants import *
-
 from objects.base import WorldObject
-from objects.ship import Ship
-from simulation.settings import WorldSettings
 from utility.geometry import squared_distance
 
 
@@ -40,7 +35,7 @@ class Missile(WorldObject):
 
     def run(self, dt, asteroids, authoritative=True):
         # authoritative=False is a client guessing between snapshots: it flies the
-        # same way but never decides a hit (the server does, and tells us)
+        # same way but never decides a hit (the server does and tells us)
         self.move(dt)
         if authoritative:
             self.collide(asteroids)

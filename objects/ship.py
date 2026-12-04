@@ -315,11 +315,6 @@ class Ship(DirectionSteered):
 
             slide = (1 if inputs['right'] else 0) - (1 if inputs['left'] else 0)
 
-            if 0 > self.heading > 90 or 270 < self.heading < 360:
-                slide = slide
-            else:
-                slide = -slide
-
             self.translate_left = slide < 0
             self.translate_right = slide > 0
         else:

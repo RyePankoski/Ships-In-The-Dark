@@ -70,6 +70,14 @@ REPLAY_PILOT_COLORS = (theme.GREEN, theme.AMBER_BRIGHT, theme.RED_BRIGHT, theme.
 DFS_HEADINGS = (("N", 0), ("NE", 45), ("E", 90), ("SE", 135),
                 ("S", 180), ("SW", 225), ("W", 270), ("NW", 315))
 
+# Deep field scan octagon around the ship: only the side facing the way the ship moves is drawn
+DFS_OCTAGON_COLOR = (255, 50, 0)
+DFS_OCTAGON_ALPHA = 140  # 0 is invisible, 255 is solid
+DFS_OCTAGON_MARGIN = 24  # px between the octagon and the edge of the flight window
+DFS_OCTAGON_WIDTH = 3      # px, outline thickness of each empty rectangle
+DFS_OCTAGON_THICKNESS = 36 # px, how deep each side's rectangle is across the edge
+DFS_OCTAGON_GAP = 10       # px cut off each end of a side so neighbouring rectangles don't touch
+
 # Training splash
 TUTORIAL_SPLASH_SECONDS = 3.4
 TUTORIAL_SPLASH_ORBIT_SCALE = 1.35  # size of the ship's lap relative to the ring

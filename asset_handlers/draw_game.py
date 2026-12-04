@@ -226,7 +226,6 @@ class DrawGame:
         for missile in missiles:
             screen_x, screen_y = world_to_view(missile.pos_x, missile.pos_y, camera_x, camera_y)
             if missile.fuel > 0:
-                print("Fueled flight")
                 rotated_sprite = pygame.transform.rotate(self.missile_sprite, missile.heading)
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(rotated_sprite, rotated_rect)

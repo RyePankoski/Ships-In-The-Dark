@@ -1995,6 +1995,46 @@ class DrawUI:
         pygame.draw.circle(self.screen, k.JAMMER_CONE_COLOR, outline[0], px(4), px(1))
         self.screen.set_clip(old_clip)
 
+    # The deep field scan octagon around the ship, fitted inside the flight window.
+    # Side i faces 45 * i degrees (screen angles, 0 = right, 90 = down). Only the sides in
+    # lit_sides are drawn; an empty set draws nothing.
+    def draw_dfs_octagon(self, centre, lit_sides, show=True):
+        if not show or not lit_sides:
+            return
+        viewport = self._viewport_rect()
+        cx, cy = centre
+        room = min(cx - viewport.left, viewport.right - cx, cy - viewport.top, viewport.bottom - cy)
+        radius = (room - px(k.DFS_OCTAGON_MARGIN)) / math.cos(math.radians(22.5))
+        # Corner j sits at 22.5 + 45 * j degrees, so side i runs from corner i - 1 to corner i
+        corners = [(cx + radius * math.cos(math.radians(22.5 + 45 * j)),
+                    cy + radius * math.sin(math.radians(22.5 + 45 * j))) for j in range(8)]
+        # Each lit side becomes an empty rectangle lying along that edge, centred on it.
+        # Drawn on a transparent layer first so the outline alpha applies (the screen has none).
+        layer = pygame.Surface(viewport.size, pygame.SRCALPHA)
+        outline_colour = (*k.DFS_OCTAGON_COLOR, k.DFS_OCTAGON_ALPHA)
+        half_thick = px(k.DFS_OCTAGON_THICKNESS) / 2
+        gap = px(k.DFS_OCTAGON_GAP)
+        for side in lit_sides:
+            a = corners[(side - 1) % 8]
+            b = corners[side]
+            edge_len = math.hypot(b[0] - a[0], b[1] - a[1])
+            ux, uy = (b[0] - a[0]) / edge_len, (b[1] - a[1]) / edge_len
+            nx, ny = -uy, ux  # across the edge
+            half_len = edge_len / 2 - gap
+            mid_x, mid_y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            corner_points = [
+                (mid_x + ux * half_len + nx * half_thick, mid_y + uy * half_len + ny * half_thick),
+                (mid_x - ux * half_len + nx * half_thick, mid_y - uy * half_len + ny * half_thick),
+                (mid_x - ux * half_len - nx * half_thick, mid_y - uy * half_len - ny * half_thick),
+                (mid_x + ux * half_len - nx * half_thick, mid_y + uy * half_len - ny * half_thick),
+            ]
+            local_points = [(x - viewport.left, y - viewport.top) for x, y in corner_points]
+            pygame.draw.polygon(layer, outline_colour, local_points, px(k.DFS_OCTAGON_WIDTH))
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(viewport)
+        self.screen.blit(layer, viewport.topleft)
+        self.screen.set_clip(old_clip)
+
     # The laser beam, drawn in the flight window and as a line on the radar.
     def draw_laser(self, laser, laser_endpoint, camera_x, camera_y, active, show=True):
         if not show or not active:

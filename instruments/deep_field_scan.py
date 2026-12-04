@@ -3,7 +3,7 @@ import random
 
 from instruments.instrument import Instrument
 from config.constants import CORRIDOR_WIDTH, CORRIDOR_DEPTH
-from utility.geometry import in_sector
+from utility.geometry import in_sector, world_to_view
 from utility.timer import Timer
 
 # Contacts the DFS reports when moving: enemy ships and their decoys, nothing else
@@ -77,6 +77,24 @@ class DeepFieldScan(Instrument):
     def draw_panel(self, ui):
         ui.draw_deep_field_panel(self.has_result, self.reported_range, self.direction_index, self.on,
                                  jammed=self.ship.jammed, blocked=self.ship.dfs_fuel_low())
+
+    def draw_overlay(self, ui, camera_x, camera_y):
+        if not self.on:
+            return
+        centre = world_to_view(*self.ship.center, camera_x, camera_y)
+        ui.draw_dfs_octagon(centre, self.moving_sides())
+
+    def moving_sides(self):
+        """The octagon sides (0-7, side i faces 45 * i degrees) that have a moving contact
+        within scanner reach on their side. Each contact lights only the side nearest its bearing."""
+        player_x, player_y = self.ship.center
+        sides = set()
+        for contact in self.contacts.within(player_x, player_y, CORRIDOR_DEPTH, exclude=self.ship):
+            if contact.moving:
+                cx, cy = contact.center
+                angle = math.degrees(math.atan2(cy - player_y, cx - player_x))
+                sides.add(round(angle / 45) % 8)
+        return sides
 
     # --- The scan -----------------------------------------------------------
     def contacts_in_sweep(self):

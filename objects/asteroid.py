@@ -22,7 +22,9 @@ def make_outline(x, y, size):
 
 from objects.base import WorldObject
 
+
 class Asteroid(WorldObject):
+    kind = 'asteroid'
 
     def __init__(self, x, y, size, rng=random):
         self.pos_x = x

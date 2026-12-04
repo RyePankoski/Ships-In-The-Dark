@@ -4,6 +4,8 @@ import pygame
 
 from instruments.instrument import Instrument
 from config.constants import LASER_RANGE, LASER_STEP, GRID_SIZE, LASER_DWELL_TIME
+from objects.ship import Ship
+from utility.geometry import squared_distance, map_to_range_linear
 
 
 class LaserAssessor(Instrument):
@@ -100,10 +102,15 @@ class LaserAssessor(Instrument):
                     return (ray_x, ray_y), target_type
                 c_x, c_y = contact.center
 
-                cross_section = contact.radar_cross_section
+                # Make the hitbox bigger at range but truer up-close
+                if isinstance(contact, Ship):
+                    distance = squared_distance(self.ship.center, contact.center)
+                    cross_section = map_to_range_linear(distance, 0, 1000 ** 2, 25, 100)
+                else:
+                    cross_section = contact.radar_cross_section
 
                 if self.ship.jammed:
-                    cross_section /= 2
+                    cross_section /= 1.5
 
                 if (c_x - ray_x) ** 2 + (c_y - ray_y) ** 2 < cross_section ** 2:
                     target_type, distance = self.assess_target(c_x, c_y, contact, dt)
