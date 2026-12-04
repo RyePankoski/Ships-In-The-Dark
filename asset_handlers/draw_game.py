@@ -423,8 +423,7 @@ class DrawGame:
             return
         if not ftl_jumping:
             # Clear the particle system when FTL ends
-            if hasattr(self, 'ftl_particles'):
-                del self.ftl_particles
+            self.ftl_particles = None
             return
 
         screen_width = self.screen.get_width()
@@ -434,7 +433,7 @@ class DrawGame:
         max_radius = math.hypot(center_x, center_y)
 
         # 1. Initialize the particle system (Unchanged)
-        if not hasattr(self, 'ftl_particles'):
+        if self.ftl_particles is None:
             self.ftl_particles = []
             for _ in range(150):
                 angle = random.uniform(0, 2 * math.pi)

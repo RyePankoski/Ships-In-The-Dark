@@ -33,6 +33,8 @@ class MainScene:
         draw_ui.set_world(world)
         self.draw_ui = draw_ui
 
+        self.audio_manager.play_sfx('game_start')
+
         # World + who we are in it
         self.world = world
         self.my_id = config.my_id
@@ -78,7 +80,6 @@ class MainScene:
 
         # Control
         self.lock_inputs = False
-        # Where the pilot leaves this scene, or None while the match is still on screen. 'menu' or 'lobby'. The client (PlayScreen) reads this and nothing else.
         self.outcome = None
         self.view = 'play'  # what draw() shows: play, spectate or replay (the game over screen is the replay)
         self.end_message = None
@@ -91,9 +92,15 @@ class MainScene:
         self.replay = None  # a ReplayState while the after-action replay is on screen (the game over screen)
 
         # Fun cinematic type stuff
-        self.ftl_traveling = False
+
+        self.ftl_traveling = None
         self.ftl_travel_timer = 0
-        self.ftl_travel_cooldown = 5
+        self.ftl_travel_cooldown = 3
+
+        if self.local:
+            self.ftl_traveling = False
+        else:
+            self.ftl_traveling = True
 
         self.ftl_arriving = False
         self.ftl_arrival_timer = 0
@@ -400,6 +407,7 @@ class MainScene:
                 self.ftl_traveling = False
                 self.ftl_arriving = True
                 self.lock_inputs = False
+                self.audio_manager.play_sfx('p_field_open')
 
         if self.ftl_arriving:
             self.ftl_arrival_timer += dt

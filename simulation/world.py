@@ -378,6 +378,11 @@ class World:
             # We pass asteroids here for guidance, not targeting/removal.
             missile.run(dt, self.asteroids)
 
+            if missile.pos_x > self.width or missile.pos_y > self.height:
+                missile.alive = False
+            if missile.pos_x < 0 or missile.pos_y < 0:
+                missile.alive = False
+
             if missile.target is not None and squared_distance(missile.target.center, missile.center) < 50 ** 2:
                 missile.alive = False
                 missile.reached_target = True
@@ -392,26 +397,28 @@ class World:
 
                     missile.exploded_on_type = type(missile.target)
 
-            if missile.pos_x > self.width or missile.pos_y > self.height:
-                missile.alive = False
-            if missile.pos_x < 0 or missile.pos_y < 0:
-                missile.alive = False
+            for asteroid in self.asteroids:
+                if squared_distance(missile.center, asteroid.center) < (asteroid.size + 10) ** 2:
+                    missile.alive = False
+                    asteroid.alive = False
+                    missile.exploded_on_type = type(asteroid)
+
+            if missile.exploded_on_type == Asteroid:
+                self.events.append(('missile_exploded', missile.pos_x, missile.pos_y, missile.exploded_on_type, missile.exploded_on_player))
 
             if not missile.alive:
                 if missile.reached_target:
                     if isinstance(missile.target, Ship):
                         self.events.append(('missile_damage', missile.target.player_id))
-                    # Only the pilot who fired it and the pilot it hit know it landed
-                    involved = {missile.owner, getattr(missile.target, 'player_id', None)} - {None}
                     # Contact is the shooter's news; being hit is the victim's
                     self.private_events.append(({missile.owner}, ('missile_contact', missile.pos_x, missile.pos_y)))
                     target_id = getattr(missile.target, 'player_id', None)
                     if target_id is not None:
                         self.private_events.append(({target_id}, ('player_hit_by_missile', missile.pos_x, missile.pos_y)))
-                    hit = missile.exploded_on_type
-                    self.private_events.append((involved, ('missile_exploded', missile.pos_x, missile.pos_y,
-                                                           hit.__name__ if hit else None,
-                                                           missile.exploded_on_player)))
+                # Explosions are public. A missile that hit nothing (fuel out, out of bounds) makes none.
+                if missile.exploded_on_type is not None:
+                    self.events.append(('missile_exploded', missile.pos_x, missile.pos_y,
+                                        missile.exploded_on_type.__name__, missile.exploded_on_player))
                 self.missiles.remove(missile)
 
     def _step_decoys(self, dt):

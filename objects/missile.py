@@ -37,8 +37,8 @@ class Missile(WorldObject):
         # authoritative=False is a client guessing between snapshots: it flies the
         # same way but never decides a hit (the server does and tells us)
         self.move(dt)
-        if authoritative:
-            self.collide(asteroids)
+        # if authoritative:
+        #     self.collide(asteroids)
 
         if self.fuel > 0:
             self.propel(dt)
@@ -67,11 +67,6 @@ class Missile(WorldObject):
 
         self.vel_x = (tx / d) * self.speed
         self.vel_y = (ty / d) * self.speed
-
-    def collide(self, asteroids):
-        for asteroid in asteroids:
-            if squared_distance(self.center, asteroid.center) < asteroid.size ** 2:
-                self.alive = False
 
     def move(self, dt):
         self.pos_x += self.vel_x * dt

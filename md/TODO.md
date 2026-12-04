@@ -40,36 +40,22 @@ DONE:
 — Max speed is too low~~
 ~~— The mining laser animation is on pos_x and pos_y instead of rect.center~~
 ~~— Finish adding events to the replay, decoys, missiles, deaths, mining.~~
-
-
-
-
-
-
-
-
-
-
-
+~~— The blink dotted lines are often wrong, and it draws a solid line across the map.~~
+~~— Teammates seem unable to destroy asteroids in teams mode.~~
 
 
 IN PROGRESS:
 — More events need to be added to the replay, like when a missile was fired and if a person was hit.
-
 
 EASY:
 — Make the game use an asset folder that lives next to the exe.
 — Because of the change above, make the hitbox reduction to 2/3, rather than 1/2
 — Leaving the edge of the map highlights you and announces your position.
 
-
-
 MEDIUM:
-— When someone leaves the match, their corpse disappears. 
+— When someone leaves the match, their corpse disappears.
 — add an escape menu higher up, in the client, so it can be used anywhere
-— Teammates seem unable to destroy asteroids in teams mode.
 — Thrust seems sort of weak online? Could be placebo.
-— The blink dotted lines are often wrong, and it draws a solid line across the map.
 — Log dump file for errors
 — When your team wins, it should show a screen that says who won, before moving to the replay end screen.
 — When someone leaves, their historic position data is lost, and we can't see where they went.
