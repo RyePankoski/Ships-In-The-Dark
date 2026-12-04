@@ -25,13 +25,13 @@ from utility.timer import Timer
 
 class MainScene:
 
-    def __init__(self, screen, audio_manager, world, config: MatchConfig, draw_ui, binds):
+    def __init__(self, screen, audio_manager, world, config, draw_ui, binds):
         # Classes
         self.binds = binds
         self.audio_manager = audio_manager
         self.draw_game = DrawGame(screen, world.width, world.height, world.derelicts)
-        draw_ui.set_world(world)
         self.draw_ui = draw_ui
+        self.draw_ui.set_world(world)
 
         self.audio_manager.play_sfx('game_start')
 
@@ -41,14 +41,10 @@ class MainScene:
         self.local = config.local
         self.player_ship = world.get_ship(config.my_id)
 
-        # Outgoing actions (blink, instruments, decoy, fire) all queue here. handle_inputs drains it into the command, so there is only one list to track.
         self._outbox = []
-        # The command from the last frame that made one. The client resends it on screens that return none (see update).
         self.last_command = empty_command()
-        # Purely visual
-        self.explosions = []
 
-        # Instruments: add a new sensor or system by adding it to this list (see instruments/instrument.py). The order is the order they draw in.
+
         self.shared_references = SharedInstrumentReferences(
             self.player_ship, world.contacts, audio_manager,
             world=world,
@@ -71,48 +67,41 @@ class MainScene:
 
         # UI stuff
         self.map = TacticalMapState()
-        self.grid_on = True
-        self.vectors_on = False  # heading / velocity overlay on the ship (H / VECTORS button)
-        self.pause = PauseMenu(self.binds)  # the operator console (Esc)
+        self.pause = PauseMenu(self.binds)
+        self.explosions = []
 
-        # HUD elements to skip drawing this frame, by name. The tutorial fills this in.
         self.hud_hidden = set()
 
-        # Control
+        # Flags
         self.lock_inputs = False
+        self.vectors_on = False
+        self.grid_on = False
+        self.ftl_arriving = False
+        self.spectating = False
+
+        # States
         self.outcome = None
-        self.view = 'play'  # what draw() shows: play, spectate or replay (the game over screen is the replay)
         self.end_message = None
-        self.is_host = config.is_host  # the host decides whether the match goes back to the lobby
-        # Free camera after our ship is gone: a world position and a zoom (1.0 is the flight window's scale)
+        self._spectate_surface = None
+        self.replay = None
+        self.ftl_traveling = None
+
+        self.ship_destroyed_name = ""
+        self.view = 'play'
+
+        self.is_host = config.is_host
         self.spectate_x = 0
         self.spectate_y = 0
         self.spectate_zoom = 1.0
-        self._spectate_surface = None  # offscreen world surface, rebuilt when the zoom changes
-        self.replay = None  # a ReplayState while the after-action replay is on screen (the game over screen)
 
-        # Fun cinematic type stuff
-
-        self.ftl_traveling = None
-        self.ftl_travel_timer = 0
-        self.ftl_travel_cooldown = 3
-
-        if self.local:
-            self.ftl_traveling = False
-        else:
-            self.ftl_traveling = True
-
-        self.ftl_arriving = False
-        self.ftl_arrival_timer = 0
-        self.ftl_arrival_cooldown = 2
-
-        # Missile contact: starts on any missile hit. Ship destroyed: banner for another pilot's loss.
+        # Timers
+        self.ftl_travel_timer = Timer(3)
+        self.ftl_arrival_timer = Timer(2)
         self.missile_contact = Timer(1.5)
         self.ship_destroyed = Timer(2.0)
-        self.ship_destroyed_name = ""
-
         self.chaff_timer = Timer(0.1)
-        self.spectating = False
+
+        self.ftl_traveling = True if not self.local else False
 
     def update(self, dt, events=()):
         buttons = self.draw_ui.buttons
@@ -402,18 +391,17 @@ class MainScene:
 
         if self.ftl_traveling:
             self.lock_inputs = True
-            self.ftl_travel_timer += dt
-            if self.ftl_travel_timer > self.ftl_travel_cooldown:
+            self.ftl_travel_timer.arm()
+            if self.ftl_travel_timer.update(dt):
                 self.ftl_traveling = False
                 self.ftl_arriving = True
+                self.ftl_arrival_timer.start()
                 self.lock_inputs = False
                 self.audio_manager.play_sfx('p_field_open')
 
         if self.ftl_arriving:
-            self.ftl_arrival_timer += dt
-            if self.ftl_arrival_timer > self.ftl_arrival_cooldown:
+            if self.ftl_arrival_timer.update(dt):
                 self.ftl_arriving = False
-                self.ftl_arrival_timer = 0
 
     # END SCREEN AND SPECTATE
     # --------------------------------------
@@ -570,7 +558,7 @@ class MainScene:
         self.draw_world(camera_x, camera_y)
 
         if self.ftl_arriving:
-            self.draw_game.draw_ftl_arrival(self.player_ship.rect.center, self.ftl_arrival_timer, camera_x, camera_y, self.ftl_arrival_cooldown)
+            self.draw_game.draw_ftl_arrival(self.player_ship.rect.center, self.ftl_arrival_timer.elapsed, camera_x, camera_y, self.ftl_arrival_timer.duration)
         self.blink.draw_effects(self.draw_game, camera_x, camera_y)
 
         self.draw_ui.draw_world_grid(camera_x, camera_y, self.grid_on)

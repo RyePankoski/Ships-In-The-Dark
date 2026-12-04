@@ -19,10 +19,11 @@ CALLSIGN_WORDS = ("GHOST", "VIPER", "WRAITH", "NOMAD", "RAVEN", "JACKAL", "SPECT
                   "STATIC", "COLDWIRE", "REDSHIFT", "VANDAL",
                   "DEADLOCK", "NIGHTFALL", "IRONCLAD", "RATCHET", "PHANTOM",
                   "BLACKBOX", "ZERO HOUR", "CINDER", "OUTCAST",
-                  "DUSTDEVIL", "BURNWIRE", "MEATLOCKER", "CROWBAR", "DARKSTAR",
+                  "DUST-DEVIL", "BURNWIRE", "MEATLOCKER", "CROWBAR", "DARKSTAR",
                   "FALLOUT", "RUSTBUCKET", "MALFUNCTION", "HOLLOWPOINT", "GRIMJACK",
-                  "WIDOWMAKER", "PAPERCLIP", "STATIC DOG", "REDLINE", "BONEYARD",
-                  "SHOCKTROOPER", "ASHFALL", "CUTOFF", "DEATHWISH", "TINMAN"
+                  "WIDOW-MAKER", "PAPERCLIP", "STATIC DOG", "REDLINE", "BONEYARD",
+                  "SHOCK TROOPER", "ASHFALL", "CUTOFF", "DEATHWISH", "TINMAN", "WANCER",
+                  "LION", "GWYN LOCK",
                   )
 
 
@@ -44,11 +45,11 @@ class Session:
 
     def __init__(self):
         self.callsign = f"{random.choice(CALLSIGN_WORDS)}-{random.randint(1, 9)}"
-        self.status = ""  # last message to show on the main menu
+        self.status = ""
+
         self.server = None
         self.net = None
         self.world = None
-
         self.phase_joined = None  # the server's phase number when our current game started
         self.config = None  # the MatchConfig of the game in progress
         self._queued_actions = []  # single player: one-off actions waiting for the next tick
@@ -61,106 +62,6 @@ class Session:
             self.server.run(dt)
         if self.net:
             self.net.update(dt)
-
-    def host(self):
-        """Start a server and join it. False (with self.status set) if it can't bind."""
-        try:
-            self.server = Server()
-        except OSError as e:
-            self.status = f"HOST FAULT: {str(e).upper()}"
-            return False
-        self.join('127.0.0.1')
-        return True
-
-    def join(self, ip):
-        self.net = NetClient(ip, callsign=self.callsign)
-        self.status = f"CONTACTING {ip} ..."
-
-    def leave(self, status=""):
-        if self.net:
-            self.net.close()
-        if self.server:
-            self.server.close()
-        self.net = self.server = self.world = self.config = None
-        self.status = status
-
-    def end_game(self):
-        """Drop our copy of the world but keep the connection (and the server, if we host)."""
-        self.world = self.config = None
-
-    @property
-    def is_host(self):
-        return self.server is not None
-
-    @property
-    def can_launch(self):
-        """We host and the server has enough pilots to start a match."""
-        return bool(self.server and self.server.can_launch)
-
-    def launch(self):
-        """Ask our server to start the match (a no-op unless we host and can launch)."""
-        self.commit_callsign()  # ENTER confirms the typed callsign for everyone, so it goes out first
-        if self.server:
-            self.server.launch()
-
-    @property
-    def settings(self):
-        """The world parameters for the match being set up (the server's, once we are connected)."""
-        return self.net.settings if self.net else WorldSettings()
-
-    def change_setting(self, name):
-        """Host: move one world parameter to its next option. Lobby only; the server decides."""
-        if self.is_host and self.net:
-            self.net.set_settings(self.settings.cycled(name))
-
-    @property
-    def host_address(self):
-        """'LAN_IP:PORT' for other pilots to join, or None if we are not hosting."""
-        if not self.server:
-            return None
-        return f"{local_ip()}:{self.server.network.port}"
-
-    # ------------------------------------------------------------------
-    # Callsign
-    # ------------------------------------------------------------------
-    def set_callsign(self, text):
-        """Take the callsign as the screen has typed it (stored upper case)."""
-        self.callsign = text.upper()
-
-    def commit_callsign(self):
-        """Call when the player is done typing: swap a profane name, tidy it, and tell the server."""
-        if check_for_profanity(self.callsign):
-            self.callsign = random.choice(REPLACEMENTS)
-        self.callsign = clean_callsign(self.callsign)
-        if self.net:
-            self.net.callsign = self.callsign
-
-    # ------------------------------------------------------------------
-    # World
-    # ------------------------------------------------------------------
-    def start_match(self, mode, state=None):
-        """Build our world for a new match and return its MatchConfig.
-        mode 'single': simulate locally. mode 'online': mirror the server, from its first `state`."""
-        self._queued_actions = []
-        if mode == 'single':
-            config = MatchConfig(local=True, my_id=1, is_host=False)
-            self.world = World(random.randrange(2 ** 31), with_npcs=config.with_npcs,
-                               settings=WorldSettings(derelicts=0))
-            self.world.setup_single_player(self.callsign)
-        elif mode == 'tutorial':
-            config = MatchConfig(local=True, my_id=1, is_host=False)
-            tutorial_settings = WorldSettings(size=3000, asteroids=0, drones=0, pirates=0, derelicts=0)
-            self.world = World(random.randrange(2 ** 31), with_npcs=False, settings=tutorial_settings)
-            self.world.setup_tutorial(f"NEWBIE: {self.callsign}")
-        elif mode == 'online':
-            config = MatchConfig(local=False, my_id=self.net.player_id, is_host=self.is_host)
-            self.world = World(state['seed'], with_npcs=config.with_npcs, settings=self.net.settings)
-            self.sync_world(state)
-            self.phase_joined = self.net.phase
-        else:
-            raise ValueError(f"unknown match mode: {mode}")
-        self.config = config
-        return config
 
     def step(self, command, dt):
         my_id = self.config.my_id
@@ -177,6 +78,7 @@ class Session:
         for _ in range(steps):
             actions, self._queued_actions = self._queued_actions, []
             self.world.step({my_id: {**command, 'actions': actions}}, step_dt)
+
             # No server here, so this world is the authority on how the match stands
             self.world.outcome = self.world.outcome_for(my_id)
             events += self.world.events
@@ -186,15 +88,86 @@ class Session:
                 break
         return events
 
-    def poll_start(self):
-        """True once the server has started a new match and we have started it from its first state."""
-        net = self.net
-        state = net.take_state()
+    def host(self):
+        try:
+            self.server = Server()
+        except OSError as error:
+            self.status = f"HOST FAULT: {str(error).upper()}"
+            return False
+        self.join('127.0.0.1')
+        return True
+
+    def join(self, ip):
+        self.net = NetClient(ip, callsign=self.callsign)
+        self.status = f"CONTACTING {ip} ..."
+
+    def leave(self, status=""):
+        if self.net:
+            self.net.close()
+        if self.server:
+            self.server.close()
+
+        self.net = self.server = self.world = self.config = None
+        self.status = status
+
+    def end_game(self):
+        self.world = self.config = None
+
+    def launch(self):
+        self.commit_callsign()
+        if self.server:
+            self.server.launch()
+
+    def change_setting(self, name):
+        if self.is_host and self.net:
+            self.net.set_settings(self.settings.cycled(name))
+
+    def set_callsign(self, text):
+        self.callsign = text.upper()
+
+    def commit_callsign(self):
+        if check_for_profanity(self.callsign):
+            self.callsign = random.choice(REPLACEMENTS)
+        self.callsign = clean_callsign(self.callsign)
+        if self.net:
+            self.net.callsign = self.callsign
+
+    def build_world_and_config(self, mode, state=None):
+        self._queued_actions = []
+        if mode == 'single':
+            config = MatchConfig(local=True, my_id=1, is_host=False)
+            self.world = World(random.randrange(2 ** 31), with_npcs=config.with_npcs, settings=WorldSettings(derelicts=0))
+            self.world.setup_single_player(self.callsign)
+        elif mode == 'tutorial':
+            config = MatchConfig(local=True, my_id=1, is_host=False)
+            tutorial_settings = WorldSettings(size=3000, asteroids=0, drones=0, pirates=0, derelicts=0)
+            self.world = World(random.randrange(2 ** 31), with_npcs=False, settings=tutorial_settings)
+            self.world.setup_tutorial(f"NEWBIE: {self.callsign}")
+        elif mode == 'online':
+            config = MatchConfig(local=False, my_id=self.net.player_id, is_host=self.is_host)
+            self.world = World(state['seed'], with_npcs=config.with_npcs, settings=self.net.settings)
+            self.sync_world(state)
+            self.phase_joined = self.net.phase
+        else:
+            raise ValueError(f"unknown match mode: {mode}")
+        self.config = config
+
+        return config
+
+    def is_match_started(self, state):
         # While our last game's end is still being reported, a 'started' state is the old match
-        if net.welcomed and state is not None and state['started'] and not net.match_over_pending:
-            self.start_match('online', state)
-            return True
-        return False
+        net = self.net
+
+        if not net.welcomed:
+            return False
+        if state is None:
+            return False
+        if not state['started']:
+            return False
+        if net.match_over_pending:
+            return False
+
+        return True
 
     def sync_world(self, state):
         """Bring our copy of the world up to date with what the server sent."""
@@ -209,3 +182,27 @@ class Session:
         self.world.remove_asteroids(net.take_dead_asteroids())
         if self.world.callsigns != net.roster:
             self.world.callsigns = dict(net.roster)
+
+    @property
+    def settings(self):
+        """The world parameters for the match being set up (the server's, once we are connected)."""
+        return self.net.settings if self.net else WorldSettings()
+
+    @property
+    def host_address(self):
+        """'LAN_IP:PORT' for other pilots to join, or None if we are not hosting."""
+        if not self.server:
+            return None
+        return f"{local_ip()}:{self.server.network.port}"
+
+    @property
+    def is_host(self):
+        if self.server is None:
+            return False
+        else:
+            return True
+
+    @property
+    def can_launch(self):
+        """We host and the server has enough pilots to start a match."""
+        return bool(self.server and self.server.can_launch)

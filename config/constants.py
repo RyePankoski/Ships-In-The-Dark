@@ -13,7 +13,7 @@ SPECTATE_MIN_ZOOM = 0.5  # the free camera can zoom out to half the flight windo
 # Ship handling
 # ---------------------------------------------------------------------------
 SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at its top-left, and collisions use its centre
-SHIP_THRUST = 50  # acceleration along the nose while thrusting
+SHIP_THRUST = 70  # acceleration along the nose while thrusting
 SHIP_MAX_SPEED = 180
 SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
 THROTTLED_SPEED = SHIP_MAX_SPEED/2
@@ -91,7 +91,7 @@ LASER_DWELL_TIME = 0.4
 # Countermeasures
 # ---------------------------------------------------------------------------
 HALF_WIDTH = 10  # jammer: degrees either side of `angle`
-JAMMING_RANGE = 2500  # jammer reach
+JAMMING_RANGE = 1500  # jammer reach
 JAMMING_VISIBILITY_FACTOR = 25
 SPRITE_RANDOM_OFFSET = 100
 

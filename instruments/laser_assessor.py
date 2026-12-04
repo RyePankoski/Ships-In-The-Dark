@@ -110,7 +110,7 @@ class LaserAssessor(Instrument):
                     cross_section = contact.radar_cross_section
 
                 if self.ship.jammed:
-                    cross_section /= 1.5
+                    cross_section /= 2
 
                 if (c_x - ray_x) ** 2 + (c_y - ray_y) ** 2 < cross_section ** 2:
                     target_type, distance = self.assess_target(c_x, c_y, contact, dt)

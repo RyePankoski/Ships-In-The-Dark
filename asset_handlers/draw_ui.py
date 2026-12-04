@@ -319,25 +319,29 @@ class DrawUI:
 
         btn_w, btn_h, btn_gap = px(360), px(50), px(12)
 
-        # Plain fields on black, like the mission log: no card, one left margin
+        # Plain fields on black, one left margin, with a green box around the text
         x0 = px(k.PLAIN_MARGIN)
         top = px(k.PLAIN_TOP)
         header_surf = small.render(header.upper(), True, theme.AMBER_DIM)
         self.screen.blit(header_surf, (x0, top))
+        text_area = header_surf.get_rect(topleft=(x0, top))
         rule_y = top + header_surf.get_height() + px(10)
         pygame.draw.line(self.screen, theme.AMBER_FAINT, (x0, rule_y), (w - x0, rule_y), px(1))
 
         y = rule_y + px(40)
         self.screen.blit(title_surf, title_surf.get_rect(topleft=(x0, y)))
+        text_area = text_area.union(title_surf.get_rect(topleft=(x0, y)))
         y += title_surf.get_height() + px(36)
         for surf in line_surfs:
             self.screen.blit(surf, surf.get_rect(topleft=(x0, y)))
+            text_area = text_area.union(surf.get_rect(topleft=(x0, y)))
             y += surf.get_height() + px(12)
         if lines and buttons:
             y += px(24)
         for label, key, action, *rest in buttons:
             enabled = rest[0] if rest else True
             rect = pygame.Rect(x0, y, btn_w, btn_h)
+            text_area = text_area.union(rect)
             self._button(rect, label, action, key=key, enabled=enabled, align="left",
                          font=ui_font(k.MENU_FONT_SIZE), key_font=ui_font(k.MENU_KEY_SIZE))
             y += btn_h + btn_gap
@@ -345,7 +349,8 @@ class DrawUI:
         # Bottom line: the last fault if there is one, else the input prompt
         if footer_surf is None:
             footer_surf = small.render(f"STATUS: AWAITING INPUT {blink_cursor()}", True, theme.AMBER_DIM)
-        self.screen.blit(footer_surf, footer_surf.get_rect(bottomleft=(x0, h - px(32))))
+        footer_rect = footer_surf.get_rect(bottomleft=(x0, h - px(32)))
+        self.screen.blit(footer_surf, footer_rect)
 
         self.buttons.end_frame()
 

@@ -229,8 +229,21 @@ class Server:
             slot.dead_known = max(slot.dead_known, int(message.get('dk', 0)))
 
     def add_player(self, address):
-        taken = {slot.player_id for slot in self.players.values()}
-        player_id = next(i for i in range(1, self.max_players + 1) if i not in taken)
+        # taken = {slot.player_id for slot in self.players.values()}
+
+        taken = []
+
+        for slot in self.players.values():
+            taken.append(slot.player_id)
+
+        player_id = None
+        for i in range(1, self.max_players + 1):
+            if i not in taken:
+                player_id = i
+
+        if player_id is None:
+            raise RuntimeError("Game is Full")
+
         slot = PlayerSlot(player_id)
         self.players[address] = slot
 

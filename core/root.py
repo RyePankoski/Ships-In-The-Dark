@@ -36,14 +36,17 @@ class Root:
             self.ergot(dt)
         elif self.splashing:
             self.splash(dt, events)
-        elif not self.client.run_client(dt, events):
-            return
+        else:
+            self.client.run_client(dt, events)
 
+        self.fps_counter(fps)
         crt.apply(self.screen)
 
+        pygame.display.flip()
+
+    def fps_counter(self, fps):
         label = fonts.font(20).render(f"{fps:.0f} FPS", True, (255, 255, 0), (0, 0, 0))
         self.screen.blit(label, (10, 10))
-        pygame.display.flip()
 
     def ergot(self, dt):
         self.ergot_timer += dt

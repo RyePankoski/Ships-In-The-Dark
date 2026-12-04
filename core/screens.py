@@ -24,9 +24,7 @@ class Screen:
                          CALLSIGN_MAX, self.typing_click)
         self.session.set_callsign(text)
 
-    def actions(self, events, keys):
-        """Actions chosen this frame: clicked buttons, plus key presses looked up in
-        `keys` ({pygame key: action})."""
+    def get_actions(self, events, keys):
         actions = self.draw_ui.buttons.clicked_actions(events)
         if actions:
             self.audio.play_sfx('keyboard_clack', force=True)
@@ -34,16 +32,6 @@ class Screen:
             if event.type == pygame.KEYDOWN and event.key in keys:
                 actions.append(keys[event.key])
         return actions
-
-    def console(self, events, keys, title, lines, buttons, header, footer="", accept=None):
-        """One console screen: the first action chosen this frame, or draw it and return None.
-        `accept(action)` can veto an action (e.g. connect with no address)."""
-        for action in self.actions(events, keys):
-            if accept is None or accept(action):
-                return action
-
-        self.draw_ui.draw_text_screen(title, lines, footer=footer, header=header, buttons=buttons)
-        return None
 
 
 class MenuScreen(Screen):
@@ -57,48 +45,38 @@ class MenuScreen(Screen):
                ("CHANGE CALLSIGN", "C", 'callsign'),
                ("QUIT", "Q", 'quit')]
 
-    def run(self, events, dt):
-        for action in self.actions(events, self.KEYS):
+    def run(self, events):
+        for action in self.get_actions(events, self.KEYS):
             return action
-        self.draw_ui.draw_main_menu("SHIPS IN THE DARK", self.session.callsign, self.BUTTONS,
-                                    footer=self.session.status)
+        self.draw_ui.draw_main_menu("SHIPS IN THE DARK", self.session.callsign, self.BUTTONS, footer=self.session.status)
         return None
 
 
 class CallsignScreen(Screen):
-    """Types the callsign. Returns 'done'."""
+    KEYS = {pygame.K_RETURN: 'done', pygame.K_ESCAPE: 'done'}
+    BUTTONS = [("CONFIRM", "ENTER", 'done')]
+    footer = "ERGOT SYSTEMS // CALLSIGN EDITOR"
 
-    def run(self, events, dt):
+    def run(self, events):
         self.edit_callsign(events)
-        action = self.console(
-            events,
-            keys={pygame.K_RETURN: 'done', pygame.K_ESCAPE: 'done'},
-            title="CALLSIGN",
-            lines=["ENTER PILOT DESIGNATION:", self.session.callsign + blink_cursor()],
-            buttons=[("CONFIRM", "ENTER", 'done')],
-            header="ERGOT SYSTEMS // CALLSIGN EDITOR")
-        return action
+        for action in self.get_actions(events, self.KEYS):
+            return action
+        self.draw_ui.draw_text_screen("CALLSIGN", ["ENTER PILOT DESIGNATION:", self.session.callsign + blink_cursor()], header="ERGOT SYSTEMS // CALLSIGN EDITOR")
+        return None
 
 
 class IpScreen(Screen):
     """Types the server address. Returns 'connect' (with a non-empty address) or 'back'."""
+    KEYS = {pygame.K_RETURN: 'connect', pygame.K_ESCAPE: 'back'}
+    BUTTONS = [("CONNECT", "ENTER", 'connect'), ("BACK", "ESC", 'back')]
+    ip_text = "127.0.0.1"
 
-    def __init__(self, session, draw_ui, audio):
-        super().__init__(session, draw_ui, audio)
-        self.ip_text = "127.0.0.1"
-
-    def run(self, events, dt):
-        self.ip_text = edit_text(events, self.ip_text, lambda c: c.isalnum() or c in '.-:', 60,
-                                 self.typing_click)
-        return self.console(
-            events,
-            keys={pygame.K_RETURN: 'connect', pygame.K_ESCAPE: 'back'},
-            title="JOIN GAME",
-            lines=["SERVER ADDRESS:", self.ip_text + blink_cursor()],
-            buttons=[("CONNECT", "ENTER", 'connect'),
-                     ("BACK", "ESC", 'back')],
-            header="ERGOT SYSTEMS // NET LINK CONNECT",
-            accept=lambda action: action != 'connect' or bool(self.ip_text.strip()))
+    def run(self, events):
+        self.ip_text = edit_text(events, self.ip_text, lambda c: c.isalnum() or c in '.-:', 60, self.typing_click)
+        for action in self.get_actions(events, self.KEYS):
+            return action
+        self.draw_ui.draw_text_screen("JOIN GAME", ["SERVER ADDRESS:", self.ip_text + blink_cursor()], header="ERGOT SYSTEMS // NET LINK CONNECT")
+        return None
 
     @property
     def address(self):
@@ -106,17 +84,19 @@ class IpScreen(Screen):
 
 
 class LobbyScreen(Screen):
-    def run(self, events, dt):
+    KEYS = {pygame.K_ESCAPE: 'cancel', pygame.K_RETURN: 'confirm', pygame.K_F5: 'launch', pygame.K_F6: 'settings', pygame.K_F7: 'team'}
+
+    def run(self, events):
         session = self.session
         net = session.net
         if net is None:  # no connection to wait on: we are not in a lobby
             return 'cancel'
+        if net.rejected:
+            return 'refused'
         if net.welcomed:
             self.edit_callsign(events)
 
-        for action in self.actions(events, {pygame.K_ESCAPE: 'cancel', pygame.K_RETURN: 'confirm',
-                                            pygame.K_F5: 'launch', pygame.K_F6: 'settings',
-                                            pygame.K_F7: 'team'}):
+        for action in self.get_actions(events, self.KEYS):
             if action == 'cancel':
                 return 'cancel'
             if action == 'confirm':
@@ -130,10 +110,9 @@ class LobbyScreen(Screen):
             if action == 'settings' and session.is_host:
                 return 'settings'
 
-        if net.rejected:
-            return 'refused'
-
-        if session.poll_start():
+        lobby_state = net.take_state()  # consumed once; only this line reads it for the start check
+        if session.is_match_started(lobby_state):
+            session.build_world_and_config('online', lobby_state)
             net.set_ready(False)  # the server clears everyone's ready at launch; so do we
             return 'started'
 
@@ -141,8 +120,7 @@ class LobbyScreen(Screen):
             lines = [session.status]
             if net.timed_out:
                 lines.append("NO CARRIER. CHECK ADDRESS / PORT FORWARD")
-            self.draw_ui.draw_text_screen("ESTABLISHING LINK", lines, buttons=[("CANCEL", "ESC", 'cancel')],
-                                          header="ERGOT SYSTEMS // SYS-LINK")
+            self.draw_ui.draw_text_screen("ESTABLISHING LINK", lines, buttons=[("CANCEL", "ESC", 'cancel')], header="ERGOT SYSTEMS // SYS-LINK")
             return None
 
         self._draw_lobby()
@@ -151,7 +129,7 @@ class LobbyScreen(Screen):
     def _draw_lobby(self):
         session = self.session
         net = session.net
-        # Our own light is read from the net client so it changes at once; the others come from the roster
+        # pid = player_id
         roster = [(pid, name, net.ready if pid == net.player_id else pid in net.ready_pids,
                    net.team if pid == net.player_id else net.teams.get(pid))
                   for pid, name in sorted(net.roster.items())]
@@ -160,7 +138,8 @@ class LobbyScreen(Screen):
         # The status block shows only its first two lines, so the ready line goes first
         status = ["YOU ARE READY" if net.ready else "YOU ARE NOT READY"]
         team_text = f"TEAM {net.team}" if net.team else "NO TEAM"
-        buttons = [("READY UP", None, 'ready', True, net.ready), (team_text, "F7", 'team')]
+        buttons: list[tuple] = [("READY UP", None, 'ready', True, net.ready), (team_text, "F7", 'team')]
+
         if session.is_host:
             ready = session.can_launch
             status.append(f"HOSTING ON {session.host_address}")
@@ -181,11 +160,11 @@ class WorldSettingsScreen(Screen):
     KEYS = {pygame.K_F1: 'size', pygame.K_F2: 'asteroids', pygame.K_F3: 'layout',
             pygame.K_F4: 'drones', pygame.K_F5: 'pirates', pygame.K_ESCAPE: 'back'}
 
-    def run(self, events, dt):
+    def run(self, events):
         session = self.session
         if not session.is_host:  # only the host sets the world; anyone else goes straight back
             return 'back'
-        for action in self.actions(events, self.KEYS):
+        for action in self.get_actions(events, self.KEYS):
             if action == 'back':
                 return 'back'
             session.change_setting(action)
@@ -197,7 +176,10 @@ class WorldSettingsScreen(Screen):
                         (f"ASTEROIDS     {s.asteroids}", "F2", 'asteroids'),
                         (f"ASTEROID LAYOUT   {LAYOUT_NAMES[s.layout]}", "F3", 'layout'),
                         (f"DRONES        {s.drones}", "F4", 'drones'),
-                        (f"PIRATES       {s.pirates}", "F5", 'pirates')],
+                        (f"PIRATES       {s.pirates}", "F5", 'pirates'),
+                        (f"DERELICTS     {s.derelicts}", "F6", 'derelicts')
+                        ],
+
             back=("BACK", "ESC", 'back'),
             notice_lines=["EVERY PILOT SEES THESE. THEY TAKE EFFECT FOR THE NEXT MATCH."])
         return None
@@ -209,10 +191,12 @@ class PlayScreen(Screen):
 
     def __init__(self, session, draw_ui, audio, scene, tutorial=None):
         super().__init__(session, draw_ui, audio)
+
+        # At the moment this just means main_scene.
         self.scene = scene
         self.tutorial = tutorial
 
-    def run(self, events, dt):
+    def run_play_screen(self, events, dt):
         session = self.session
         net = session.net
         scene = self.scene
@@ -227,8 +211,8 @@ class PlayScreen(Screen):
             state = net.take_state()
             if state is not None:
                 session.sync_world(state)
-        record_flights(session.world, dt)
 
+        record_flights(session.world, dt)
         command = scene.update(dt, events)
 
         # The scene decides where the pilot goes (game over screen, pause console, or spectate)
@@ -246,7 +230,6 @@ class PlayScreen(Screen):
             world_events += net.take_events()
         scene.handle_world_events(world_events)
 
-
         if net:
             net.send_command(scene.last_command)
 
@@ -254,6 +237,5 @@ class PlayScreen(Screen):
 
         if self.tutorial:
             self.tutorial.run_tutorial(events, dt)
-
 
         return None

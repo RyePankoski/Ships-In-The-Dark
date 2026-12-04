@@ -403,9 +403,6 @@ class World:
                     asteroid.alive = False
                     missile.exploded_on_type = type(asteroid)
 
-            if missile.exploded_on_type == Asteroid:
-                self.events.append(('missile_exploded', missile.pos_x, missile.pos_y, missile.exploded_on_type, missile.exploded_on_player))
-
             if not missile.alive:
                 if missile.reached_target:
                     if isinstance(missile.target, Ship):
