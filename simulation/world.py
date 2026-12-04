@@ -13,6 +13,7 @@ from objects.missile import Missile
 from objects.derelict import Derelict
 from objects.ship import Ship
 from simulation.contacts import Contacts
+from simulation.flight_record import FlightRecord
 from simulation.grid import Grid
 from simulation.settings import WorldSettings
 from ai.ai import AI
@@ -56,6 +57,11 @@ class World:
 
         # player_id -> callsign, for every pilot in this world
         self.callsigns = {}
+        # player_id -> FlightRecord, for every pilot who has flown here. Kept by player, not on
+        # the ship, so a pilot's history survives them leaving (remove_ship only drops the ship).
+        self.flight_records = {}
+        # net_ids of the missiles and decoys already put in a flight record (see core/replay.py)
+        self.launches_recorded = set()
 
         # Things that happened during the last step, for the client to react to
         # (sounds etc). Only meaningful when the world is stepped locally.
@@ -159,7 +165,7 @@ class World:
         elif kind == 'decoy':
             if ship.can_deploy_decoy():
                 ship.deploy_decoy()
-                decoy = Decoy(ship.rect.center[0], ship.rect.center[1], self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25))
+                decoy = Decoy(ship.rect.center[0], ship.rect.center[1], self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25), ship.player_id)
                 decoy.net_id = self.new_id()
                 self.decoys.append(decoy)
 
@@ -284,11 +290,17 @@ class World:
         return ship
 
     def fire_missile(self, ship, target):
-        ship.position_record.append({'type': 'missile_fired', 'pos': ship.rect.center})
         missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
         missile.net_id = self.new_id()
         self.missiles.append(missile)
         return missile
+
+    def flight_record_for(self, player_id):
+        """The flight record for this pilot, made the first time it is needed."""
+        if player_id not in self.flight_records:
+            callsign = self.callsigns.get(player_id, f"PILOT-{player_id}")
+            self.flight_records[player_id] = FlightRecord(callsign)
+        return self.flight_records[player_id]
 
     def remove_ship(self, player_id):
         """A player left: their ship and callsign go with them."""

@@ -1,24 +1,50 @@
 import math
 
-# Samples per second while playing. One sample is POSITION_RECORD_SECONDS of flight.
-PLAYBACK_SAMPLES_PER_SECOND = 2.0
+from config.constants import BLINK_JUMP_DISTANCE, POSITION_RECORD_SECONDS
+
+# Flight seconds per real second while playing: two samples a second, as before
+PLAYBACK_SPEED = 2 * POSITION_RECORD_SECONDS
 
 
-# Each entry in ship.position_record is a dict with a 'type' and a 'pos':
-#   {'type': 'pos', 'pos': (x, y)}          a sample of where the ship was
-#   {'type': 'blink_start', 'pos': (x, y)}  where the ship jumped from
-#   {'type': 'blink_end', 'pos': (x, y)}    where the ship landed
-#   {'type': 'missile_fired', 'pos': (x, y)} where the ship fired a missile (added in World.fire_missile)
+# A FlightRecord (world.flight_records) holds two lists, both in time order. 't' is in seconds
+# of world time, taken from world.time when the entry is made:
+#   positions: {'t', 'pos'}                    a sample of where the ship was
+#   actions:   {'t', 'type': 'blink', 'from', 'to'}  a jump, from its departure to its landing
+#              {'t', 'type': 'missile', 'pos'}        a missile fired (World.fire_missile)
+#              {'t', 'type': 'decoy', 'pos'}          a decoy launched (World.do_action)
 
+# A jump is any frame where the ship's centre moved farther than BLINK_JUMP_DISTANCE.
+# The charge flag is not used: a cancelled charge never moves the ship, and online the
+# jump only shows up in a snapshot, so the move is the one thing that is always true.
 def record_flights(world, dt):
+    record_launches(world)
     for ship in world.ships:
-        if ship.was_blinking and not ship.blinking:
-            # The jump happened between the last frame and this one, so the departure is last frame's centre
-            ship.position_record.append({'type': 'blink_start', 'pos': ship.last_center})
-            ship.position_record.append({'type': 'blink_end', 'pos': ship.rect.center})
-        ship.was_blinking = ship.blinking
-        ship.record_position(dt)
-        ship.last_center = ship.rect.center
+        record = world.flight_record_for(ship.player_id)
+        center = ship.rect.center
+        record.callsign = world.callsigns.get(ship.player_id, record.callsign)
+        if record.last_center is not None and math.dist(record.last_center, center) > BLINK_JUMP_DISTANCE:
+            record.actions.append({'t': world.time, 'type': 'blink', 'from': record.last_center, 'to': center})
+        record.sample(center, dt, world.time)
+        record.last_center = center
+
+
+# A missile or decoy goes in its owner's record the first frame it is seen, whether this world
+# launched it or a snapshot brought it. Ids are remembered so each launch is recorded once.
+def record_launches(world):
+    for missile in world.missiles:
+        if missile.net_id not in world.launches_recorded:
+            world.launches_recorded.add(missile.net_id)
+            world.flight_record_for(missile.owner).actions.append(
+                {'t': world.time, 'type': 'missile', 'pos': (missile.pos_x, missile.pos_y)})
+    for decoy in world.decoys:
+        if decoy.net_id not in world.launches_recorded:
+            world.launches_recorded.add(decoy.net_id)
+            world.flight_record_for(decoy.owner).actions.append(
+                {'t': world.time, 'type': 'decoy', 'pos': (decoy.pos_x, decoy.pos_y)})
+
+
+def _shifted(entries, start):
+    return [{**entry, 't': entry['t'] - start} for entry in entries]
 
 
 class ReplayState:
@@ -27,29 +53,34 @@ class ReplayState:
         self.derelicts = list(world.derelicts)
         self.width = world.width
         self.height = world.height
-        # Copies: the records are ours to show now, even if the world is replaced later
-        self.pilots = [(world.callsigns.get(ship.player_id, f"PILOT-{ship.player_id}"), list(ship.position_record))
-                       for ship in world.ships]
-        self.last_sample = max((len(path) for _, path in self.pilots), default=1) - 1
-        self.progress = 0.0
+        # Copies, with time counted from the first entry so the replay starts at 0 seconds
+        records = list(world.flight_records.values())
+        start = min((entry['t'] for record in records for entry in record.positions + record.actions), default=0.0)
+        self.pilots = [(record.callsign, _shifted(record.positions, start), _shifted(record.actions, start))
+                       for record in records]
+        self.end_time = max((entry['t'] for _, positions, actions in self.pilots for entry in positions + actions),
+                            default=0.0)
+        self.progress = 0.0  # seconds into the replay
         self.playing = False
 
     def update(self, dt):
         if not self.playing:
             return
-        self.progress = min(self.progress + dt * PLAYBACK_SAMPLES_PER_SECOND, self.last_sample)
-        if self.progress >= self.last_sample:
+        self.progress = min(self.progress + dt * PLAYBACK_SPEED, self.end_time)
+        if self.progress >= self.end_time:
             self.playing = False
 
     def play_pause(self):
-        if self.progress >= self.last_sample:
+        if self.progress >= self.end_time:
             self.progress = 0.0  # a finished replay starts again from the top
         self.playing = not self.playing
 
     def step_forward(self):
         self.playing = False
-        self.progress = min(math.floor(self.progress) + 1, self.last_sample)
+        index = math.floor(self.progress / POSITION_RECORD_SECONDS) + 1
+        self.progress = min(index * POSITION_RECORD_SECONDS, self.end_time)
 
     def step_back(self):
         self.playing = False
-        self.progress = max(math.ceil(self.progress) - 1, 0)
+        index = math.ceil(self.progress / POSITION_RECORD_SECONDS) - 1
+        self.progress = max(index * POSITION_RECORD_SECONDS, 0.0)

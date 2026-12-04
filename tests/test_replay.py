@@ -6,179 +6,240 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from asset_handlers.draw_ui import DrawUI
-from core.replay import ReplayState, record_flights
+from core.replay import PLAYBACK_SPEED, ReplayState, record_flights
+from simulation.flight_record import FlightRecord
 from simulation.snapshot import apply_snapshot, make_snapshot
-from config.constants import POSITION_RECORD_SECONDS
+from config.constants import BLINK_JUMP_DISTANCE, POSITION_RECORD_SECONDS
 from simulation.world import World, empty_command
 
 pygame.display.init()  # Ship reads the desktop size on construction
 
 
-def _pos(x, y):
-    return {'type': 'pos', 'pos': (x, y)}
+def _sample(t, x, y):
+    return {'t': t, 'pos': (x, y)}
 
 
-def _start(x, y):
-    return {'type': 'blink_start', 'pos': (x, y)}
+def _blink(t, frm, to):
+    return {'t': t, 'type': 'blink', 'from': frm, 'to': to}
 
 
-def _end(x, y):
-    return {'type': 'blink_end', 'pos': (x, y)}
+def _action(t, kind, x, y):
+    return {'t': t, 'type': kind, 'pos': (x, y)}
 
 
-def _world(paths):
-    ships = [SimpleNamespace(player_id=i, position_record=path, rect=SimpleNamespace(center=(0, 0)), last_center=(0, 0))
-             for i, path in enumerate(paths)]
-    callsigns = {i: f"PILOT-{i}" for i in range(len(paths))}
-    return SimpleNamespace(asteroids=[], derelicts=[], width=1000, height=1000, ships=ships, callsigns=callsigns)
+def _world(pilots):
+    """pilots: a list of (positions, actions), one per pilot."""
+    records = {}
+    for i, (positions, actions) in enumerate(pilots):
+        records[i] = FlightRecord(f"PILOT-{i}")
+        records[i].positions = positions
+        records[i].actions = actions
+    return SimpleNamespace(asteroids=[], derelicts=[], width=1000, height=1000, flight_records=records)
 
 
-def _types(record):
-    return [entry['type'] for entry in record]
+def _flying_world():
+    world = World(seed=1, with_npcs=False)
+    world.asteroids.clear()
+    world.spawn_ship(1, is_ai=False, x=500, y=500)
+    return world
 
 
-def test_last_sample_is_longest_path_minus_one():
-    replay = ReplayState(_world([[_pos(0, 0)] * 4, [_pos(0, 0)] * 9]))
-    assert replay.last_sample == 8
+def _types(entries):
+    return [entry['type'] for entry in entries]
+
+
+def _timeline(positions, actions=()):
+    return DrawUI._timeline(positions, list(actions))
+
+
+def test_end_time_is_the_last_entry():
+    replay = ReplayState(_world([([_sample(0, 0, 0), _sample(4, 9, 9)], [_action(7, 'missile', 1, 1)])]))
+    assert replay.end_time == 7
+
+
+def test_replay_starts_at_zero_seconds_whatever_the_world_clock_says():
+    replay = ReplayState(_world([([_sample(100, 0, 0), _sample(104, 9, 9)], [])]))
+    assert replay.pilots[0][1] == [_sample(0, 0, 0), _sample(4, 9, 9)]
+    assert replay.end_time == 4
 
 
 def test_replay_copies_the_records():
-    world = _world([[_pos(0, 0), _pos(10, 10)]])
+    world = _world([([_sample(0, 0, 0)], [])])
     replay = ReplayState(world)
-    world.ships[0].position_record.append(_pos(99, 99))
-    assert replay.pilots[0][1] == [_pos(0, 0), _pos(10, 10)]
+    world.flight_records[0].positions.append(_sample(9, 99, 99))
+    assert replay.pilots[0][1] == [_sample(0, 0, 0)]
 
 
-def test_step_forward_and_back_land_on_whole_samples():
-    replay = ReplayState(_world([[_pos(0, 0)] * 5]))
-    replay.progress = 1.4
+def test_update_moves_the_progress_by_flight_time():
+    replay = ReplayState(_world([([_sample(0, 0, 0), _sample(100, 1, 1)], [])]))
+    replay.play_pause()
+    replay.update(1.0)
+    assert replay.progress == PLAYBACK_SPEED
+
+
+def test_step_forward_and_back_land_on_sample_times():
+    replay = ReplayState(_world([([_sample(0, 0, 0), _sample(20, 1, 1)], [])]))
+    replay.progress = 3.0
     replay.step_forward()
-    assert replay.progress == 2
+    assert replay.progress == 2 * POSITION_RECORD_SECONDS
     replay.step_back()
-    assert replay.progress == 1
+    assert replay.progress == POSITION_RECORD_SECONDS
     replay.step_back()
     replay.step_back()
     assert replay.progress == 0
 
 
-def test_step_forward_stops_at_the_last_sample():
-    replay = ReplayState(_world([[_pos(0, 0)] * 3]))
+def test_step_forward_stops_at_the_end():
+    replay = ReplayState(_world([([_sample(0, 0, 0), _sample(5, 1, 1)], [])]))
     for _ in range(10):
         replay.step_forward()
-    assert replay.progress == replay.last_sample == 2
+    assert replay.progress == replay.end_time == 5
 
 
 def test_play_stops_at_the_end_and_play_again_restarts():
-    replay = ReplayState(_world([[_pos(0, 0)] * 3]))
+    replay = ReplayState(_world([([_sample(0, 0, 0), _sample(5, 1, 1)], [])]))
     replay.play_pause()
     replay.update(10.0)
-    assert replay.progress == replay.last_sample
+    assert replay.progress == replay.end_time
     assert replay.playing is False
     replay.play_pause()
     assert replay.progress == 0.0
     assert replay.playing is True
 
 
-def test_track_runs_interpolates_the_head_between_samples():
-    path = [_pos(0, 0), _pos(100, 0), _pos(100, 100)]
-    assert DrawUI._track_runs(path, 0.0) == ([[(0, 0)]], [])
-    assert DrawUI._track_runs(path, 1.5) == ([[(0, 0), (100, 0), (100, 50)]], [])
-    assert DrawUI._track_runs(path, 2.0) == ([[(0, 0), (100, 0), (100, 100)]], [])
+def test_head_is_interpolated_by_time():
+    timeline = _timeline([_sample(0, 0, 0), _sample(2, 100, 0), _sample(4, 100, 100)])
+    assert DrawUI._track_runs(timeline, 0.0) == ([[(0, 0)]], [])
+    assert DrawUI._track_runs(timeline, 1.0) == ([[(0, 0), (50, 0)]], [])
+    assert DrawUI._track_runs(timeline, 3.0) == ([[(0, 0), (100, 0), (100, 50)]], [])
+    assert DrawUI._track_runs(timeline, 4.0) == ([[(0, 0), (100, 0), (100, 100)]], [])
 
 
-def test_blink_splits_the_line_and_pairs_both_sides():
-    path = [_pos(0, 0), _pos(100, 0), _start(100, 0), _end(500, 500), _pos(600, 500)]
-    runs, gaps = DrawUI._track_runs(path, 4.0)
-    assert runs == [[(0, 0), (100, 0)], [(500, 500), (600, 500)]]
-    assert gaps == [((100, 0), (500, 500))]
+def test_an_action_does_not_change_the_line_or_its_speed():
+    positions = [_sample(0, 0, 0), _sample(2, 100, 0), _sample(4, 200, 0)]
+    plain = DrawUI._track_runs(_timeline(positions), 3.0)
+    with_missile = DrawUI._track_runs(_timeline(positions, [_action(2.5, 'missile', 110, 0)]), 3.0)
+    assert with_missile == plain == ([[(0, 0), (100, 0), (150, 0)]], [])
 
 
-def test_gap_waits_for_its_far_side_before_pairing():
-    path = [_pos(0, 0), _pos(100, 0), _start(100, 0), _end(500, 500)]
-    runs, gaps = DrawUI._track_runs(path, 2.0)
-    assert runs == [[(0, 0), (100, 0)]]
-    assert gaps == [((100, 0), None)]
+def test_jump_splits_the_line_and_pairs_both_sides():
+    timeline = _timeline([_sample(0, 0, 0), _sample(2, 100, 0), _sample(4, 600, 500)],
+                         [_blink(3, (120, 0), (500, 500))])
+    runs, gaps = DrawUI._track_runs(timeline, 4.0)
+    assert runs == [[(0, 0), (100, 0), (120, 0)], [(500, 500), (600, 500)]]
+    assert gaps == [((120, 0), (500, 500))]
 
 
-def test_no_gap_before_the_blink_is_reached():
-    path = [_pos(0, 0), _pos(100, 0), _start(100, 0), _end(500, 500)]
-    assert DrawUI._track_runs(path, 1.5) == ([[(0, 0), (100, 0)]], [])
+def test_head_runs_toward_the_departure_before_a_jump():
+    timeline = _timeline([_sample(0, 0, 0), _sample(2, 100, 0), _sample(4, 600, 500)],
+                         [_blink(3, (120, 0), (500, 500))])
+    runs, gaps = DrawUI._track_runs(timeline, 2.5)
+    assert runs == [[(0, 0), (100, 0), (110, 0)]]
+    assert gaps == []
 
 
-def test_no_interpolation_across_a_blink():
-    path = [_pos(0, 0), _start(0, 0), _end(500, 500)]
-    runs, gaps = DrawUI._track_runs(path, 1.5)
-    assert runs == [[(0, 0)]]
-    assert gaps == [((0, 0), None)]
+def test_gap_waits_for_its_landing_before_pairing():
+    timeline = _timeline([_sample(0, 0, 0), _sample(2, 100, 0)], [_blink(3, (120, 0), (500, 500))])
+    runs, gaps = DrawUI._track_runs(timeline, 3.0)
+    assert runs == [[(0, 0), (100, 0), (120, 0)], [(500, 500)]]
+    assert gaps == [((120, 0), (500, 500))]
 
 
-def test_record_flights_adds_one_start_and_one_end_when_the_charge_ends():
-    world = _world([[_pos(0, 0)]])
-    ship = world.ships[0]
-    ship.record_position = lambda dt: None
-    ship.was_blinking = False
-    ship.blinking = True
-    for _ in range(5):  # a blink takes several frames to charge
+def test_each_jump_gets_its_own_pair():
+    timeline = _timeline([_sample(0, 0, 0)],
+                         [_blink(1, (0, 0), (10, 10)), _blink(3, (20, 20), (30, 30))])
+    _, gaps = DrawUI._track_runs(timeline, 5.0)
+    assert gaps == [((0, 0), (10, 10)), ((20, 20), (30, 30))]
+
+
+def test_action_marks_appear_once_the_progress_reaches_them():
+    actions = [_action(2, 'missile', 50, 0), _action(4, 'decoy', 70, 0)]
+    assert DrawUI._action_marks(actions, 'missile', 1.0) == []
+    assert DrawUI._action_marks(actions, 'missile', 2.0) == [(50, 0)]
+    assert DrawUI._action_marks(actions, 'decoy', 3.0) == []
+    assert DrawUI._action_marks(actions, 'decoy', 4.0) == [(70, 0)]
+
+
+def test_track_runs_handles_empty_flight():
+    assert DrawUI._track_runs([], 3.0) == ([], [])
+
+
+def test_a_move_farther_than_the_jump_distance_is_recorded_as_a_blink():
+    world = _flying_world()
+    ship = world.get_ship(1)
+    world.time = 0.0
+    record_flights(world, 0.05)
+    departure = ship.rect.center
+    ship.pos_x += BLINK_JUMP_DISTANCE + 1
+    ship.update_rect()
+    world.time = 1.0
+    record_flights(world, 0.05)
+    assert world.flight_records[1].actions == [
+        {'t': 1.0, 'type': 'blink', 'from': departure, 'to': ship.rect.center}]
+
+
+def test_a_cancelled_charge_records_no_jump():
+    world = _flying_world()
+    ship = world.get_ship(1)
+    for _ in range(5):  # charging for a while...
+        ship.blinking = True
         record_flights(world, 0.05)
-    assert _types(ship.position_record) == ['pos']
-    ship.blinking = False
+    ship.blinking = False  # ...then cancelled: the ship never moved
     record_flights(world, 0.05)
-    record_flights(world, 0.05)
-    assert _types(ship.position_record) == ['pos', 'blink_start', 'blink_end']
+    assert world.flight_records[1].actions == []
 
 
-def test_blink_start_and_end_sit_either_side_of_the_jump():
-    # Same frame order as single player: record, then the scene sets the flag and the
-    # world applies the jump. Charge is 6 s (120 frames); samples come every 5 s.
+def test_history_survives_the_pilot_leaving():
+    world = _flying_world()
+    record_flights(world, 0.05)
+    world.remove_ship(1)
+    record_flights(world, 0.05)
+    assert world.get_ship(1) is None
+    assert len(world.flight_records[1].positions) == 1
+
+
+def test_jump_is_recorded_at_the_landing_with_its_departure():
     world = World(seed=1, with_npcs=False)
     world.asteroids.clear()
     world.spawn_ship(1, is_ai=False, x=500, y=500)
     ship = world.get_ship(1)
     for frame in range(240):
+        world.time = frame * 0.05
         record_flights(world, 0.05)
-        ship.blinking = frame < 120
         if frame == 120:
             ship.pos_x, ship.pos_y = 3000, 3000  # the jump, as do_action('blink') does it
             ship.update_rect()
-    record = ship.position_record
-    start = _types(record).index('blink_start')
-    assert record[start] == _start(600, 600)  # the centre it jumped from
-    assert record[start + 1] == _end(3100, 3100)  # the centre it landed on
+    blink = world.flight_records[1].actions[0]
+    assert blink['from'] == (600, 600)  # the centre it jumped from
+    assert blink['to'] == (3100, 3100)  # the centre it landed on
 
 
-def test_missile_events_stay_on_the_line_and_do_not_stall_the_head():
-    path = [_pos(0, 0), {'type': 'missile_fired', 'pos': (50, 0)}, _pos(100, 0)]
-    assert DrawUI._track_runs(path, 0.5) == ([[(0, 0), (25, 0)]], [])
-    assert DrawUI._track_runs(path, 1.0) == ([[(0, 0), (50, 0)]], [])
-    assert DrawUI._track_runs(path, 1.5) == ([[(0, 0), (50, 0), (75, 0)]], [])
-    assert DrawUI._track_runs(path, 2.0) == ([[(0, 0), (50, 0), (100, 0)]], [])
-
-
-def test_firing_a_missile_adds_a_missile_event_to_the_ship_record():
+def test_firing_a_missile_adds_a_missile_action():
     world = World(seed=1, with_npcs=False)
     world.asteroids.clear()
     world.spawn_ship(1, is_ai=False, x=500, y=500)
     world.spawn_ship(2, is_ai=False, x=900, y=900)
+    world.time = 3.0
+    world.fire_missile(world.get_ship(1), world.get_ship(2))
+    record_flights(world, 0.05)
+    assert world.flight_records[1].actions == [{'t': 3.0, 'type': 'missile', 'pos': (600, 600)}]
+
+
+def test_launching_a_decoy_adds_a_decoy_action():
+    world = _flying_world()
     ship = world.get_ship(1)
-    world.fire_missile(ship, world.get_ship(2))
-    assert ship.position_record[-1] == {'type': 'missile_fired', 'pos': (600, 600)}
+    world.time = 2.0
+    world.do_action(ship, {'type': 'decoy'})
+    record_flights(world, 0.05)
+    assert world.flight_records[1].actions == [{'t': 2.0, 'type': 'decoy', 'pos': (600, 600)}]
 
 
-def test_missile_marks_appear_once_the_progress_reaches_them():
-    path = [_pos(0, 0), {'type': 'missile_fired', 'pos': (50, 0)}, _pos(100, 0)]
-    assert DrawUI._missile_marks(path, 0.0) == []
-    assert DrawUI._missile_marks(path, 1.0) == [(50, 0)]
-    assert DrawUI._missile_marks(path, 2.0) == [(50, 0)]
-
-
-def test_track_runs_handles_empty_path():
-    assert DrawUI._track_runs([], 3.0) == ([], [])
-
-
-def test_each_blink_gets_its_own_pair():
-    path = [_pos(0, 0), _start(0, 0), _end(10, 10), _pos(20, 20), _start(20, 20), _end(30, 30)]
-    _, gaps = DrawUI._track_runs(path, 5.0)
-    assert gaps == [((0, 0), (10, 10)), ((20, 20), (30, 30))]
+def test_a_launch_is_recorded_once():
+    world = _flying_world()
+    world.do_action(world.get_ship(1), {'type': 'decoy'})
+    record_flights(world, 0.05)
+    record_flights(world, 0.05)
+    assert _types(world.flight_records[1].actions) == ['decoy']
 
 
 def test_client_builds_flight_record_from_snapshots():
@@ -191,12 +252,35 @@ def test_client_builds_flight_record_from_snapshots():
     for _ in range(int(35 / 0.05)):  # 35 seconds at 20 frames a second
         server.step({1: empty_command()}, 0.05)
         apply_snapshot(client, make_snapshot(server), age=0.0)
+        client.time = server.time  # sync_world does this in the game
         record_flights(client, 0.05)
 
-    samples = len(client.get_ship(1).position_record)
+    samples = len(client.flight_records[1].positions)
     assert 35 // POSITION_RECORD_SECONDS <= samples <= 35 // POSITION_RECORD_SECONDS + 3
-    assert len(server.get_ship(1).position_record) == 1  # the server no longer samples in run_ship
-    assert ReplayState(client).last_sample >= 3
+    assert not server.flight_records  # the server doesn't sample flights
+    assert ReplayState(client).end_time >= 30
+
+
+def test_client_sees_a_missile_and_a_decoy_from_the_snapshot():
+    server = World(seed=1, with_npcs=False)
+    server.asteroids.clear()
+    server.spawn_ship(1, is_ai=False, x=500, y=500)
+    server.spawn_ship(2, is_ai=False, x=900, y=900)
+    client = World(seed=1, with_npcs=False)
+    client.asteroids.clear()
+
+    for frame in range(10):
+        if frame == 3:
+            server.fire_missile(server.get_ship(1), server.get_ship(2))
+            server.do_action(server.get_ship(1), {'type': 'decoy'})
+        server.step({1: empty_command(), 2: empty_command()}, 0.05)
+        apply_snapshot(client, make_snapshot(server), age=0.0)
+        client.time = server.time  # sync_world does this in the game
+        record_flights(client, 0.05)
+
+    actions = client.flight_records[1].actions
+    assert _types(actions) == ['missile', 'decoy']
+    assert all(action['pos'] is not None for action in actions)
 
 
 def test_client_sees_a_blink_from_the_snapshot():
@@ -207,9 +291,12 @@ def test_client_sees_a_blink_from_the_snapshot():
     client.asteroids.clear()
 
     for frame in range(60):
-        server.get_ship(1).blinking = 10 <= frame < 40  # charging for 30 frames
+        if frame == 40:
+            server_ship = server.get_ship(1)
+            server_ship.pos_x, server_ship.pos_y = 2000, 2000  # the server jumps; the client only sees the snapshot
+            server_ship.update_rect()
         server.step({1: empty_command()}, 0.05)
         apply_snapshot(client, make_snapshot(server), age=0.0)
         record_flights(client, 0.05)
 
-    assert _types(client.get_ship(1).position_record).count('blink_start') == 1
+    assert _types(client.flight_records[1].actions).count('blink') == 1

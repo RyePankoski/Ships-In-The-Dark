@@ -20,7 +20,6 @@ class Ship(DirectionSteered):
         self.player_id = player_id
         self.alive = True
         self.wreckage_alive = True
-        self.was_blinking = False
         self.getting_token = False
 
         # Positional and movement
@@ -89,7 +88,6 @@ class Ship(DirectionSteered):
         self.damage_cooldown = 0.2
         self.called_print = 0
 
-        self.record_position_timer = Timer()
         self.shrink_timer = Timer()
         self.shrink = 0
 
@@ -100,9 +98,6 @@ class Ship(DirectionSteered):
         self.catastrophic_warning = False  # that missile is close enough to be dangerous
         self.jammed = False
         self.took_damage = False
-
-        self.position_record = [{'type': 'pos', 'pos': self.rect.center}]
-        self.last_center = self.rect.center
 
         self.in_interference_zone = False
 
@@ -145,13 +140,6 @@ class Ship(DirectionSteered):
 
         if not self.thrusting:
             self.dampen(dt)
-
-    def record_position(self, dt):
-        if not self.record_position_timer.is_running():
-            self.record_position_timer.start(POSITION_RECORD_SECONDS)
-            self.position_record.append({'type': 'pos', 'pos': self.rect.center})
-        else:
-            self.record_position_timer.update(dt)
 
     def calculate_visibility(self):
         self.visibility = map_to_range_log(self.cloaking_value, 0, 5, 255, 35, 0.08)

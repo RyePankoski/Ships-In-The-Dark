@@ -15,7 +15,7 @@ from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
 from config.constants import (BLINK_FUEL_THRESHOLD, GRID_SIZE, LASER_RANGE,
-                              POSITION_RECORD_SECONDS, SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_CHAFF, TOTAL_DECOYS,
+                              SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_CHAFF, TOTAL_DECOYS,
                               TOTAL_MISSILES, VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
@@ -1995,46 +1995,6 @@ class DrawUI:
         pygame.draw.circle(self.screen, k.JAMMER_CONE_COLOR, outline[0], px(4), px(1))
         self.screen.set_clip(old_clip)
 
-    # The deep field scan octagon around the ship, fitted inside the flight window.
-    # Side i faces 45 * i degrees (screen angles, 0 = right, 90 = down). Only the sides in
-    # lit_sides are drawn; an empty set draws nothing.
-    def draw_dfs_octagon(self, centre, lit_sides, show=True):
-        if not show or not lit_sides:
-            return
-        viewport = self._viewport_rect()
-        cx, cy = centre
-        room = min(cx - viewport.left, viewport.right - cx, cy - viewport.top, viewport.bottom - cy)
-        radius = (room - px(k.DFS_OCTAGON_MARGIN)) / math.cos(math.radians(22.5))
-        # Corner j sits at 22.5 + 45 * j degrees, so side i runs from corner i - 1 to corner i
-        corners = [(cx + radius * math.cos(math.radians(22.5 + 45 * j)),
-                    cy + radius * math.sin(math.radians(22.5 + 45 * j))) for j in range(8)]
-        # Each lit side becomes an empty rectangle lying along that edge, centred on it.
-        # Drawn on a transparent layer first so the outline alpha applies (the screen has none).
-        layer = pygame.Surface(viewport.size, pygame.SRCALPHA)
-        outline_colour = (*k.DFS_OCTAGON_COLOR, k.DFS_OCTAGON_ALPHA)
-        half_thick = px(k.DFS_OCTAGON_THICKNESS) / 2
-        gap = px(k.DFS_OCTAGON_GAP)
-        for side in lit_sides:
-            a = corners[(side - 1) % 8]
-            b = corners[side]
-            edge_len = math.hypot(b[0] - a[0], b[1] - a[1])
-            ux, uy = (b[0] - a[0]) / edge_len, (b[1] - a[1]) / edge_len
-            nx, ny = -uy, ux  # across the edge
-            half_len = edge_len / 2 - gap
-            mid_x, mid_y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-            corner_points = [
-                (mid_x + ux * half_len + nx * half_thick, mid_y + uy * half_len + ny * half_thick),
-                (mid_x - ux * half_len + nx * half_thick, mid_y - uy * half_len + ny * half_thick),
-                (mid_x - ux * half_len - nx * half_thick, mid_y - uy * half_len - ny * half_thick),
-                (mid_x + ux * half_len - nx * half_thick, mid_y + uy * half_len - ny * half_thick),
-            ]
-            local_points = [(x - viewport.left, y - viewport.top) for x, y in corner_points]
-            pygame.draw.polygon(layer, outline_colour, local_points, px(k.DFS_OCTAGON_WIDTH))
-        old_clip = self.screen.get_clip()
-        self.screen.set_clip(viewport)
-        self.screen.blit(layer, viewport.topleft)
-        self.screen.set_clip(old_clip)
-
     # The laser beam, drawn in the flight window and as a line on the radar.
     def draw_laser(self, laser, laser_endpoint, camera_x, camera_y, active, show=True):
         if not show or not active:
@@ -2566,7 +2526,7 @@ class DrawUI:
     # pilots: [(callsign, [(x, y), ...]), ...]. The control buttons are registered here
     # with replay_* actions, which MainScene routes. options: (action, label, key) for the
     # leave buttons (BACK TO LOBBY, BACK TO MENU) that sit on the same row.
-    def draw_replay_map(self, asteroids, derelicts, pilots, world_width, world_height, progress, playing, last_sample, headline, options, show=True):
+    def draw_replay_map(self, asteroids, derelicts, pilots, world_width, world_height, progress, playing, end_time, headline, options, show=True):
         if not show:
             return
         w, h = self.screen.get_size()
@@ -2576,7 +2536,7 @@ class DrawUI:
         body = ui_font(k.MENU_FONT_SIZE)
 
         self.screen.blit(head.render(f"ERGOT SYSTEMS // FLIGHT REPLAY // {headline}", True, theme.AMBER_DIM), (x0, top))
-        elapsed = int(progress * POSITION_RECORD_SECONDS)
+        elapsed = int(progress)
         clock = head.render(f"T+ {elapsed // 60:02d}:{elapsed % 60:02d}", True, theme.AMBER_BRIGHT)
         self.screen.blit(clock, clock.get_rect(topright=(w - x0, top)))
         rule_y = top + head.get_height() + px(10)
@@ -2585,7 +2545,7 @@ class DrawUI:
         # Legend: one line per pilot, in the colour of its path
         legend_w = px(260)
         y = rule_y + px(24)
-        for i, (callsign, _) in enumerate(pilots):
+        for i, (callsign, _, _) in enumerate(pilots):
             color = k.REPLAY_PILOT_COLORS[i % len(k.REPLAY_PILOT_COLORS)]
             mid = y + body.get_height() // 2
             pygame.draw.line(self.screen, color, (x0, mid), (x0 + px(24), mid), px(3))
@@ -2621,9 +2581,9 @@ class DrawUI:
             centre = to_screen(derelict.pos_x, derelict.pos_y)
             self.screen.blit(sprite, sprite.get_rect(center=(int(centre[0]), int(centre[1]))))
 
-        for i, (_, path) in enumerate(pilots):
+        for i, (_, positions, actions) in enumerate(pilots):
             color = k.REPLAY_PILOT_COLORS[i % len(k.REPLAY_PILOT_COLORS)]
-            runs, gaps = self._track_runs(path, progress)
+            runs, gaps = self._track_runs(self._timeline(positions, actions), progress)
             for run in runs:
                 points = [to_screen(x, y) for x, y in run]
                 if len(points) >= 2:
@@ -2633,9 +2593,10 @@ class DrawUI:
                 if after is not None:
                     self._draw_blink_mark(to_screen(*after), color)
                     self._draw_dashed_line(to_screen(*before), to_screen(*after), color)
-            for point in self._missile_marks(path, progress):
-                mark_x, mark_y = to_screen(*point)
-                pygame.draw.circle(self.screen, color, (int(mark_x), int(mark_y)), px(6), px(1))
+            for point in self._action_marks(actions, 'missile', progress):
+                self._draw_missile_mark(to_screen(*point))
+            for point in self._action_marks(actions, 'decoy', progress):
+                self._draw_decoy_mark(to_screen(*point))
             if runs and runs[-1]:
                 head_x, head_y = to_screen(*runs[-1][-1])
                 pygame.draw.circle(self.screen, color, (int(head_x), int(head_y)), px(4))
@@ -2646,55 +2607,73 @@ class DrawUI:
         # Controls under the map. Each is greyed out when it would do nothing.
         specs = [
             (1, "BACK", 'replay_back', dict(key="LEFT", enabled=progress > 0)),
-            (1, "PAUSE" if playing else "PLAY", 'replay_play', dict(key="SPACE", enabled=last_sample > 0)),
-            (1, "STEP", 'replay_forward', dict(key="RIGHT", enabled=progress < last_sample)),
+            (1, "PAUSE" if playing else "PLAY", 'replay_play', dict(key="SPACE", enabled=end_time > 0)),
+            (1, "STEP", 'replay_forward', dict(key="RIGHT", enabled=progress < end_time)),
         ]
         specs += [(1, label, action, dict(key=key)) for action, label, key in options]
         self._button_row(pygame.Rect(map_rect.left, map_rect.bottom + px(20), map_rect.width, px(40)), specs)
 
-    # A recorded path up to `progress` samples, as (runs, gaps).
-    #
-    # runs: lists of points to join with lines. A blink ends a run, so nothing is
-    # drawn across it. The last point of the final run is interpolated between the two
-    # samples the progress falls between (never across a blink).
-    # gaps: one (before, after) pair per blink. before is the last point before the jump,
-    # after the first point past it. after is None until the progress reaches it.
+    # One pilot's flight as events in time order: ('pos', t, point) for a sample, and for a
+    # jump ('from', t, point) then ('to', t, point). Both halves of a jump share one time,
+    # and the sort is stable, so 'from' stays before 'to'.
     @staticmethod
-    def _track_runs(path, progress):
-        if not path:
-            return [], []
-        whole = min(int(progress), len(path) - 1)
+    def _timeline(positions, actions):
+        events = [('pos', entry['t'], entry['pos']) for entry in positions]
+        for action in actions:
+            if action['type'] == 'blink':
+                events.append(('from', action['t'], action['from']))
+                events.append(('to', action['t'], action['to']))
+        events.sort(key=lambda event: event[1])
+        return events
+
+    # A flight up to `progress` seconds, as (runs, gaps), from _timeline.
+    #
+    # runs: lists of points to join with lines. A jump ends a run, so nothing is drawn across it.
+    # The head is interpolated by time between the last event reached and the next one. A jump
+    # has no time between its 'from' and 'to', so nothing is interpolated across it.
+    # gaps: one (before, after) pair per jump. before is its departure point, after its landing.
+    # after is None until the progress reaches the landing.
+    @staticmethod
+    def _track_runs(timeline, progress):
+        reached = [event for event in timeline if event[1] <= progress]
         runs, gaps = [], []
         run = []
-        for entry in path[:whole + 1]:
-            if entry['type'] == 'blink_start':
-                if run:
-                    runs.append(run)
+        for kind, _, point in reached:
+            if kind == 'from':
+                run.append(point)
+                runs.append(run)
                 run = []
-                gaps.append((entry['pos'], None))
-            elif entry['type'] == 'blink_end':
+                gaps.append((point, None))
+            elif kind == 'to':
                 before, _ = gaps[-1]
-                gaps[-1] = (before, entry['pos'])
-                run = [entry['pos']]
+                gaps[-1] = (before, point)
+                run = [point]
             else:
-                run.append(entry['pos'])
+                run.append(point)
 
-        fraction = progress - whole
-        ahead = path[whole + 1] if whole + 1 < len(path) else None
-        if fraction > 0 and run and ahead is not None and ahead['type'] != 'blink_start' and ahead['type'] != 'blink_end':
-            (x0, y0), (x1, y1) = path[whole]['pos'], ahead['pos']
+        ahead = next((event for event in timeline if event[1] > progress), None)
+        if reached and run and ahead is not None and progress > reached[-1][1]:
+            _, t0, (x0, y0) = reached[-1]
+            _, t1, (x1, y1) = ahead
+            fraction = (progress - t0) / (t1 - t0)
             run.append((x0 + (x1 - x0) * fraction, y0 + (y1 - y0) * fraction))
         if run:
             runs.append(run)
         return runs, gaps
 
-    # Where the ship fired a missile, for the entries the progress has reached.
+    # Where actions of one kind ('missile', 'decoy') happened by `progress` seconds.
     @staticmethod
-    def _missile_marks(path, progress):
-        if not path:
-            return []
-        whole = min(int(progress), len(path) - 1)
-        return [entry['pos'] for entry in path[:whole + 1] if entry['type'] == 'missile_fired']
+    def _action_marks(actions, kind, progress):
+        return [action['pos'] for action in actions if action['type'] == kind and action['t'] <= progress]
+
+    # Missiles are red triangles
+    def _draw_missile_mark(self, centre, size=6):
+        cx, cy, s = int(centre[0]), int(centre[1]), px(size)
+        pygame.draw.polygon(self.screen, k.REPLAY_MISSILE_COLOR, [(cx, cy - s), (cx + s, cy + s), (cx - s, cy + s)])
+
+    # Decoys are purple circles
+    def _draw_decoy_mark(self, centre, size=5):
+        pygame.draw.circle(self.screen, k.REPLAY_DECOY_COLOR, (int(centre[0]), int(centre[1])), px(size))
 
     def _draw_blink_mark(self, centre, color, size=5):
         cx, cy = int(centre[0]), int(centre[1])

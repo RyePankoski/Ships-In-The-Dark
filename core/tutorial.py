@@ -97,7 +97,8 @@ class Tutorial:
                 x += x
                 y += m
 
-                decoy = Decoy(self.main_scene.player_ship.rect.center[0], self.main_scene.player_ship.rect.center[1], 1, 0, 20)
+                decoy = Decoy(self.main_scene.player_ship.rect.center[0], self.main_scene.player_ship.rect.center[1], 1, 0, 20,
+                              self.main_scene.player_ship.player_id)
                 decoy.net_id = self.main_scene.world.new_id()
                 self.main_scene.world.decoys.append(decoy)
 

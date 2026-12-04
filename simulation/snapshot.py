@@ -44,7 +44,7 @@ MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),
     ('fuel', 1), ('owner', INT), ('alive', BOOL),
 )
-DECOY_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1))
+DECOY_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('owner', INT))
 CHAFF_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('lifetime', 1))
 
 # Drones and pirates are sent as positions only: they are slow, and the client just places them
@@ -94,7 +94,7 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
 
     decoys = [_unpack(row, DECOY_FIELDS) for row in snapshot['decoys']]
     _sync_list(world.decoys, decoys, DECOY_FIELDS,
-               lambda d: Decoy(d['pos_x'], d['pos_y'], d['dir_x'], d['dir_y'], d['speed']),
+               lambda d: Decoy(d['pos_x'], d['pos_y'], d['dir_x'], d['dir_y'], d['speed'], d['owner']),
                age=age)
 
     missiles = [_unpack(row, MISSILE_FIELDS) for row in snapshot['missiles']]

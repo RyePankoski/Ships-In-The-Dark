@@ -27,6 +27,8 @@ DONE:
 ~~— Hide the cmd prompt when the game is running~~
 ~~— The replay auto starts, and autoplay. Basically, make the replay screen, the post-game screen.~~
 ~~— Make the hitbox for the laser scale with distance up to 100, down to a true scale.~~
+~~— Make the dfs scanner also an octagon around the ship in the ship window. Rather large.~~
+
 
 
 IN PROGRESS:
@@ -34,7 +36,6 @@ IN PROGRESS:
 
 EASY:
 — Make the game use an asset folder that lives next to the exe.
-— Make the dfs scanner also an octagon around the ship in the ship window. Rather large.
 — Make the translation absolute, not relative
 — Brake does not work in mp.
 — Interference range is too large

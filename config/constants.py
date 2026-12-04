@@ -40,6 +40,9 @@ FUEL_RATE = 20/45
 # ---------------------------------------------------------------------------
 # How often each ship records its position for the after-action replay
 POSITION_RECORD_SECONDS = 2
+# A ship that moves farther than this between two frames has blinked. Same size as SNAP_DISTANCE,
+# the gap the netcode treats as a teleport; SHIP_MAX_SPEED moves far less than this in a frame.
+BLINK_JUMP_DISTANCE = 400
 
 # ---------------------------------------------------------------------------
 # Power draw

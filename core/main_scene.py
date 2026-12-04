@@ -505,7 +505,7 @@ class MainScene:
         replay = self.replay
         self.draw_ui.buttons.begin_frame()
         self.draw_ui.draw_replay_map(replay.asteroids, replay.derelicts, replay.pilots, replay.width, replay.height,
-                                     replay.progress, replay.playing, replay.last_sample,
+                                     replay.progress, replay.playing, replay.end_time,
                                      self.end_message[0], self.end_options())
         self.draw_ui.buttons.end_frame()
 
