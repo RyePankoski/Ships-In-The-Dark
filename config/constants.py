@@ -99,11 +99,14 @@ ARRIVAL_SECONDS = 2
 # ---------------------------------------------------------------------------
 # Weapons: missiles
 # ---------------------------------------------------------------------------
-MISSILE_THRUST = 300
-MISSILE_MAX_SPEED = 800
-MISSILE_FUEL = 15
-MISSILE_FUEL_USE_RATE = 3
+MISSILE_THRUST = 500
+MISSILE_MAX_SPEED = 1000
+MISSILE_FUEL = 20
+MISSILE_FUEL_USE_RATE = 5
 TOTAL_MISSILES = 10
+
+# seconds of fuel = missile_fuel/missile_fuel_use_rate
+#
 
 # Missile obstacle avoidance (single-feeler steering)
 MISSILE_FEELER_LENGTH = 200  # how far ahead the missile looks for rocks
@@ -111,6 +114,7 @@ MISSILE_FEELER_STEP = 25  # sample spacing; keep < GRID_SIZE so no cell is skipp
 MISSILE_AVOID_CLEARANCE = 250  # berth given to a rock; tune to visible missile size
 MISSILE_AVOID_WEIGHT = 1.0  # 1.0 = up to ~45 deg deflection from straight-at-target
 MISSILE_AVOID_SMOOTH = 0.15  # 0.1 = heavy smoothing (gliding), 0.4 = snappier
+MISSILE_TURN_RATE = 120  # max heading change in degrees per second
 
 # ---------------------------------------------------------------------------
 # Weapons: bullets

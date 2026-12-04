@@ -19,7 +19,7 @@ class Root:
         self.audio = AudioManager()
         self.client = Client(self.screen, self.draw, self.audio, self.binds)
         self.splashing = False
-        self.ergot_eye = False
+        self.ergot_eye = True
         self.ergot_timer = 0
         self.splash_screen_timer = 0
         self.crt_frame = 2

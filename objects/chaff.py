@@ -5,9 +5,9 @@ from objects.base import WorldObject
 from config.constants import CHAFF_LIFETIME
 
 PUFF_DOTS = 12
-PUFF_MIN_SPEED = 40   # world units per second each dot is thrown outward
+PUFF_MIN_SPEED = 40  # world units per second each dot is thrown outward
 PUFF_MAX_SPEED = 90
-PUFF_DAMPING = 1.0    # how fast the dots slow down: they travel about speed / damping in total
+PUFF_DAMPING = 1.0  # how fast the dots slow down: they travel about speed / damping in total
 
 
 class Chaff(WorldObject):
@@ -39,8 +39,6 @@ class Chaff(WorldObject):
         pass
 
     def run_chaff(self, dt):
-
-
         # Chaff will look cooler if it ballons out behind the player.
         drag = 0.95
         self.pos_x += (self.vel_x * dt) * drag

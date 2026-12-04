@@ -365,6 +365,20 @@ class World:
             # We pass asteroids here for guidance, not targeting/removal.
             missile.run(dt, self.asteroids)
 
+            if missile.target is not None and squared_distance(missile.target.center, missile.center) < 50 ** 2:
+                missile.alive = False
+                missile.reached_target = True
+
+                if hasattr(missile.target, 'alive'):
+                    print(type(missile.target), missile.target.alive)
+
+                    if isinstance(missile.target, Ship):
+                        missile.target.health -= 90
+                    else:
+                        missile.target.alive = False
+
+                    missile.exploded_on_type = type(missile.target)
+
             if missile.pos_x > self.width or missile.pos_y > self.height:
                 missile.alive = False
             if missile.pos_x < 0 or missile.pos_y < 0:

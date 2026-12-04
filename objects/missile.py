@@ -6,6 +6,7 @@ from config.constants import *
 from objects.base import WorldObject
 from objects.ship import Ship
 from simulation.settings import WorldSettings
+from utility.geometry import squared_distance
 
 
 class Missile(WorldObject):
@@ -35,92 +36,47 @@ class Missile(WorldObject):
         self.avoid_x = 0.0
         self.avoid_y = 0.0
 
+        self.fuse_timer = 0
+
     def run(self, dt, asteroids, authoritative=True):
-        """authoritative=False is a client guessing between snapshots: it flies the
-        same way but never decides a hit (the server does, and tells us)."""
+        # authoritative=False is a client guessing between snapshots: it flies the
+        # same way but never decides a hit (the server does, and tells us)
+        self.move(dt)
+        if authoritative:
+            self.collide(asteroids)
 
         if self.fuel > 0:
             self.propel(dt)
 
-        if self.target is not None:
-            self.steer(asteroids, authoritative)
+        if self.target is not None and self.fuel > 0:
+            self.steer()
+        else:
+            self.fuse(dt)
 
-        self.move(dt)
+    def fuse(self, dt):
+        self.fuse_timer += dt
 
-    def steer(self, asteroids, authoritative=True):
+        if self.fuse_timer > 10:
+            self.alive = False
 
+    def steer(self):
         target_x, target_y = self.target.center
         dx = target_x - self.pos_x
         dy = target_y - self.pos_y
 
         distance = math.hypot(dx, dy)
 
-        if distance < 50:
-            if not authoritative:
-                return
-            self.alive = False
-            self.reached_target = True
-
-            if hasattr(self.target, 'alive'):
-                print(type(self.target), self.target.alive)
-
-                if isinstance(self.target, Ship):
-                    self.target.health -= 90
-                else:
-                    self.target.alive = False
-
-                self.exploded_on_type = type(self.target)
-            return
-
         # Seek: unit vector straight at the target
         tx, ty = dx / distance, dy / distance
+        d = math.hypot(tx, ty) or 1.0
 
-        # Avoid: raw feeler push this frame (0,0 if path is clear)
-        target_ax, target_ay = self._avoidance(tx, ty, asteroids)
+        self.vel_x = (tx / d) * self.speed
+        self.vel_y = (ty / d) * self.speed
 
-        # Ease the stored avoid vector toward the raw push. This is what turns a
-        # snappy on/off swerve into a smooth glide, and also damps the side-flip
-        # oscillation when a rock sits near dead-center.
-        self.avoid_x += (target_ax - self.avoid_x) * MISSILE_AVOID_SMOOTH
-        self.avoid_y += (target_ay - self.avoid_y) * MISSILE_AVOID_SMOOTH
-
-        # Blend seek + smoothed avoid, renormalize, scale by speed.
-        desired_x = tx + self.avoid_x
-        desired_y = ty + self.avoid_y
-        d = math.hypot(desired_x, desired_y) or 1.0
-
-        self.vel_x = (desired_x / d) * self.speed
-        self.vel_y = (desired_y / d) * self.speed
-
-
-
-    def _avoidance(self, tx, ty, asteroids):
-
-        if isinstance(self.target, Asteroid):
-            return 0.0, 0.0
-
-        """One feeler marched ahead along the seek direction. On the first rock,
-        return a perpendicular push away from it, strength scaled by nearness.
-        Returns (0.0, 0.0) if the path ahead is clear."""
-        travelled = 0.0
-        fx, fy = self.pos_x, self.pos_y
-
-        while travelled < MISSILE_FEELER_LENGTH:
-            travelled += MISSILE_FEELER_STEP
-            fx += tx * MISSILE_FEELER_STEP
-            fy += ty * MISSILE_FEELER_STEP
-            for rock in asteroids.near(fx, fy):
-                rx, ry = rock.pos_x - fx, rock.pos_y - fy
-                if rx * rx + ry * ry < (rock.size + MISSILE_AVOID_CLEARANCE) ** 2:
-                    cross = tx * ry - ty * rx  # which side is the rock on?
-                    if cross > 0:
-                        px, py = ty, -tx  # rock left  -> push right
-                    else:
-                        px, py = -ty, tx  # rock right -> push left
-                    strength = (1.0 - travelled / MISSILE_FEELER_LENGTH) * MISSILE_AVOID_WEIGHT
-                    return px * strength, py * strength
-
-        return 0.0, 0.0
+    def collide(self, asteroids):
+        for asteroid in asteroids:
+            if squared_distance(self.center, asteroid.center) < asteroid.size ** 2:
+                self.alive = False
 
     def move(self, dt):
         self.pos_x += self.vel_x * dt

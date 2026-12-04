@@ -103,6 +103,7 @@ class DrawGame:
 
         self.enemy_ship_sprite = load_sprite(os.path.join(asset_path, "pngs/enemy_ship.png"))
         self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/missile.png"))
+        self.missile_no_fuel_sprite = load_sprite(os.path.join(asset_path, "pngs/missile_no_fuel.png"))
         self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/drone.png"))
         self.drone_mining_sprite = load_sprite(os.path.join(asset_path, "pngs/drone_mining.png"))
         self.decoy_sprite = load_sprite(os.path.join(asset_path, "pngs/decoy.png"))
@@ -224,9 +225,15 @@ class DrawGame:
             return
         for missile in missiles:
             screen_x, screen_y = world_to_view(missile.pos_x, missile.pos_y, camera_x, camera_y)
-            rotated_sprite = pygame.transform.rotate(self.missile_sprite, missile.heading)
-            rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
-            self.screen.blit(rotated_sprite, rotated_rect)
+            if missile.fuel > 0:
+                print("Fueled flight")
+                rotated_sprite = pygame.transform.rotate(self.missile_sprite, missile.heading)
+                rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                self.screen.blit(rotated_sprite, rotated_rect)
+            else:
+                rotated_sprite = pygame.transform.rotate(self.missile_no_fuel_sprite, missile.heading)
+                rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                self.screen.blit(rotated_sprite, rotated_rect)
 
     def draw_drones(self, drones, camera_x, camera_y, show=True):
         if not show:
@@ -292,7 +299,6 @@ class DrawGame:
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
                     continue
-
 
             # DEAD SHIPS
             if not ship.alive and ship.wreckage_alive:

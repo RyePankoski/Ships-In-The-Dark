@@ -76,7 +76,7 @@ class AI:
     def reason(self, asteroids, dt):
         # Take a "scan" of the player every 10 seconds and pick a point in that direction.
         if not self.dfs_scan_lifetime.is_running():
-            self.dfs_scan_lifetime.start(10)
+            self.dfs_scan_lifetime.start(15)
         if self.dfs_scan_lifetime.update(dt):
             print("picking new point")
             self.dfs_scan_result = cardinal_direction(self.ship.rect.center, self.player_ship.rect.center)
@@ -85,14 +85,15 @@ class AI:
         # self.jam_player()
         self.deploy_decoys(dt)
         self.deploy_chaff(dt)
+        self.hide()
 
         # Decide whether to ambush the player
-        if not self.ship.painted:
-            self.time_since_last_painted += dt
-        if self.time_since_last_painted > 15 and self._distance_to_player() < 1500 ** 2 and not self.ambushing:
-            self.ambushing = True
-            print("Starting ambush")
-        self.hide()
+        # if not self.ship.painted:
+        #     self.time_since_last_painted += dt
+        # if self.time_since_last_painted > 15 and self._distance_to_player() < 1500 ** 2 and not self.ambushing:
+        #     self.ambushing = True
+        #     print("Starting ambush")
+        #
         # self.ambush(dt)
 
     # BEHAVIORS
