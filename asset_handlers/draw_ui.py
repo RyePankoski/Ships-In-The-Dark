@@ -1237,7 +1237,7 @@ class DrawUI:
     # Every warning light in one box in the top panel. Each tile is grey while its warning is
     # off, and takes the warning's own colour while it is on.
     def draw_warning_panel(self, laser_painted, jammed, hostile_gun,
-                           hull_critical, radiation, low_fuel, high_draw, fuel_depleted):
+                           hull_critical, radiation, low_fuel, high_draw, fuel_depleted, sprinting):
         rect = self._warning_panel_rect()
         self._frame(rect, theme.AMBER, fill=theme.BG)
         self._border_tab(rect, "WARNINGS", theme.AMBER, fill=theme.BG)
@@ -1251,8 +1251,9 @@ class DrawUI:
             ("LOW FUEL", theme.RED, low_fuel),
             ("HIGH DRAW", theme.RED, high_draw),
             ("FUEL DEPLETED", theme.RED, fuel_depleted),
+            ("SPRINTING", k.SPRINT_COLOR, sprinting),
         ]
-        cols, rows, gap = 4, 2, px(12)
+        cols, rows, gap = 5, 2, px(12)
         pad = px(22)
         top = rect.top + px(26)
         tile_w = (rect.width - 2 * pad - gap * (cols - 1)) // cols
@@ -1492,6 +1493,27 @@ class DrawUI:
             self._arrow(vel_start, vel_end, theme.GREEN_BRIGHT)
             label = font.render(f"SPD {ship.speed:03.0f} U", True, theme.GREEN_BRIGHT)
             self.screen.blit(label, label.get_rect(topleft=(vel_end[0] + px(8), vel_end[1] + px(8))))
+
+        self.screen.set_clip(old_clip)
+
+    # Yellow lines down either flank of the ship, drawn only while sprinting.
+    def draw_sprint_markers(self, ship, camera_x, camera_y, show=True):
+        if not show or not ship.sprinting:
+            return
+        cx, cy = world_to_view(*ship.rect.center, camera_x, camera_y)
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(self._viewport_rect())
+
+        side_offset = 44 * VIEW_ZOOM
+        half_length = 60 * VIEW_ZOOM
+        fx, fy = ship.facing()
+        rx, ry = ship.right_vector()
+        for side in (-1, 1):
+            ox = cx + rx * side_offset * side
+            oy = cy + ry * side_offset * side
+            start = (ox + fx * half_length, oy + fy * half_length)
+            end = (ox - fx * half_length, oy - fy * half_length)
+            pygame.draw.line(self.screen, k.SPRINT_COLOR, start, end, px(2))
 
         self.screen.set_clip(old_clip)
 

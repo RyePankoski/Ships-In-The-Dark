@@ -84,6 +84,7 @@ class PauseMenu:
                     (('brake',), "BRAKE (HOLD)"),
                     (('toggle_dampening',), "INERTIAL DAMPENER ON / OFF"),
                     (('blink',), "BLINK DRIVE"),
+                    (('sprint',), "HIGH SPEED MANEUVER"),
                 ]),
                 ("WEAPONS", [
                     (('fire_missile',), "FIRE MISSILE"),

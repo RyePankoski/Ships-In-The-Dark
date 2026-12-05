@@ -16,9 +16,8 @@ SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at
 SHIP_THRUST = 70  # acceleration along the nose while thrusting
 SHIP_MAX_SPEED = 180
 SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
-THROTTLED_SPEED = SHIP_MAX_SPEED/2
+THROTTLED_SPEED = SHIP_MAX_SPEED / 2
 RETRO_THRUST_FRACTION = 0.5  # reverse burn (down key) as a fraction of forward thrust
-
 
 SHIP_TURN_RATE = 150  # top turn rate, degrees per second
 SHIP_TURN_ACCEL = 600  # how quickly the turn rate eases toward its target, degrees per second squared
@@ -34,8 +33,8 @@ BRAKE_DRAG = 1.0  # per second while braking (tab)
 SHIP_MAX_FUEL = 501
 SHIP_MAX_HEALTH = 100
 LOW_FUEL_FRACTION = 0.1  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
-BLINK_FUEL_THRESHOLD = 50 # blink drive needs more fuel than this to start a jump
-FUEL_RATE = 20/45
+BLINK_FUEL_THRESHOLD = 50  # blink drive needs more fuel than this to start a jump
+FUEL_RATE = 20 / 45
 
 # ---------------------------------------------------------------------------
 # After-action replay
@@ -50,7 +49,7 @@ BLINK_JUMP_DISTANCE = 400
 # Power draw
 # ---------------------------------------------------------------------------
 # Switches that change a ship's power draw. The owning player sets them; the server applies them.
-POWER_FLAGS = ('laser_on', 'prox_scan_on', 'blinking', 'deep_field_on', 'dampening', 'material_assessor_on', 'radar_scan_on', 'range_bands_on', 'jamming')
+POWER_FLAGS = ('laser_on', 'prox_scan_on', 'blinking', 'deep_field_on', 'dampening', 'material_assessor_on', 'radar_scan_on', 'range_bands_on', 'jamming', 'sprinting')
 
 # Draw from ship systems
 THRUST_DRAW = 2
@@ -60,6 +59,7 @@ TURNING_DRAW = 0.25
 BLINKING_DRAW = 50
 JAMMING_DRAW = 5
 MINING_DRAW = 2
+SPRINT_DRAW = 6
 
 # Draw from instruments
 LASER_DRAW = 1
@@ -196,8 +196,8 @@ TEAM_CHOICES = (None, *TEAMS)  # what the lobby TEAM button cycles through
 TICK_RATE = 25  # server simulation steps per second
 BROADCAST_RATE = 25
 TICK_DT = 1 / TICK_RATE
-  # server state snapshots sent per second (independent of the frame rate)
-REF_HZ = 60 # the frame rate the per-step ship handling constants were tuned at
+# server state snapshots sent per second (independent of the frame rate)
+REF_HZ = 60  # the frame rate the per-step ship handling constants were tuned at
 
 # Client-side prediction (see simulation/snapshot.py)
 SNAPSHOT_AGE = 0.06  # how old a snapshot is on arrival: one tick plus a LAN trip, roughly

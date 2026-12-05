@@ -11,7 +11,7 @@ class Keybinds:
         'cloak_down', 'cloak_up', 'silent', 'decoy', 'fire_missile', 'open_map',
         'toggle_dampening', 'toggle_vectors', 'toggle_laser', 'lock_laser', 'radar_sweep',
         'blink', 'toggle_crs', 'toggle_bands', 'toggle_dfs', 'toggle_jammer', 'chaff',
-        'brake', 'material_assessor', 'mining_laser', 'toggle_crt',
+        'brake', 'material_assessor', 'mining_laser', 'toggle_crt', 'toggle_sprint'
     )
 
     # Default key for each rebindable action. Every key here must be different.
@@ -37,6 +37,7 @@ class Keybinds:
         ('material_assessor', pygame.K_2),
         ('mining_laser', pygame.K_1),
         ('toggle_crt', pygame.K_BACKQUOTE),
+        ('toggle_sprint', pygame.K_5),
     ]
 
     SHORT_LABELS = {
@@ -57,7 +58,6 @@ class Keybinds:
         # DEFAULTS has no repeated keys, so plain assignment can't create a clash.
         for name, key in self.DEFAULTS:
             setattr(self, name, key)
-
 
     # Short uppercase text for a button's key hint, e.g. 'SPC' or 'CTRL'.
     def label(self, name):

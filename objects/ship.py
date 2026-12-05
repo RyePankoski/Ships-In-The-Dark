@@ -54,6 +54,7 @@ class Ship(DirectionSteered):
         self.translate_right = False
         self.go_silent = False
         self.health_low = False
+        self.sprinting = False
 
         # Power / Fuel specifics
         self.fuel = SHIP_MAX_FUEL
@@ -85,12 +86,14 @@ class Ship(DirectionSteered):
         self.missile_cooldown_timer = 0
         self.missile_cooldown = 5
 
-        self.damage_timer = 0
         self.damage_cooldown = 0.2
+        self.damage_timer = Timer(self.damage_cooldown)
         self.called_print = 0
 
         self.shrink_timer = Timer()
         self.shrink = 0
+
+        self.sprint_cooldown_timer = Timer()
 
         # Relationship to the world
         self.mining_vessel_sees_you = False
@@ -113,13 +116,14 @@ class Ship(DirectionSteered):
         if self.fuel <= 0:
             self.max_speed = THROTTLED_SPEED
             self.cloaking_value = 0.0
+        elif self.sprinting:
+            self.max_speed = SHIP_MAX_SPEED * 2
         else:
             self.max_speed = SHIP_MAX_SPEED
 
         if self.took_damage:
-            self.damage_timer += dt
-            if self.damage_timer > self.damage_cooldown:
-                self.damage_timer = 0
+            self.damage_timer.arm()
+            if self.damage_timer.update(dt):
                 self.took_damage = False
                 self.health -= 1
 
@@ -188,6 +192,8 @@ class Ship(DirectionSteered):
             self.current_draw += BLINKING_DRAW
         if self.jamming:
             self.current_draw += JAMMING_DRAW
+        if self.sprinting:
+            self.current_draw += SPRINT_DRAW
 
         use = self.current_draw * FUEL_RATE * dt
         self.fuel -= use
@@ -253,6 +259,10 @@ class Ship(DirectionSteered):
             print(self.shrink)
 
     def move(self, dt):
+
+        if self.speed > self.max_speed:
+            self.speed *= 0.997
+
         self.pos_x += self.vel_x * dt
         self.pos_y += self.vel_y * dt
 
@@ -277,33 +287,40 @@ class Ship(DirectionSteered):
         # Turning: left and right set a turn rate that eases toward its target,
         # so the nose swings up to speed and settles out smoothly. With shift held
         # left and right, slide the ship sideways instead, so the nose doesn't turn.
-        turn_input = 0 if translate else (1 if inputs['left'] else 0) - (1 if inputs['right'] else 0)
-        slowdown = 1 - SHIP_TURN_SLOWDOWN * min(1.0, self.speed / SHIP_MAX_SPEED)
-        target = turn_input * SHIP_TURN_RATE * slowdown
-        step = SHIP_TURN_ACCEL * dt
-        self.turn_speed += max(-step, min(step, target - self.turn_speed))
-        self.heading = (self.heading + self.turn_speed * dt) % 360
 
-        self.rotate_left = bool(inputs['left']) and not translate
-        self.rotate_right = bool(inputs['right']) and not translate
-        self.turning = self.rotate_left or self.rotate_right
-
-        # Thrust: up pushes along the nose, down is a weaker reverse burn
-        thrust = 0.0
-        if inputs['up']:
-            thrust = 1.0
-        elif inputs['down']:
-            self.retro_thrust = True
-            thrust = -RETRO_THRUST_FRACTION
+        if self.sprinting:
+            thrust = 0
+            if inputs['up']:
+                thrust = 2
+            elif inputs['down']:
+                self.retro_thrust = True
+                thrust = -1
+            else:
+                self.retro_thrust = False
         else:
-            self.retro_thrust = False
+            turn_input = 0 if translate else (1 if inputs['left'] else 0) - (1 if inputs['right'] else 0)
+            slowdown = 1 - SHIP_TURN_SLOWDOWN * min(1.0, self.speed / SHIP_MAX_SPEED)
+            target = turn_input * SHIP_TURN_RATE * slowdown
+            step = SHIP_TURN_ACCEL * dt
+            self.turn_speed += max(-step, min(step, target - self.turn_speed))
+            self.heading = (self.heading + self.turn_speed * dt) % 360
 
-        # Slide: with shift held, left and right push across the nose
+            self.rotate_left = bool(inputs['left']) and not translate
+            self.rotate_right = bool(inputs['right']) and not translate
+            self.turning = self.rotate_left or self.rotate_right
+
+            thrust = 0.0
+            if inputs['up']:
+                thrust = 1.0
+            elif inputs['down']:
+                self.retro_thrust = True
+                thrust = -RETRO_THRUST_FRACTION
+            else:
+                self.retro_thrust = False
+
         slide = 0
         if translate:
-
             slide = (1 if inputs['right'] else 0) - (1 if inputs['left'] else 0)
-
             self.translate_left = slide < 0
             self.translate_right = slide > 0
         else:
@@ -334,12 +351,12 @@ class Ship(DirectionSteered):
 
     def brake_ship(self, dt):
         factor = math.exp(-BRAKE_DRAG * dt)
-        self.set_velocity(self.vel_x * factor, self.vel_y * factor)
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor, self.max_speed)
 
     def dampen(self, dt):
         k = FLIGHT_ASSIST_DRAG if self.dampening else DRIFT_DRAG
         factor = math.exp(-k * dt)
-        self.set_velocity(self.vel_x * factor, self.vel_y * factor)
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor, self.max_speed)
 
     def set_velocity(self, vx, vy, max_speed=SHIP_MAX_SPEED):
         """Store a velocity vector as (dir, speed), clamped to max_speed."""

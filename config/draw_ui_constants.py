@@ -51,6 +51,7 @@ REV_LINE = "REV 4.7.2  BUILD 2026.11.21"
 LOCK_BLINK_FREQUENCY = 10
 LOCK_BORDER_WIDTH = 10
 RADIATION_YELLOW = (255, 230, 0)
+SPRINT_COLOR = (255, 230, 0)
 CATASTROPHE_STROBE_FREQUENCY = 12
 
 # Hull hits: (seconds the picture takes to settle back, strength at the hit)

@@ -1,7 +1,7 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
-from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
+from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE, SHIP_MAX_SPEED
 from config.keybinds import Keybinds
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
@@ -27,6 +27,7 @@ class MainScene:
 
     def __init__(self, screen, audio_manager, world, config, draw_ui, binds):
         # Classes
+
         self.binds = binds
         self.audio_manager = audio_manager
         self.draw_game = DrawGame(screen, world.width, world.height, world.derelicts)
@@ -99,6 +100,7 @@ class MainScene:
         self.missile_contact = Timer(1.5)
         self.ship_destroyed = Timer(2.0)
         self.chaff_timer = Timer(0.1)
+        self.sprint_timer = Timer(5)
 
         self.ftl_traveling = True if not self.local else False
 
@@ -131,6 +133,10 @@ class MainScene:
 
         self._update_ship_power_use()
         self.handle_general_sound_effects()
+
+        # Players can't turn or use instruments while sprinting.
+        if self.player_ship.sprinting:
+            self.set_to_silent()
 
         self.last_command = self.make_command()
         return self.last_command
@@ -208,6 +214,10 @@ class MainScene:
             self.deep_field_scan.toggle()
         if key_pressed(events, self.binds.toggle_jammer):
             self._toggle_jammer()
+        if key_pressed(events, self.binds.toggle_sprint):
+            print("I see 5")
+            self._toggle_sprint()
+
         if keys[self.binds.brake]:
             self.player_ship.braking = True
         else:
@@ -254,6 +264,7 @@ class MainScene:
             'material_assessor_on': ship.material_assessor_on,
             'radar_scan_on': ship.radar_scan_on,
             'range_bands_on': ship.range_bands_on,
+            'sprinting': ship.sprinting,
         }
         return command
 
@@ -319,6 +330,7 @@ class MainScene:
 
         audio.play_while('thrust', key_held(pygame.K_w, pygame.K_a, pygame.K_s, pygame.K_d))
         audio.play_while('dfs_hum', self.deep_field_scan.on)
+        audio.play_while('sprinting', self.player_ship.sprinting)
 
         laser = self.laser_assessor
         audio.play_while('laser_dir_change', laser.turning)
@@ -380,6 +392,7 @@ class MainScene:
     def timers(self, dt):
         self.missile_contact.update(dt)
         self.ship_destroyed.update(dt)
+        self.sprint_timer.update(dt)
 
         if self.ftl_traveling:
             self.lock_inputs = True
@@ -569,7 +582,8 @@ class MainScene:
             radiation=any(ship.alive and ship.shrink > 0 for ship in world.ships),
             low_fuel=self.player_ship.low_fuel and not self.player_ship.fuel_acknowledge,
             high_draw=self.player_ship.current_draw >= HIGH_USE and not self.player_ship.fuel_acknowledge,
-            fuel_depleted=self.player_ship.fuel <= 0)
+            fuel_depleted=self.player_ship.fuel <= 0,
+            sprinting=self.player_ship.sprinting)
         if 'navcom' not in self.hud_hidden:
             self.draw_ui.draw_navcom(self.player_ship)
         if 'cloaking' not in self.hud_hidden:
@@ -579,6 +593,7 @@ class MainScene:
                                         [line for line in (i.status_line() for i in self.instruments) if line])
         if self.vectors_on:
             self.draw_ui.draw_ship_vectors(self.player_ship, camera_x, camera_y)
+        self.draw_ui.draw_sprint_markers(self.player_ship, camera_x, camera_y)
         if 'control_banks' not in self.hud_hidden:
             self.draw_ui.draw_control_banks(self.player_ship, self.laser_assessor.missile_target,
                                             vectors_on=self.vectors_on,
@@ -660,9 +675,6 @@ class MainScene:
     # PRIVATE FUNCTIONS
     # --------------------------------------
 
-    def _append_outbox(self, string, dt):
-        self._outbox.append({'type': string})
-
     def _cloak_up(self):
         self._outbox.append({'type': 'cloak_up'})
 
@@ -677,6 +689,20 @@ class MainScene:
     def _toggle_jammer(self):
         if not self.player_ship.jammer_fuel_low():
             self.jammer.toggle()
+
+    def _toggle_sprint(self):
+
+        if self.sprint_timer.is_running():
+            return
+        if self.player_ship.sprinting:
+            self.sprint_timer.start(5)
+
+        # if self.player_ship.sprinting and self.player_ship.speed > SHIP_MAX_SPEED:
+        #     self.player_ship.speed = SHIP_MAX_SPEED
+
+        self.player_ship.sprinting = not self.player_ship.sprinting
+
+        print(self.player_ship.sprinting)
 
     def _chaff(self, dt):
         if not self.chaff_timer.is_running():

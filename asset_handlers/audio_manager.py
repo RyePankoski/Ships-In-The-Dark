@@ -45,6 +45,7 @@ class AudioManager:
             'blink': 'sounds/blink.ogg',
             'blink_arrival': 'sounds/blink_arrival.ogg',
             'inertial_dampener': 'sounds/inertial_dampener_toggle.ogg',
+            'sprinting': 'sounds/sprinting.ogg',
 
             # Lasers
             'laser': 'sounds/laser_toggle.ogg',
