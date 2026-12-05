@@ -39,6 +39,8 @@ class LaserAssessor(Instrument):
     def update(self, dt, held_button):
         self.contacts.clear_painted(exclude=self.ship)
 
+        self.drop_lock()
+
         if self.ship.jammed:
             self.dwell_time = 1.4
 
@@ -59,6 +61,11 @@ class LaserAssessor(Instrument):
         touching = self.on and self.target_type != "NOTHING"
         self.hit_id = getattr(self.current_target, 'net_id', None) if touching else None
         self.missile_target = self.current_target if touching else None
+
+    def drop_lock(self):
+        target = self.current_target
+        if target is not None and target.drop_lock:
+            self.current_target = None
 
     def toggle_laser(self):
         self.on = not self.on

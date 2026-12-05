@@ -94,7 +94,7 @@ class Tutorial:
 
                 n, m = self.main_scene.player_ship.rect.center
 
-                x += x
+                x += n
                 y += m
 
                 decoy = Decoy(self.main_scene.player_ship.rect.center[0], self.main_scene.player_ship.rect.center[1], 1, 0, 20,

@@ -44,7 +44,6 @@ class MainScene:
         self._outbox = []
         self.last_command = empty_command()
 
-
         self.shared_references = SharedInstrumentReferences(
             self.player_ship, world.contacts, audio_manager,
             world=world,
@@ -120,8 +119,6 @@ class MainScene:
             self.handle_outcome(dt, clicks, events)
             return None
 
-        self.handle_laser()
-
         if self.pause.is_open:
             self.handle_pause(events, clicks)
         else:
@@ -137,11 +134,6 @@ class MainScene:
 
         self.last_command = self.make_command()
         return self.last_command
-
-    def handle_laser(self):
-        target = self.laser_assessor.current_target
-        if target is not None and target.drop_lock:
-            self.laser_assessor.current_target = None
 
     def handle_outcome(self, dt, clicks, events):
         # The World decides the outcome (locally, or by the server's snapshot); here we only show it
