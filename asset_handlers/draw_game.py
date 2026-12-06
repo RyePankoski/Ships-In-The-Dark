@@ -68,6 +68,8 @@ class ShipSprites:
         self.translate_left = load_ship_frame(class_folder, fighter_folder, "ship_translate_left")
         self.translate_right = load_ship_frame(class_folder, fighter_folder, "ship_translate_right")
         self.invisible = load_ship_frame(class_folder, fighter_folder, "ship_invisible")
+        self.ally_ship = load_ship_frame(class_folder, fighter_folder, "ally_ship")
+        self.enemy_ship = load_ship_frame(class_folder, fighter_folder, "enemy_ship")
 
 
 def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height, extra_margin=0):
@@ -120,9 +122,6 @@ class DrawGame:
         }
 
         self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/world/ship_debris.png"))
-        self.ally_ship = load_sprite(os.path.join(asset_path, "pngs/fighter/ally_ship.png"))
-
-        self.enemy_ship_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/enemy_ship.png"))
         self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile.png"))
         self.missile_no_fuel_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile_no_fuel.png"))
         self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/world/drone.png"))
@@ -144,11 +143,15 @@ class DrawGame:
             key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
             self.star_buckets.setdefault(key, []).append(star)
 
+    def class_sprites(self, ship):
+        """The sprite set for a ship's class, falling back to the fighter's."""
+        return self.ship_sprites.get(ship.ship_class, self.ship_sprites["fighter"])
+
     def pick_player_sprite(self, ship):
         """Choose the player's sprite from a thrust direction, turn input and speed."""
         # Retro is checked first: ship.thrusting is also True during a reverse burn
 
-        sprites = self.ship_sprites.get(ship.ship_class, self.ship_sprites["fighter"])
+        sprites = self.class_sprites(ship)
 
         if ship.cloaking_value >= 5:
             return sprites.invisible
@@ -330,13 +333,13 @@ class DrawGame:
                     continue
 
                 if ship.ally and ship.alive and ship.wreckage_alive:
-                    rotated_sprite = pygame.transform.rotate(self.ally_ship, ship.heading)
+                    rotated_sprite = pygame.transform.rotate(self.class_sprites(ship).ally_ship, ship.heading)
                     rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
                     continue
                 else:
-                    rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
+                    rotated_sprite = pygame.transform.rotate(self.class_sprites(ship).enemy_ship, ship.heading)
                     rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
@@ -365,13 +368,13 @@ class DrawGame:
             # OTHER SHIPS
             elif prox_scan:
                 if ship.ally:
-                    rotated_sprite = pygame.transform.rotate(self.ally_ship, ship.heading)
+                    rotated_sprite = pygame.transform.rotate(self.class_sprites(ship).ally_ship, ship.heading)
                     rotated_sprite.set_alpha(ship.visibility)
                     rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                     self.screen.blit(rotated_sprite, rotated_rect)
                     continue
 
-                rotated_sprite = pygame.transform.rotate(self.enemy_ship_sprite, ship.heading)
+                rotated_sprite = pygame.transform.rotate(self.class_sprites(ship).enemy_ship, ship.heading)
 
                 if player_ship.in_interference_zone and not player_ship.jammed:
                     if random.uniform(0, 3) < 1:

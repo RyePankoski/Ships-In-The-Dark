@@ -21,6 +21,11 @@ from objects.world_objects.drone import Drone
 from objects.world_objects.mining_vessel import MiningVessel
 from objects.deployables.missile import Missile
 from objects.ships.ship import Ship
+from objects.ships.fighter import Fighter
+from objects.ships.frigate import Frigate
+from objects.ships.interceptor import Interceptor
+from objects.ships.lacuna import Lacuna
+from objects.ships.sparrow import Sparrow
 
 from config.constants import SNAP_DISTANCE, LOCAL_VELOCITY_BLEND
 
@@ -41,8 +46,17 @@ SHIP_FIELDS = (
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),
     ('drop_lock', BOOL), ('visibility', INT), ('cloaking_value', 1), ('shrink', INT),
     ('in_interference_zone', BOOL), ('callsign', STR), ('sprinting', BOOL),
-    ('oob', BOOL), ('time_oob', 1)
+    ('oob', BOOL), ('time_oob', 1), ('ship_class', STR)
 )
+
+# Client-side ship class for each class name the server sends
+SHIP_CLASSES = {
+    'fighter': Fighter,
+    'frigate': Frigate,
+    'interceptor': Interceptor,
+    'lacuna': Lacuna,
+    'sparrow': Sparrow,
+}
 MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),
     ('fuel', 1), ('owner', INT), ('alive', BOOL),
@@ -84,7 +98,8 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
     """
     ships = [_unpack(row, SHIP_FIELDS) for row in snapshot['ships']]
     _sync_list(world.ships, ships, SHIP_FIELDS,
-               lambda d: Ship(d['pos_x'], d['pos_y'], player_id=d['id']), key='player_id',
+               lambda d: SHIP_CLASSES.get(d['ship_class'], Ship)(d['pos_x'], d['pos_y'], player_id=d['id']),
+               key='player_id',
                age=age, mine=my_id)
 
     for ship in world.ships:

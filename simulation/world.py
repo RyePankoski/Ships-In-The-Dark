@@ -335,7 +335,7 @@ class World:
                     print(type(missile.target), missile.target.alive)
 
                     if isinstance(missile.target, Ship):
-                        missile.target.health -= 90
+                        missile.target.health -= MISSILE_DAMAGE
                     else:
                         missile.target.alive = False
 
@@ -679,7 +679,7 @@ class World:
                 if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
                     break
 
-        ship_type = 'sparrow'
+        ship_type = 'lacuna'
 
         if ship_type == 'frigate':
             ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
@@ -687,11 +687,13 @@ class World:
             ship = Interceptor(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'sparrow':
             ship = Sparrow(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == 'lacuna':
+            ship = Lacuna(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         else:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
-            ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+            ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)
