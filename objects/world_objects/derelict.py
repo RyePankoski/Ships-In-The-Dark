@@ -20,9 +20,9 @@ class Derelict(WorldObject):
 
         # Scaled the same way the drawer scales it, then turned to match. The mask is the opaque pixels of that image.
         if self.open:
-            sprite = pygame.transform.rotozoom(pygame.image.load(str(asset_dir() / "pngs" / "derelict_open.png")), 0, VIEW_ZOOM)
+            sprite = pygame.transform.rotozoom(pygame.image.load(str(asset_dir() / "pngs" / "world" / "derelict_open.png")), 0, VIEW_ZOOM)
         else:
-            sprite = pygame.transform.rotozoom(pygame.image.load(str(asset_dir() / "pngs" / "derelict.png")), 0, VIEW_ZOOM)
+            sprite = pygame.transform.rotozoom(pygame.image.load(str(asset_dir() / "pngs" / "world" / "derelict.png")), 0, VIEW_ZOOM)
         self.image = pygame.transform.rotate(sprite, angle)
         self.mask = pygame.mask.from_surface(self.image)
 

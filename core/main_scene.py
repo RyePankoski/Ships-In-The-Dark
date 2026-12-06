@@ -1,7 +1,7 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
-from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
+from config.constants import VIEW_ZOOM, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.tactical_map_state import TacticalMapState
@@ -108,7 +108,7 @@ class MainScene:
         clicks = buttons.clicked_actions(events)
         held = buttons.held_action()
 
-        self.draw_ui.set_hull_damage(self.player_ship.health)
+        self.draw_ui.set_hull_damage(self.player_ship.health, self.player_ship.max_health)
         self._update_explosions(dt)
         self._timers(dt)
 
@@ -803,9 +803,9 @@ class MainScene:
         self.player_ship.range_bands_on = self.range_bands.on
         self.player_ship.jamming = self.jammer.on
 
-        if self.player_ship.fuel < SHIP_MAX_FUEL / 2:
+        if self.player_ship.fuel < self.player_ship.max_fuel / 2:
             self.material_assessor.on = False
-        if self.player_ship.fuel < SHIP_MAX_FUEL / 4:
+        if self.player_ship.fuel < self.player_ship.max_fuel / 4:
             self.range_bands.on = False
         if self.player_ship.dfs_fuel_low():
             self.deep_field_scan.on = False

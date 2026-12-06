@@ -112,7 +112,7 @@ class LaserAssessor(Instrument):
                 # Make the hitbox bigger at range but truer up-close
                 if isinstance(contact, Ship):
                     distance = squared_distance(self.ship.center, contact.center)
-                    cross_section = map_to_range_linear(distance, 0, 1000 ** 2, 25, 100)
+                    cross_section = map_to_range_linear(distance, 0, 1200 ** 2, 25, contact.radar_cross_section)
                 else:
                     cross_section = contact.radar_cross_section
 

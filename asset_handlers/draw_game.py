@@ -45,6 +45,31 @@ def load_sprite(path):
     return pygame.transform.rotozoom(pygame.image.load(path), 0, VIEW_ZOOM)
 
 
+# A frame from the ship class's folder, or the fighter's copy when that class has no file for it
+def load_ship_frame(class_folder, fighter_folder, name):
+    path = class_folder / f"{name}.png"
+    if not path.exists():
+        path = fighter_folder / f"{name}.png"
+    return load_sprite(str(path))
+
+
+# The movement frames for one ship class, read from pngs/<ship_class>/
+class ShipSprites:
+    def __init__(self, class_folder, fighter_folder):
+        self.ship = load_ship_frame(class_folder, fighter_folder, "ship")
+        self.forward = load_ship_frame(class_folder, fighter_folder, "ship_forward")
+        self.backward = load_ship_frame(class_folder, fighter_folder, "ship_backward")
+        self.forward_left = load_ship_frame(class_folder, fighter_folder, "ship_forward_left")
+        self.forward_right = load_ship_frame(class_folder, fighter_folder, "ship_forward_right")
+        self.backward_left = load_ship_frame(class_folder, fighter_folder, "ship_backward_left")
+        self.backward_right = load_ship_frame(class_folder, fighter_folder, "ship_backward_right")
+        self.rotate_left = load_ship_frame(class_folder, fighter_folder, "ship_rotate_left")
+        self.rotate_right = load_ship_frame(class_folder, fighter_folder, "ship_rotate_right")
+        self.translate_left = load_ship_frame(class_folder, fighter_folder, "ship_translate_left")
+        self.translate_right = load_ship_frame(class_folder, fighter_folder, "ship_translate_right")
+        self.invisible = load_ship_frame(class_folder, fighter_folder, "ship_invisible")
+
+
 def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height, extra_margin=0):
     # Get object position
     if hasattr(obj, 'rect'):
@@ -84,30 +109,27 @@ class DrawGame:
             base_path = Path(__file__).resolve().parent.parent
 
         asset_path = base_path / "assets"
-        self.ship_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship.png"))
-        self.ship_forward_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_forward.png"))
-        self.ship_backward_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_backward.png"))
-        self.ship_forward_left_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_forward_left.png"))
-        self.ship_forward_right_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_forward_right.png"))
-        self.ship_backward_left_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_backward_left.png"))
-        self.ship_backward_right_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_backward_right.png"))
-        self.ship_rotate_right_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_rotate_right.png"))
-        self.ship_rotate_left_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_rotate_left.png"))
-        self.ship_translate_left = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_translate_left.png"))
-        self.ship_translate_right = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_translate_right.png"))
-        self.ship_invisible_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/ship_invisible.png"))
+        pngs = asset_path / "pngs"
+        fighter_folder = pngs / "fighter"
+        self.ship_sprites = {
+            "fighter": ShipSprites(fighter_folder, fighter_folder),
+            "interceptor": ShipSprites(pngs / "interceptor", fighter_folder),
+            "frigate": ShipSprites(pngs / "frigate", fighter_folder),
+            "lacuna": ShipSprites(pngs / "lacuna", fighter_folder),
+            "sparrow": ShipSprites(pngs / "sparrow", fighter_folder),
+        }
 
-        self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/ship_debris.png"))
+        self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/world/ship_debris.png"))
         self.ally_ship = load_sprite(os.path.join(asset_path, "pngs/fighter/ally_ship.png"))
 
         self.enemy_ship_sprite = load_sprite(os.path.join(asset_path, "pngs/fighter/enemy_ship.png"))
-        self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/missile.png"))
-        self.missile_no_fuel_sprite = load_sprite(os.path.join(asset_path, "pngs/missile_no_fuel.png"))
-        self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/drone.png"))
-        self.drone_mining_sprite = load_sprite(os.path.join(asset_path, "pngs/drone_mining.png"))
-        self.decoy_sprite = load_sprite(os.path.join(asset_path, "pngs/decoy.png"))
-        self.pirate_sprite = load_sprite(os.path.join(asset_path, "pngs/pirate.png"))
-        self.pirate_ambushing_sprite = load_sprite(os.path.join(asset_path, "pngs/pirate_ambushing.png"))
+        self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile.png"))
+        self.missile_no_fuel_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile_no_fuel.png"))
+        self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/world/drone.png"))
+        self.drone_mining_sprite = load_sprite(os.path.join(asset_path, "pngs/world/drone_mining.png"))
+        self.decoy_sprite = load_sprite(os.path.join(asset_path, "pngs/world/decoy.png"))
+        self.pirate_sprite = load_sprite(os.path.join(asset_path, "pngs/world/pirate.png"))
+        self.pirate_ambushing_sprite = load_sprite(os.path.join(asset_path, "pngs/world/pirate_ambushing.png"))
 
         # One ready-to-blit image per derelict, in the same order as world.derelicts. Derelicts never move or turn.
         self.derelict_images = [derelict.image.convert_alpha() for derelict in derelicts]
@@ -126,36 +148,38 @@ class DrawGame:
         """Choose the player's sprite from a thrust direction, turn input and speed."""
         # Retro is checked first: ship.thrusting is also True during a reverse burn
 
+        sprites = self.ship_sprites.get(ship.ship_class, self.ship_sprites["fighter"])
+
         if ship.cloaking_value >= 5:
-            return self.ship_invisible_sprite
+            return sprites.invisible
 
         if ship.translate_left:
-            return self.ship_translate_left
+            return sprites.translate_left
         elif ship.translate_right:
-            return self.ship_translate_right
+            return sprites.translate_right
 
         if ship.retro_thrust:
             if ship.rotate_left:
-                return self.ship_backward_left_sprite
+                return sprites.backward_left
             if ship.rotate_right:
-                return self.ship_backward_right_sprite
-            return self.ship_backward_sprite
+                return sprites.backward_right
+            return sprites.backward
 
         if ship.thrusting:
             if ship.rotate_left:
-                return self.ship_forward_left_sprite
+                return sprites.forward_left
             if ship.rotate_right:
-                return self.ship_forward_right_sprite
-            return self.ship_forward_sprite
+                return sprites.forward_right
+            return sprites.forward
 
         # Turning on the spot: no thrust and nearly stopped
         if not ship.thrusting and not ship.retro_thrust:
             if ship.rotate_left:
-                return self.ship_rotate_left_sprite
+                return sprites.rotate_left
             if ship.rotate_right:
-                return self.ship_rotate_right_sprite
+                return sprites.rotate_right
 
-        return self.ship_sprite
+        return sprites.ship
 
     def draw_stars(self, camera_x, camera_y, show=True):
         """Draw starfield with camera offset"""

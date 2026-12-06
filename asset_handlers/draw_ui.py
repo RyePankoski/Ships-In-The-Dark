@@ -15,8 +15,7 @@ from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
 from config.constants import (BLINK_FUEL_THRESHOLD, GRID_SIZE, LASER_RANGE,
-                              SHIP_MAX_FUEL, SHIP_MAX_SPEED, TOTAL_CHAFF, TOTAL_DECOYS,
-                              TOTAL_MISSILES, VIEW_ZOOM)
+                              SHIP_MAX_SPEED, VIEW_ZOOM)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
 from asset_handlers.grime import build_panel
@@ -67,7 +66,7 @@ class DrawUI:
 
         asset_path = base_path / "assets"
 
-        self.ergot_eye = load_sprite(os.path.join(asset_path, "pngs/ergot_logo.png"))
+        self.ergot_eye = load_sprite(os.path.join(asset_path, "pngs/game/ergot_logo.png"))
 
     # ------------------------------------------------------------------
     # Shared drawing primitives
@@ -1165,9 +1164,9 @@ class DrawUI:
         bar_w = x_val - val_w - gap - x_bar
         bar_cells = max(4, (bar_w - font.size("||")[0]) // font.size("#")[0])  # as many cells as fit
 
-        fuel = max(0, min(SHIP_MAX_FUEL, ship.fuel))
-        filled = round(bar_cells * fuel / SHIP_MAX_FUEL)
-        frac = fuel / SHIP_MAX_FUEL
+        fuel = max(0, min(ship.max_fuel, ship.fuel))
+        filled = round(bar_cells * fuel / ship.max_fuel)
+        frac = fuel / ship.max_fuel
         bar_col = theme.RED if frac < 0.2 else (theme.AMBER_BRIGHT if frac < 0.4 else theme.GREEN)
         bar = font.render(f"|{'#' * filled}{' ' * (bar_cells - filled)}|", True, bar_col)
 
@@ -1389,7 +1388,7 @@ class DrawUI:
             ("POS", f"X {int(ship.pos_x):+06d}   Y {int(ship.pos_y):+06d}"),
             ("GRID", self.grid_ref(ship.pos_x, ship.pos_y)),
             ("VEL", f"X {ship.dir_x:+05.1f}   Y {ship.dir_y:+05.1f}"),
-            ("SPD", f"{ship.speed:03.0f} / {SHIP_MAX_SPEED:03d} U"),
+            ("SPD", f"{ship.speed:03.0f} / {ship.max_speed:03.0f} U"),
             ("HDG", f"{int(ship.heading) % 360:03d} DEG"),
         ]
         label_w = max(font.size(label)[0] for label, _ in rows) + px(24)
@@ -1427,9 +1426,9 @@ class DrawUI:
 
         # Column 2: tactical
         if ship.missile_cooling_down:
-            msl = (f"MSL  {ship.total_missiles:02d}/{TOTAL_MISSILES:02d}  RCHG {ship.missile_cooldown_timer:.1f}S", CAUTION)
+            msl = (f"MSL  {ship.total_missiles:02d}/{ship.max_missiles:02d}  RCHG {ship.missile_cooldown_timer:.1f}S", CAUTION)
         else:
-            msl = (f"MSL  {ship.total_missiles:02d}/{TOTAL_MISSILES:02d}  READY", LIVE)
+            msl = (f"MSL  {ship.total_missiles:02d}/{ship.max_missiles:02d}  READY", LIVE)
         health = int(ship.health)
         hull_col = THREAT if health < 20 else (CAUTION if health < 40 else LIVE)
         if ship.painted or ship.locked_on_by_missile:
@@ -1438,9 +1437,9 @@ class DrawUI:
             threat = ("TGT   ON BEAM", CAUTION)
         else:
             threat = ("THREAT  NONE", LABEL)
-        dcy = (f"DCY  {ship.total_decoys:02d}/{TOTAL_DECOYS:02d}", on(ship.total_decoys > 0))
-        chf = (f"CHF  {ship.total_chaff:02d}/{TOTAL_CHAFF:02d}", on(ship.total_chaff > 0))
-        tactical = [("TACTICAL", LABEL), threat, msl, dcy, chf, (f"HULL  {health:03d}/100", hull_col)]
+        dcy = (f"DCY  {ship.total_decoys:02d}/{ship.max_decoys:02d}", on(ship.total_decoys > 0))
+        chf = (f"CHF  {ship.total_chaff:02d}/{ship.max_chaff:02d}", on(ship.total_chaff > 0))
+        tactical = [("TACTICAL", LABEL), threat, msl, dcy, chf, (f"HULL  {health:03d}/{int(ship.max_health):03d}", hull_col)]
 
         columns = [subsystems, tactical]
         rendered = [[font.render(t, True, c) for t, c in col] for col in columns]
@@ -1487,7 +1486,7 @@ class DrawUI:
         # Velocity: where it is moving, length = speed
         if ship.speed > 1:
             ux, uy = ship.dir_x, ship.dir_y
-            length = px(k.SPEED_LEN) * min(1.0, ship.speed / SHIP_MAX_SPEED)
+            length = px(k.SPEED_LEN) * min(1.0, ship.speed / ship.max_speed)
             vel_start = (cx + ux * start_gap, cy + uy * start_gap)
             vel_end = (cx + ux * (start_gap + length), cy + uy * (start_gap + length))
             self._arrow(vel_start, vel_end, theme.GREEN_BRIGHT)
@@ -2819,8 +2818,8 @@ class DrawUI:
         crt.impact(*k.IMPACT_MISSILE)
 
     # The picture's tearing follows the hull: clean at full health, worst at zero.
-    def set_hull_damage(self, health):
-        crt.set_damage(health)
+    def set_hull_damage(self, health, max_health):
+        crt.set_damage(health, max_health)
 
     # The operator console over whatever the scene has drawn so far.
     def draw_pause_console(self, pause, show=True):

@@ -26,7 +26,7 @@ exe = EXE(
     a.datas,
     [],
     name='SHIPS IN THE DARK',
-    icon='assets/pngs/favicon.ico',
+    icon='assets/pngs/game/favicon.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

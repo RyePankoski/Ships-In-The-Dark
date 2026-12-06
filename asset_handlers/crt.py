@@ -4,14 +4,12 @@ import random
 import pygame
 
 from config import theme
-from config.constants import SHIP_MAX_HEALTH
 
 
 class CRTFilter:
     GRAIN_TILE = 256
     GRAIN_FRAMES = 4
     HUM_HEIGHT = 180
-    FULL_HEALTH = SHIP_MAX_HEALTH  # ship.health starts here (objects/ship.py)
     TEAR_CHANCE_AT_ZERO = 0.8  # tear chance per frame when the hull is gone
 
     def __init__(self):
@@ -30,9 +28,9 @@ class CRTFilter:
     def toggle(self):
         self.enabled = not self.enabled
 
-    def set_damage(self, health):
+    def set_damage(self, health, max_health):
         """Tearing scales with hull: clean at full health, worst at zero."""
-        damage = 1 - max(0.0, min(1.0, health / self.FULL_HEALTH))
+        damage = 1 - max(0.0, min(1.0, health / max_health))
         self.tear_chance = theme.TEAR_CHANCE + (self.TEAR_CHANCE_AT_ZERO - theme.TEAR_CHANCE) * damage
 
     def impact(self, duration, intensity):

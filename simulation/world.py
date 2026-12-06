@@ -4,6 +4,9 @@ import string
 from typing import TypedDict
 
 from objects.ships.frigate import Frigate
+from objects.ships.interceptor import Interceptor
+from objects.ships.lacuna import Lacuna
+from objects.ships.sparrow import Sparrow
 from objects.world_objects.asteroid import Asteroid
 from objects.deployables.chaff import Chaff
 from objects.deployables.decoy import Decoy
@@ -676,14 +679,20 @@ class World:
                 if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
                     break
 
-        ship_type = 'frigate'
+        ship_type = 'sparrow'
 
         if ship_type == 'frigate':
             ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == 'interceptor':
+            ship = Interceptor(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == 'sparrow':
+            ship = Sparrow(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         else:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
+            ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)
 
@@ -810,37 +819,37 @@ def _can_mine(ship, mineable_object):
 
 def _has_room_for(ship, resource):
     if resource == 'fuel':
-        return ship.fuel < SHIP_MAX_FUEL
+        return ship.fuel < ship.max_fuel
     if resource == 'missile':
-        return ship.total_missiles < TOTAL_MISSILES
+        return ship.total_missiles < ship.max_missiles
     if resource == 'hull':
-        return ship.health < SHIP_MAX_HEALTH
+        return ship.health < ship.max_health
     if resource == 'decoy':
-        return ship.total_decoys < TOTAL_DECOYS
+        return ship.total_decoys < ship.max_decoys
     if resource == 'chaff':
-        return ship.total_chaff < TOTAL_CHAFF
+        return ship.total_chaff < ship.max_chaff
     return False
 
 
 def _refill_entirely(ship):
-    ship.fuel = SHIP_MAX_FUEL
-    ship.total_missiles = TOTAL_MISSILES
-    ship.total_decoys = TOTAL_DECOYS
-    ship.health = SHIP_MAX_HEALTH
-    ship.total_chaff = TOTAL_CHAFF
+    ship.fuel = ship.max_fuel
+    ship.total_missiles = ship.max_missiles
+    ship.total_decoys = ship.max_decoys
+    ship.health = ship.max_health
+    ship.total_chaff = ship.max_chaff
 
 
 def _give_yield(ship, resource):
     if resource == 'fuel':
-        ship.fuel = min(SHIP_MAX_FUEL, ship.fuel + MINING_FUEL_YIELD)
+        ship.fuel = min(ship.max_fuel, ship.fuel + MINING_FUEL_YIELD)
     if resource == 'missile':
-        ship.total_missiles = min(TOTAL_MISSILES, ship.total_missiles + MINING_MISSILE_YIELD)
+        ship.total_missiles = min(ship.max_missiles, ship.total_missiles + MINING_MISSILE_YIELD)
     if resource == 'decoy':
-        ship.total_decoys = min(TOTAL_DECOYS, ship.total_decoys + MINING_DECOY_YIELD)
+        ship.total_decoys = min(ship.max_decoys, ship.total_decoys + MINING_DECOY_YIELD)
     if resource == 'hull':
-        ship.health = SHIP_MAX_HEALTH
+        ship.health = ship.max_health
     if resource == 'chaff':
-        ship.total_chaff = min(TOTAL_CHAFF, ship.total_chaff + MINING_CHAFF_YIELD)
+        ship.total_chaff = min(ship.max_chaff, ship.total_chaff + MINING_CHAFF_YIELD)
 
 
 def _drop_mining(ship):

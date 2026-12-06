@@ -17,6 +17,8 @@ class Ship(DirectionSteered):
     max_missiles = TOTAL_MISSILES
     max_chaff = TOTAL_CHAFF
     max_speed = SHIP_MAX_SPEED
+    thrust = SHIP_THRUST
+    radar_cross_section = RADAR_CROSS_SECTION
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.speed_cap = self.max_speed
@@ -78,7 +80,7 @@ class Ship(DirectionSteered):
         # Physical characteristics
         self.health = self.max_health
         self.rect = pygame.Rect(self.pos_x, self.pos_y, 200, 200)
-        self.radar_cross_section = 100
+
         self.visibility = 0
         self.cloaking_value = 0.0
         self.radiation_buildup = 0.0
@@ -281,12 +283,12 @@ class Ship(DirectionSteered):
         # left and right, slide the ship sideways instead, so the nose doesn't turn.
 
         if self.sprinting:
-            thrust = 0
+            thrust_inputs = 0
             if inputs['up']:
-                thrust = 2
+                thrust_inputs = 2
             elif inputs['down']:
                 self.retro_thrust = True
-                thrust = -1
+                thrust_inputs = -1
             else:
                 self.retro_thrust = False
         else:
@@ -301,36 +303,36 @@ class Ship(DirectionSteered):
             self.rotate_right = bool(inputs['right']) and not translate
             self.turning = self.rotate_left or self.rotate_right
 
-            thrust = 0.0
+            thrust_inputs = 0.0
             if inputs['up']:
-                thrust = 1.0
+                thrust_inputs = 1.0
             elif inputs['down']:
                 self.retro_thrust = True
-                thrust = -RETRO_THRUST_FRACTION
+                thrust_inputs = -RETRO_THRUST_FRACTION
             else:
                 self.retro_thrust = False
 
-        slide = 0
+        slide_input = 0
         if translate:
-            slide = (1 if inputs['right'] else 0) - (1 if inputs['left'] else 0)
-            self.translate_left = slide < 0
-            self.translate_right = slide > 0
+            slide_input = (1 if inputs['right'] else 0) - (1 if inputs['left'] else 0)
+            self.translate_left = slide_input < 0
+            self.translate_right = slide_input > 0
         else:
             self.translate_left = False
             self.translate_right = False
 
-        self.thrusting = thrust != 0 or slide != 0
+        self.thrusting = thrust_inputs != 0 or slide_input != 0
 
-        if thrust != 0:
-            accel = SHIP_THRUST * 1 * thrust
+        if thrust_inputs != 0:
+            accel = self.thrust * 1 * thrust_inputs
             fx, fy = self.facing()
             # Never let thrust add speed beyond the cap, but don't cut a ship that is already over it
             self.set_velocity(self.vel_x + fx * accel * dt,
                               self.vel_y + fy * accel * dt,
                               max(speed_cap, self.speed))
 
-        if slide != 0:
-            accel = SHIP_THRUST * slide
+        if slide_input != 0:
+            accel = self.thrust * slide_input
             rx, ry = self.right_vector()
             self.set_velocity(self.vel_x + rx * accel * dt,
                               self.vel_y + ry * accel * dt,

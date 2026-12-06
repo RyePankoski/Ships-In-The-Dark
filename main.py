@@ -21,7 +21,7 @@ def main():
     clock = pygame.time.Clock()
 
     pygame.display.set_caption("Ships In The Dark")
-    pygame.display.set_icon(pygame.image.load(str(asset_dir() / "pngs" / "ico.png")))
+    pygame.display.set_icon(pygame.image.load(str(asset_dir() / "pngs" / "game" / "ico.png")))
 
     size = 1920, 1080
     screen = pygame.display.set_mode()

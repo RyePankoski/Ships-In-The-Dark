@@ -17,7 +17,8 @@ SHIP_THRUST = 70  # acceleration along the nose while thrusting
 SHIP_MAX_SPEED = 180
 SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
 THROTTLED_SPEED = SHIP_MAX_SPEED / 2
-RETRO_THRUST_FRACTION = 0.5  # reverse burn (down key) as a fraction of forward thrust
+RETRO_THRUST_FRACTION = 0.5
+RADAR_CROSS_SECTION = 100
 
 SHIP_TURN_RATE = 150  # top turn rate, degrees per second
 SHIP_TURN_ACCEL = 600  # how quickly the turn rate eases toward its target, degrees per second squared
