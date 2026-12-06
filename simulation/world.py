@@ -19,6 +19,7 @@ from simulation.settings import WorldSettings
 from ai.ai import AI
 from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance, is_empty_space_derelict
 from config.constants import *
+from utility.timer import Timer
 
 
 class Command(TypedDict):
@@ -32,6 +33,7 @@ class Command(TypedDict):
 class World:
 
     def __init__(self, seed, with_npcs=True, settings=None):
+
         self.ai_list = []
         self.seed = seed
         self.with_npcs = with_npcs  # generate drones and pirates here (False: they arrive in snapshots)
@@ -71,6 +73,7 @@ class World:
         self.private_events = []
 
         self.time = 0.0
+        self.oob_timer = Timer()
         # How the match stands for one pilot: 'playing', 'dead' or 'won' (see outcome_for).
         # Set by whoever owns the truth: the local step, or the server's snapshot.
         self.outcome = 'playing'
@@ -138,7 +141,7 @@ class World:
 
         for ship in self.ships:
             if ship.alive:
-                ship.coast(dt, self.width, self.height)
+                ship.coast(dt)
                 ship.ease_correction(dt)
                 ship.update_rect()
 
@@ -296,7 +299,7 @@ class World:
         self.missiles.append(missile)
         return missile
 
-    def flight_record_for(self, player_id):
+    def flight_record_for_ship(self, player_id):
         """The flight record for this pilot, made the first time it is needed."""
         if player_id not in self.flight_records:
             callsign = self.callsigns.get(player_id, f"PILOT-{player_id}")
@@ -372,6 +375,7 @@ class World:
             self._die_on_asteroids(ship, announce=True)
             self.handle_interference(ship)
             self.handle_derelict(ship)
+            self.handle_oob(ship, dt)
 
     def _step_missiles(self, dt):
         for missile in list(self.missiles):
@@ -509,6 +513,23 @@ class World:
                 break
             else:
                 ship.in_interference_zone = False
+
+    def handle_oob(self, ship, dt):
+        if not (ship.rect.center[0] < 0
+                or ship.rect.center[1] < 0
+                or ship.rect.center[0] > self.width
+                or ship.rect.center[1] > self.height):
+            self.oob_timer.stop()
+            ship.oob = False
+            ship.time_oob = TIME_OOB
+            return
+
+        ship.oob = True
+        ship.time_oob -= dt
+        ship.health -= dt * 5
+
+        if ship.time_oob <= 0:
+            ship.alive = False
 
     def handle_derelict(self, ship, announce=False):
         for derelict in self.derelicts:

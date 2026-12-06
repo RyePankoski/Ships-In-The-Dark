@@ -204,8 +204,6 @@ class PlayScreen(Screen):
         if net:
             if net.timed_out:
                 return 'lost'
-            # The host has sent everyone back to the lobby. This applies even to a pilot
-            # sitting on their own game over screen.
             if net.phase != session.phase_joined:
                 return 'lobby'
             state = net.take_state()

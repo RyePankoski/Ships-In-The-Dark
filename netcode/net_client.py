@@ -17,14 +17,24 @@ class NetClient:
     """
 
     def __init__(self, server_ip, callsign="", port=PORT):
-        self.server_address = (server_ip, port)
+        self.settings = WorldSettings()
         self.network = NetworkLayer(server=False)
         self.network.start()
 
-        self.callsign = callsign  # what we'd like to be called; the server has the final say
+        self.phase = 0
+        self.match_over_pending = False
+        self.since_report = HELLO_INTERVAL
 
+        self.input_seq = 0
+        self.next_action_id = 1
+        self.unacked_actions = []
+
+        self.since_sent = HELLO_INTERVAL  # say hello on the first update
+        self.last_heard = time.monotonic()
+
+        self.server_address = (server_ip, port)
         self.player_id = None
-        self.settings = WorldSettings()  # the world's parameters, as the server last said them
+        self.callsign = callsign  # what we'd like to be called; the server has the final say
         self.rejected = False
 
         self.latest_state = None
@@ -35,39 +45,16 @@ class NetClient:
         self.pending_events = []
         self.last_event_id = 0
 
-        # player_id -> callsign, and which version of it the server sent
         self.roster = {}
         self.teams = {}  # player_id -> team number, from the same roster
         self.roster_version = 0
         self.ready_pids = set()  # pilots in the lobby who have readied up
         self.ready = False  # our own READY UP light, sent to the server with each hello
         self.team = None  # our team, or None for no team; sent to the server with each hello
-
-        # Destroyed asteroid ids not yet handed to the game, and how many of the
-        # server's list we have (told back to the server so it stops resending)
         self.pending_dead = []
         self.dead_known = 0
 
-        self.input_seq = 0
-        self.next_action_id = 1
-        self.unacked_actions = []
-
         # Which phase the server is in. Bumps on every launch and every return to the lobby.
-        self.phase = 0
-        # Set when our game ends; we keep telling the server until it moves on
-        self.match_over_pending = False
-        self.since_report = HELLO_INTERVAL
-
-        self.since_sent = HELLO_INTERVAL  # say hello on the first update
-        self.last_heard = time.monotonic()
-
-    @property
-    def welcomed(self):
-        return self.player_id is not None
-
-    @property
-    def timed_out(self):
-        return time.monotonic() - self.last_heard > TIMEOUT
 
     def update(self, dt):
         # Hello until welcomed, then as a keep-alive whenever no input is going out
@@ -83,7 +70,10 @@ class NetClient:
                 self.send({'type': 'match_over'})
 
         for message, address in self.network.receive_all():
-            if address[1] != self.server_address[1]:
+            sender_port = address[1]
+            server_port = self.server_address[1]
+
+            if sender_port != server_port:
                 continue
             self.last_heard = time.monotonic()
             kind = message.get('type')
@@ -214,3 +204,11 @@ class NetClient:
 
     def close(self):
         self.network.close()
+
+    @property
+    def welcomed(self):
+        return self.player_id is not None
+
+    @property
+    def timed_out(self):
+        return time.monotonic() - self.last_heard > TIMEOUT

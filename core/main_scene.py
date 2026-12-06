@@ -1,7 +1,7 @@
 import pygame
 
 from asset_handlers.draw_game import DrawGame
-from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE, SHIP_MAX_SPEED
+from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
 from config.keybinds import Keybinds
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
@@ -75,7 +75,7 @@ class MainScene:
         # Flags
         self.lock_inputs = False
         self.vectors_on = False
-        self.grid_on = False
+        self.grid_on = True
         self.ftl_arriving = False
         self.spectating = False
 
@@ -100,9 +100,13 @@ class MainScene:
         self.missile_contact = Timer(1.5)
         self.ship_destroyed = Timer(2.0)
         self.chaff_timer = Timer(0.1)
-        self.sprint_timer = Timer(5)
+        self.sprint_timer = Timer(10)
+        self.oob_timer = Timer(5)
 
         self.ftl_traveling = True if not self.local else False
+
+    # INPUTS AND HIGH LEVEL STUFF
+    # ----------------------------------------------
 
     def update(self, dt, events=()):
         buttons = self.draw_ui.buttons
@@ -111,7 +115,7 @@ class MainScene:
 
         self.draw_ui.set_hull_damage(self.player_ship.health)
         self._update_explosions(dt)
-        self.timers(dt)
+        self._timers(dt)
 
         if self.replay is not None:
             self.update_replay(dt, events, clicks)
@@ -136,27 +140,10 @@ class MainScene:
 
         # Players can't turn or use instruments while sprinting.
         if self.player_ship.sprinting:
-            self.set_to_silent()
+            self._set_to_silent()
 
         self.last_command = self.make_command()
         return self.last_command
-
-    def handle_outcome(self, dt, clicks, events):
-        # The World decides the outcome (locally, or by the server's snapshot); here we only show it
-        if self.world.outcome == 'dead':
-            # Nothing we send matters anymore; stop repeating the last command
-            self.last_command = empty_command()
-            # Two or more others still flying: float a free camera over the match instead of the debrief screen. With one left that pilot has won, so the match is over for everyone.
-            if not self.local and len(self.spectate_targets()) > 1:
-                if self.view != 'spectate':
-                    self.start_spectate()
-                self.update_spectate(dt, clicks, events)
-            else:
-                self.end_message = ("SIGNAL LOST", "SYNCHRONIZATION LOST. DEBUG:42*1a2", 'death_screen')
-                self.start_end_replay()
-        if self.world.outcome == 'won':
-            self.end_message = ("TARGET DESTROYED", "HOSTILE SIGNAL TERMINATED", 'retro_beep')
-            self.start_end_replay()
 
     def handle_pause(self, events, clicks):
         if clicks:
@@ -173,11 +160,11 @@ class MainScene:
         if self.lock_inputs:
             return
         if key_pressed(events, self.binds.cloak_up):
-            self._cloak_up()
+            self._handle_cloaking('cloak_up')
         if key_pressed(events, self.binds.cloak_down):
-            self._cloak_down()
+            self._handle_cloaking('cloak_down')
         if key_pressed(events, self.binds.silent):
-            self.set_to_silent()
+            self._set_to_silent()
         if key_pressed(events, self.binds.decoy):
             self._decoy()
         if key_pressed(events, self.binds.fire_missile):
@@ -233,41 +220,6 @@ class MainScene:
         for action in clicks:
             self.handle_button_click(action)
 
-    def set_to_silent(self):
-        self.laser_assessor.on = False
-        self.close_range_scan.on = False
-        self.blink.interrupt()
-        self.deep_field_scan.on = False
-        self.radar_system.scanning = False
-        self.range_bands.on = False
-        self.player_ship.dampening = False
-        if self.mining_laser.on:
-            self.mining_laser.toggle()
-        self.jammer.on = False
-        self.player_ship.cloaking_value = 0
-
-    # This function bundles everything the player wants to do, so it can be sent to the server or world.
-    def make_command(self):
-        ship = self.player_ship
-        command = empty_command()
-        command['move'] = held_movement()
-        command['laser_target'] = self.laser_assessor.hit_id
-        command['actions'] = self._drain_outbox()
-        command['jammer'] = {'on': self.jammer.on, 'angle': self.jammer.angle}
-        command['power'] = {
-            'jamming': ship.jamming,
-            'laser_on': ship.laser_on,
-            'prox_scan_on': ship.prox_scan_on,
-            'blinking': ship.blinking,
-            'deep_field_on': ship.deep_field_on,
-            'dampening': ship.dampening,
-            'material_assessor_on': ship.material_assessor_on,
-            'radar_scan_on': ship.radar_scan_on,
-            'range_bands_on': ship.range_bands_on,
-            'sprinting': ship.sprinting,
-        }
-        return command
-
     def handle_button_click(self, action):
         # What each console button does. A new button needs a branch here. Keys are in handle_inputs.
         if action == 'toggle_laser':
@@ -299,30 +251,75 @@ class MainScene:
         elif action == 'toggle_dampening':
             self._toggle_dampening()
         elif action == 'silent':
-            self.set_to_silent()
+            self._set_to_silent()
         elif action == 'cloak_up':
-            self._cloak_up()
+            self._handle_cloaking(action)
         elif action == 'cloak_down':
-            self._cloak_down()
+            self._handle_cloaking(action)
         elif action == 'fuel_acknowledge':
             self._fuel_acknowledge()
-
-        # Displays
         elif action == 'toggle_vectors':
             self._toggle_vectors()
-        elif action == 'toggle_map':
-            self._toggle_map()
+
+        # Map markers
         elif action == 'marker_add':
-            self._marker_add()
+            self._handle_markers('marker_add')
         elif action == 'marker_place':
-            self._marker_place()
+            self._handle_markers(action)
         elif action == 'marker_cancel':
-            self._marker_cancel()
+            self._handle_markers(action)
         elif action == 'marker_clear':
-            self._marker_clear()
+            self._handle_markers(action)
         elif action.startswith('marker_shape_'):
             self.map.choose_shape(action[len('marker_shape_'):])
             self.audio_manager.play_sfx('map_marker')
+
+    def make_command(self):
+        ship = self.player_ship
+        command = empty_command()
+        command['move'] = held_movement()
+        command['laser_target'] = self.laser_assessor.hit_id
+        command['actions'] = self._drain_outbox()
+        command['jammer'] = {'on': self.jammer.on, 'angle': self.jammer.angle}
+        command['power'] = {
+            'jamming': ship.jamming,
+            'laser_on': ship.laser_on,
+            'prox_scan_on': ship.prox_scan_on,
+            'blinking': ship.blinking,
+            'deep_field_on': ship.deep_field_on,
+            'dampening': ship.dampening,
+            'material_assessor_on': ship.material_assessor_on,
+            'radar_scan_on': ship.radar_scan_on,
+            'range_bands_on': ship.range_bands_on,
+            'sprinting': ship.sprinting,
+        }
+        return command
+
+    def _drain_outbox(self):
+        actions = list(self._outbox)
+        # Cleared, not replaced: the instruments append to this same list
+        self._outbox.clear()
+        return actions
+
+    # HANDLE WORLD-WIDE THINGS
+    # -------------------------------------------------------
+
+    def handle_outcome(self, dt, clicks, events):
+        # The World decides the outcome (locally, or by the server's snapshot); here we only show it
+        if self.world.outcome == 'dead':
+            # Nothing we send matters anymore; stop repeating the last command
+            self.last_command = empty_command()
+            # Two or more others still flying: float a free camera over the match instead of the debrief screen. With one left that pilot has won, so the match is over for everyone.
+            if not self.local and self.number_of_alive_pilots() > 1:
+                if self.view != 'spectate':
+                    self.start_spectate()
+                self.update_spectate(dt, clicks, events)
+            else:
+                self.end_message = ("SIGNAL LOST", "SYNCHRONIZATION LOST. DEBUG:42*1a2", 'death_screen')
+                self.start_end_replay()
+        if self.world.outcome == 'won':
+            self.end_message = ("TARGET DESTROYED", "HOSTILE SIGNAL TERMINATED", 'retro_beep')
+            self.start_end_replay()
 
     def handle_general_sound_effects(self):
         ship = self.player_ship
@@ -389,26 +386,7 @@ class MainScene:
                 if player_id == self.my_id:
                     self.audio_manager.play_sfx('material_scan_complete')
 
-    def timers(self, dt):
-        self.missile_contact.update(dt)
-        self.ship_destroyed.update(dt)
-        self.sprint_timer.update(dt)
-
-        if self.ftl_traveling:
-            self.lock_inputs = True
-            self.ftl_travel_timer.arm()
-            if self.ftl_travel_timer.update(dt):
-                self.ftl_traveling = False
-                self.ftl_arriving = True
-                self.ftl_arrival_timer.start()
-                self.lock_inputs = False
-                self.audio_manager.play_sfx('p_field_open')
-
-        if self.ftl_arriving:
-            if self.ftl_arrival_timer.update(dt):
-                self.ftl_arriving = False
-
-    # END SCREEN AND SPECTATE
+    # END SCREEN
     # --------------------------------------
     def end_options(self, key_hints=True):
         """What the pilot can do from the game over (or spectate) screen."""
@@ -431,16 +409,13 @@ class MainScene:
         elif 'return_to_menu' in clicks or enter or escape:
             self.outcome = 'menu'
 
-    # The game over screen is the flight replay. It starts playing on its own, with the leave buttons under it.
     def start_end_replay(self):
-        self.audio_manager.stop_all()
         self.view = 'replay'
         self.replay = ReplayState(self.world)
         self.replay.playing = True
         self.audio_manager.stop_all()
         self.audio_manager.play_sfx(self.end_message[2])
 
-    # Buttons and keys drive the replay. Leaving the match (lobby or menu) goes through check_leave_match.
     def update_replay(self, dt, events, clicks):
         replay = self.replay
         self.check_leave_match(clicks, events)
@@ -454,10 +429,19 @@ class MainScene:
             replay.step_back()
         replay.update(dt)
 
-    def spectate_targets(self):
-        """Living pilots other than us, in player_id order."""
-        return sorted((ship for ship in self.world.ships if ship is not self.player_ship and ship.alive),
-                      key=lambda ship: ship.player_id)
+    # SPECTATE
+    # ---------------------------------------------
+
+    def number_of_alive_pilots(self):
+        alive = 0
+        for ship in self.world.ships:
+            if ship is self.player_ship:
+                continue
+            elif not ship.alive:
+                continue
+            else:
+                alive += 1
+        return alive
 
     def start_spectate(self):
         self.view = 'spectate'
@@ -466,19 +450,19 @@ class MainScene:
         self.spectating = True
 
     def update_spectate(self, dt, clicks, events):
-        """Free camera after our ship is gone: WASD or the arrows pan, the mouse wheel or 5 and Y zoom."""
+
+        direction = 0
 
         # Continue to predict otherwise nothing moves on spectators' screens.
-
         self.world.predict(self.my_id, None, dt)
         self.last_command = empty_command()
         for event in events:
             if event.type == pygame.MOUSEWHEEL:
-                self.zoom_spectate(event.y)
+                direction = event.y
         if key_pressed(events, pygame.K_y):
-            self.zoom_spectate(1)
+            direction = 1
         if key_pressed(events, pygame.K_5):
-            self.zoom_spectate(-1)
+            direction = -1
 
         # Zoomed out, the same screen speed covers more of the world
         step = SPECTATE_PAN_SPEED * dt / self.spectate_zoom
@@ -496,21 +480,29 @@ class MainScene:
 
         self.check_leave_match(clicks, events)
 
-    def zoom_spectate(self, direction):
-        """direction is +1 to zoom in, -1 to zoom out. Each step is the same factor, so in and out cancel."""
         self.spectate_zoom = min(max(self.spectate_zoom * 1.25 ** direction, SPECTATE_MIN_ZOOM), 1.0)
 
     # DRAW STUFF
     # --------------------------------------
+    def find_camera(self):
+        focus = self.player_ship.rect.center
+        view_width, view_height = self.draw_ui.view_size()
+        # The camera is the world position of the screen's top-left corner
+        camera_x = focus[0] - view_width / 2 / VIEW_ZOOM
+        camera_y = focus[1] - view_height / 2 / VIEW_ZOOM
+        return camera_x, camera_y
+
     def draw_replay(self):
         replay = self.replay
         self.draw_ui.buttons.begin_frame()
-        self.draw_ui.draw_replay_map(replay.asteroids, replay.derelicts, replay.pilots, replay.width, replay.height,
+        self.draw_ui.draw_replay_map(replay.asteroids, replay.derelicts, replay.pilots, replay.missile_paths,
+                                     replay.width, replay.height,
                                      replay.progress, replay.playing, replay.end_time,
                                      self.end_message[0], self.end_options())
         self.draw_ui.buttons.end_frame()
 
     def draw(self):
+
         if self.view == 'play':
             self.draw_scene()
         elif self.view == 'spectate':
@@ -531,7 +523,6 @@ class MainScene:
         self.draw_ui.buttons.end_frame()
 
     def draw_spectate_world(self):
-        """The world from the free camera. Zooming out shows more than the window holds, so it is drawn onto a bigger surface and scaled down into the window."""
         window = self.draw_ui.screen
         surface = self.spectate_surface()
         # The draw code draws to draw_game.screen and draw_ui.screen, so both point at the surface while the world is drawn
@@ -630,6 +621,7 @@ class MainScene:
         self.draw_ui.draw_pause_console(self.pause)
 
         self.draw_ui.buttons.end_frame()
+        self.draw_oob()
 
     def draw_world(self, camera_x, camera_y):
         """Everything in space, seen from the camera (no cockpit overlays)."""
@@ -651,6 +643,10 @@ class MainScene:
 
         self.draw_game.draw_laser(world.lasers, (camera_x, camera_y))
 
+    def draw_oob(self):
+        if self.player_ship.oob:
+            self.draw_ui.draw_viewport_banner(f"[LOSING CONNECTION] [HULL DAMAGE!] [TIMEOUT] : {int(self.player_ship.time_oob)}", (255, 0, 0), 100)
+
     def instrument_hidden(self, instrument):
         if instrument is self.radar_system:
             return 'radar' in self.hud_hidden
@@ -664,27 +660,46 @@ class MainScene:
             return 'jammer' in self.hud_hidden
         return False
 
-    def find_camera(self):
-        focus = self.player_ship.rect.center
-        view_width, view_height = self.draw_ui.view_size()
-        # The camera is the world position of the screen's top-left corner
-        camera_x = focus[0] - view_width / 2 / VIEW_ZOOM
-        camera_y = focus[1] - view_height / 2 / VIEW_ZOOM
-        return camera_x, camera_y
+    # INSTRUMENTS
+    # ---------------------------------------------------------------
 
-    # PRIVATE FUNCTIONS
-    # --------------------------------------
+    def _timers(self, dt):
+        self.missile_contact.update(dt)
+        self.ship_destroyed.update(dt)
+        self.sprint_timer.update(dt)
 
-    def _cloak_up(self):
-        self._outbox.append({'type': 'cloak_up'})
+        if self.ftl_traveling:
+            self.lock_inputs = True
+            self.ftl_travel_timer.arm()
+            if self.ftl_travel_timer.update(dt):
+                self.ftl_traveling = False
+                self.ftl_arriving = True
+                self.ftl_arrival_timer.start()
+                self.lock_inputs = False
+                self.audio_manager.play_sfx('p_field_open')
 
-    def _cloak_down(self):
-        self._outbox.append({'type': 'cloak_down'})
+        if self.ftl_arriving:
+            if self.ftl_arrival_timer.update(dt):
+                self.ftl_arriving = False
 
-    def _decoy(self):
-        if self.player_ship.can_deploy_decoy():
-            self._outbox.append({'type': 'decoy'})
-            self.audio_manager.play_sfx('deploy_decoy')
+    def _set_to_silent(self):
+        self.laser_assessor.on = False
+        self.close_range_scan.on = False
+        self.blink.interrupt()
+        self.deep_field_scan.on = False
+        self.radar_system.scanning = False
+        self.range_bands.on = False
+        self.player_ship.dampening = False
+        if self.mining_laser.on:
+            self.mining_laser.toggle()
+        self.jammer.on = False
+        self.player_ship.cloaking_value = 0
+
+    def _handle_cloaking(self, intent):
+        if intent == 'cloak_up':
+            self._outbox.append({'type': 'cloak_up'})
+        if intent == 'cloak_down':
+            self._outbox.append({'type': 'cloak_down'})
 
     def _toggle_jammer(self):
         if not self.player_ship.jammer_fuel_low():
@@ -695,14 +710,31 @@ class MainScene:
         if self.sprint_timer.is_running():
             return
         if self.player_ship.sprinting:
-            self.sprint_timer.start(5)
-
-        # if self.player_ship.sprinting and self.player_ship.speed > SHIP_MAX_SPEED:
-        #     self.player_ship.speed = SHIP_MAX_SPEED
+            self.sprint_timer.start(10)
 
         self.player_ship.sprinting = not self.player_ship.sprinting
 
         print(self.player_ship.sprinting)
+
+    def _toggle_dampening(self):
+        self.player_ship.dampening = not self.player_ship.dampening
+        self.audio_manager.play_sfx('inertial_dampener')
+
+    def _toggle_vectors(self):
+        self.vectors_on = not self.vectors_on
+        self.audio_manager.play_sfx('map_open' if self.vectors_on else 'map_close')
+
+    def _toggle_map(self):
+        self.map.toggle()
+        self.audio_manager.play_sfx('map_open' if self.map.is_open else 'map_close')
+
+    # DEPLOYABLE
+    # -------------------------------------------------------
+
+    def _decoy(self):
+        if self.player_ship.can_deploy_decoy():
+            self._outbox.append({'type': 'decoy'})
+            self.audio_manager.play_sfx('deploy_decoy')
 
     def _chaff(self, dt):
         if not self.chaff_timer.is_running():
@@ -720,6 +752,9 @@ class MainScene:
             self.audio_manager.play_sfx('fire_missile')
             self.audio_manager.play_sfx('missile_en_route')
 
+    # DEBUG
+    # --------------------------------------------------
+
     def _debug_enemy_fire(self):
         # The debug "enemy fires at me" key only exists in single-player
         if self.local and self.enemy_ships:
@@ -734,37 +769,22 @@ class MainScene:
             if enemy.current_draw > 5:
                 enemy.current_draw = 0
 
-    def _toggle_dampening(self):
-        self.player_ship.dampening = not self.player_ship.dampening
-        self.audio_manager.play_sfx('inertial_dampener')
+    # UI
+    # -----------------------------------------
 
-    def _fuel_acknowledge(self):
-        self.player_ship.fuel_acknowledge = not self.player_ship.fuel_acknowledge
-        self.audio_manager.play_sfx('fuel_fault_acknowledge')
-
-    def _toggle_vectors(self):
-        self.vectors_on = not self.vectors_on
-        self.audio_manager.play_sfx('map_open' if self.vectors_on else 'map_close')
-
-    def _toggle_map(self):
-        self.map.toggle()
-        self.audio_manager.play_sfx('map_open' if self.map.is_open else 'map_close')
-
-    def _marker_add(self):
-        self.map.start_marker()
-        self.audio_manager.play_sfx('map_marker')
-
-    def _marker_place(self):
-        if self.map.place(self.draw_ui.marker_from_click(self.map.marker_mode)):
-            self.audio_manager.play_sfx('map_marker_place')
-
-    def _marker_cancel(self):
-        self.map.cancel_marker()
-        self.audio_manager.play_sfx('cancel')
-
-    def _marker_clear(self):
-        self.map.clear_markers()
-        self.audio_manager.play_sfx('map_marker_delete')
+    def _handle_markers(self, intent):
+        if intent == 'marker_add':
+            self.map.start_marker()
+            self.audio_manager.play_sfx('map_marker')
+        if intent == 'marker_clear':
+            self.map.clear_markers()
+            self.audio_manager.play_sfx('map_marker_delete')
+        if intent == 'marker_cancel':
+            self.map.cancel_marker()
+            self.audio_manager.play_sfx('cancel')
+        if intent == 'marker_place':
+            if self.map.place(self.draw_ui.marker_from_click(self.map.marker_mode)):
+                self.audio_manager.play_sfx('map_marker_place')
 
     def _escape(self):
         if self.map.placing:
@@ -775,35 +795,17 @@ class MainScene:
             self.pause.open()
             self.audio_manager.play_sfx('pause')
 
-    def _drain_outbox(self):
-        actions = list(self._outbox)
-        # Cleared, not replaced: the instruments append to this same list
-        self._outbox.clear()
-        return actions
+    def _fuel_acknowledge(self):
+        self.player_ship.fuel_acknowledge = not self.player_ship.fuel_acknowledge
+        self.audio_manager.play_sfx('fuel_fault_acknowledge')
+
+    # MISC
+    # ----------------------------------------
 
     def _update_explosions(self, dt):
         for explosion in self.explosions:
             explosion.update(dt)
         self.explosions = [explosion for explosion in self.explosions if not explosion.finished]
-
-    def _update_ship_power_use(self):
-        self.player_ship.laser_on = self.laser_assessor.on
-        self.player_ship.prox_scan_on = self.close_range_scan.on
-        self.player_ship.blinking = self.blink.charging
-        self.player_ship.deep_field_on = self.deep_field_scan.on
-        self.player_ship.radar_scan_on = self.radar_system.scanning
-        self.player_ship.material_assessor_on = self.material_assessor.scanning is not None
-        self.player_ship.range_bands_on = self.range_bands.on
-        self.player_ship.jamming = self.jammer.on
-
-        if self.player_ship.fuel < SHIP_MAX_FUEL / 2:
-            self.material_assessor.on = False
-        if self.player_ship.fuel < SHIP_MAX_FUEL / 4:
-            self.range_bands.on = False
-        if self.player_ship.dfs_fuel_low():
-            self.deep_field_scan.on = False
-        if self.player_ship.jammer_fuel_low():
-            self.jammer.on = False
 
     # PROPERTIES
     # ---------------------------------------------

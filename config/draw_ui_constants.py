@@ -18,14 +18,14 @@ MENU_SMALL_SIZE = 18
 MENU_KEY_SIZE = 26
 
 # Colour roles: what each colour means on the console
-BORDER = theme.AMBER            # primary frame colour
+BORDER = theme.AMBER  # primary frame colour
 SCOPE_GRID = theme.AMBER_FAINT  # world grid lines
 SCOPE_GRID_TEXT = theme.AMBER_DIM
 HUD_AMBER = theme.AMBER
 DATA = theme.GREEN
-LASER_ACTIVE = theme.GREEN     # your beam is a sensor
+LASER_ACTIVE = theme.GREEN  # your beam is a sensor
 LASER_PAINTED = theme.AMBER_BRIGHT  # ...that has something on it
-CAUTION_RED = (200, 30, 30)    # radar hatching past the world edge
+CAUTION_RED = (200, 30, 30)  # radar hatching past the world edge
 
 # The large scope panels (deep field scan, tactical map, replay map)
 SCOPE_BG = theme.BG_SENSOR
@@ -67,7 +67,10 @@ TACTICAL_MAP_RANGE = 5000
 MARKER_SHAPES = ("CIRCLE", "SQUARE", "TRIANGLE", "DIAMOND", "CROSS")
 REPLAY_PILOT_COLORS = (theme.GREEN, theme.AMBER_BRIGHT, theme.RED_BRIGHT, theme.WHITE, theme.GREEN_BRIGHT)
 REPLAY_MISSILE_COLOR = theme.RED_BRIGHT
+REPLAY_MISSILE_PATH_COLOR = (170, 170, 170)
 REPLAY_DECOY_COLOR = (180, 90, 255)
+REPLAY_MISSILE_PATH_ALPHA = 82
+REPLAY_MISSILE_DOT_SPACING = 6
 
 # Deep field scan headings: (compass point, degrees)
 DFS_HEADINGS = (("N", 0), ("NE", 45), ("E", 90), ("SE", 135),
@@ -76,7 +79,7 @@ DFS_HEADINGS = (("N", 0), ("NE", 45), ("E", 90), ("SE", 135),
 # Training splash
 TUTORIAL_SPLASH_SECONDS = 3.5
 TUTORIAL_SPLASH_ORBIT_SCALE = 1.35  # size of the ship's lap relative to the ring
-TUTORIAL_SPLASH_BAR_LENGTH = 27     # '#' characters in a full loading bar
+TUTORIAL_SPLASH_BAR_LENGTH = 27  # '#' characters in a full loading bar
 
 # Boot splash timing: when the log starts, the gap between lines and typing speed
 BOOT_START = 1.1
@@ -87,8 +90,8 @@ BOOT_PROMPT_AFTER = 4.2  # seconds before "PRESS ENTER TO CONTINUE" starts blink
 # Jamming artifacts: horizontal slices of a panel torn sideways
 JAM_SCALAR = 3
 JAM_SLICE_COUNT = 10 * JAM_SCALAR
-JAM_SLICE_MAX_HEIGHT = 6 * JAM_SCALAR   # px
-JAM_SLICE_MAX_SHIFT = 14 * JAM_SCALAR # px either way
+JAM_SLICE_MAX_HEIGHT = 6 * JAM_SCALAR  # px
+JAM_SLICE_MAX_SHIFT = 14 * JAM_SCALAR  # px either way
 
 # Jammer cone on the radar
 JAMMER_CONE_COLOR = (255, 220, 0)

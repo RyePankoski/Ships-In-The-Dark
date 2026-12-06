@@ -22,6 +22,7 @@ class Ship(DirectionSteered):
         self.wreckage_alive = True
         self.getting_token = False
         self.callsign = callsign
+        self.ship_type = 'fighter'
 
         # Positional and movement
         self.pos_x = x
@@ -55,6 +56,7 @@ class Ship(DirectionSteered):
         self.go_silent = False
         self.health_low = False
         self.sprinting = False
+        self.oob = False
 
         # Power / Fuel specifics
         self.fuel = SHIP_MAX_FUEL
@@ -92,6 +94,7 @@ class Ship(DirectionSteered):
 
         self.shrink_timer = Timer()
         self.shrink = 0
+        self.time_oob = TIME_OOB
 
         self.sprint_cooldown_timer = Timer()
 
@@ -138,7 +141,7 @@ class Ship(DirectionSteered):
             return
 
         self.move(dt)
-        self.bounce(width, height)
+        # self.bounce(width, height)
         self.handle_shrink(dt)
         self.cooldowns(dt)
         self.update_rect()
@@ -201,14 +204,12 @@ class Ship(DirectionSteered):
     def on_radar_ping(self, angle):
         self.enemy_radar_ping_coordinates.append(angle)
 
-    def coast(self, dt, width, height):
+    def coast(self, dt):
         self.move(dt)
         self.update_rect()
 
         if not self.thrusting:
             self.dampen(dt)
-
-        self.bounce(width, height)
 
     def fire(self):
         if not self.missile_cooling_down:
@@ -351,12 +352,12 @@ class Ship(DirectionSteered):
 
     def brake_ship(self, dt):
         factor = math.exp(-BRAKE_DRAG * dt)
-        self.set_velocity(self.vel_x * factor, self.vel_y * factor, self.max_speed)
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.max_speed, self.speed))
 
     def dampen(self, dt):
         k = FLIGHT_ASSIST_DRAG if self.dampening else DRIFT_DRAG
         factor = math.exp(-k * dt)
-        self.set_velocity(self.vel_x * factor, self.vel_y * factor, self.max_speed)
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.max_speed, self.speed))
 
     def set_velocity(self, vx, vy, max_speed=SHIP_MAX_SPEED):
         """Store a velocity vector as (dir, speed), clamped to max_speed."""
@@ -374,10 +375,21 @@ class Ship(DirectionSteered):
             self.dir_y = 0
 
     def bounce(self, width, height):
-        if self.pos_x > width or self.pos_x < 0:
+        if self.rect.center[0] > width:
             self.dir_x *= -1
-        if self.pos_y > height or self.pos_y < 0:
+            self.pos_x = width
+
+        if self.rect.center[1] > height:
+            self.pos_y = height
             self.dir_y *= -1
+
+        if self.rect.center[0] < 0:
+            self.dir_x *= -1
+            self.pos_x = 0
+
+        if self.rect.center[1] < 0:
+            self.dir_y *= -1
+            self.pos_y = 0
 
     def update_rect(self):
         self.rect.x = self.pos_x

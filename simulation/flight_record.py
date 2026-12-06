@@ -9,7 +9,8 @@ class FlightRecord:
     def __init__(self, callsign):
         self.callsign = callsign
         self.positions = []  # {'t', 'pos'}, one every POSITION_RECORD_SECONDS
-        self.actions = []  # {'t', 'type', ...}: jumps, missiles and decoys
+        self.actions = []
+        self.missile_positions = {}  # net_id -> [{'t', 'pos'}], one path per missile
         self.last_center = None
         self.sample_timer = Timer()
 

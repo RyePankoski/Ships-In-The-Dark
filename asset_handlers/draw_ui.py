@@ -1556,34 +1556,16 @@ class DrawUI:
     # Overlays on the flight window
     # ------------------------------------------------------------------
 
-    # Coordinate grid overlay in world space. The labels are world coordinates.
+    # Dashed red outline of the world's edge, in world space.
     def draw_world_grid(self, camera_x, camera_y, show_grid=True, show=True):
         if not show or not show_grid:
             return
 
-        screen_width, screen_height = self.screen.get_size()
-        world_left, world_right, world_top, world_bottom = self._get_world_bounds()
-
-        start_x = int(camera_x / GRID_SIZE) * GRID_SIZE
-        start_y = int(camera_y / GRID_SIZE) * GRID_SIZE
-
-        x = start_x
-        while x < camera_x + screen_width / VIEW_ZOOM:
-            screen_x = (x - camera_x) * VIEW_ZOOM
-            if world_left < screen_x < world_right:
-                pygame.draw.line(self.screen, k.SCOPE_GRID, (screen_x, world_top), (screen_x, world_bottom), 1)
-                label = ui_legacy_font(k.FONT_SIZE_GRID).render(str(int(x)), True, k.SCOPE_GRID_TEXT)
-                self.screen.blit(label, (screen_x + px(5), world_top + px(5)))
-            x += GRID_SIZE
-
-        y = start_y
-        while y < camera_y + screen_height / VIEW_ZOOM:
-            screen_y = (y - camera_y) * VIEW_ZOOM
-            if world_top < screen_y < world_bottom:
-                pygame.draw.line(self.screen, k.SCOPE_GRID, (world_left, screen_y), (world_right, screen_y), 1)
-                label = ui_legacy_font(k.FONT_SIZE_GRID).render(str(int(y)), True, k.SCOPE_GRID_TEXT)
-                self.screen.blit(label, (world_left + px(5), screen_y + px(5)))
-            y += GRID_SIZE
+        left, top = world_to_view(0, 0, camera_x, camera_y)
+        right, bottom = world_to_view(self.world_width, self.world_height, camera_x, camera_y)
+        corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+        for start, end in zip(corners, corners[1:] + corners[:1]):
+            self._draw_dashed_line(start, end, theme.RED)
 
     # Red blinking border around the flight window while a missile has a lock on us.
     def draw_missile_lock_warning(self, locked, show=True):
@@ -2563,11 +2545,13 @@ class DrawUI:
         return (marker_mode, wx, wy)
 
     # After-action replay: the whole world with every asteroid as a circle, and each
-    # pilot's recorded flight drawn up to `progress` (in samples, see ReplayState).
-    # pilots: [(callsign, [(x, y), ...]), ...]. The control buttons are registered here
-    # with replay_* actions, which MainScene routes. options: (action, label, key) for the
-    # leave buttons (BACK TO LOBBY, BACK TO MENU) that sit on the same row.
-    def draw_replay_map(self, asteroids, derelicts, pilots, world_width, world_height, progress, playing, end_time, headline, options, show=True):
+    # pilot's recorded flight drawn up to `progress` (in samples, see ReplayState), and each
+    # missile's path as a faint dotted line.
+    # pilots: [(callsign, [(x, y), ...]), ...]. missile_paths: [[{'t', 'pos'}, ...], ...].
+    # The control buttons are registered here with replay_* actions, which MainScene routes.
+    # options: (action, label, key) for the leave buttons (BACK TO LOBBY, BACK TO MENU) that sit
+    # on the same row.
+    def draw_replay_map(self, asteroids, derelicts, pilots, missile_paths, world_width, world_height, progress, playing, end_time, headline, options, show=True):
         if not show:
             return
         w, h = self.screen.get_size()
@@ -2621,6 +2605,17 @@ class DrawUI:
             sprite = pygame.transform.rotozoom(derelict.image, 0, scale / VIEW_ZOOM)
             centre = to_screen(derelict.pos_x, derelict.pos_y)
             self.screen.blit(sprite, sprite.get_rect(center=(int(centre[0]), int(centre[1]))))
+
+        # Missile paths go on a transparent layer so they stay see-through over the map
+        path_layer = pygame.Surface(map_rect.size, pygame.SRCALPHA)
+        path_color = (*k.REPLAY_MISSILE_PATH_COLOR, k.REPLAY_MISSILE_PATH_ALPHA)
+        for path in missile_paths:
+            runs, _ = self._track_runs(self._timeline(path, []), progress)
+            for run in runs:
+                points = [(x - map_rect.left, y - map_rect.top) for x, y in (to_screen(*p) for p in run)]
+                for start, end in zip(points, points[1:]):
+                    self._draw_dotted_line(path_layer, start, end, path_color)
+        self.screen.blit(path_layer, map_rect.topleft)
 
         for i, (_, positions, actions) in enumerate(pilots):
             color = k.REPLAY_PILOT_COLORS[i % len(k.REPLAY_PILOT_COLORS)]
@@ -2721,6 +2716,18 @@ class DrawUI:
         size = px(size)
         pygame.draw.line(self.screen, color, (cx - size, cy - size), (cx + size, cy + size), px(2))
         pygame.draw.line(self.screen, color, (cx - size, cy + size), (cx + size, cy - size), px(2))
+
+    # Dots along a straight line, on the given surface. Points are in that surface's pixels.
+    def _draw_dotted_line(self, surface, start, end, color, spacing=k.REPLAY_MISSILE_DOT_SPACING):
+        length = math.hypot(end[0] - start[0], end[1] - start[1])
+        if length == 0:
+            return
+        dx, dy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
+        spacing = px(spacing)
+        distance = 0.0
+        while distance <= length:
+            pygame.draw.circle(surface, color, (int(start[0] + dx * distance), int(start[1] + dy * distance)), px(1))
+            distance += spacing
 
     def _draw_dashed_line(self, start, end, color, dash=6, gap=5):
         length = math.hypot(end[0] - start[0], end[1] - start[1])

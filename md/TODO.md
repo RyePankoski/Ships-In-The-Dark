@@ -27,7 +27,9 @@ DONE:
 ~~— Hide the cmd prompt when the game is running~~
 ~~— The replay auto starts, and autoplay. Basically, make the replay screen, the post-game screen.~~
 ~~— Make the hitbox for the laser scale with distance up to 100, down to a true scale.~~
+
 ~~— Make the dfs scanner also an octagon around the ship in the ship window. Rather large.~~
+
 ~~— Make the translation absolute, not relative~~
 ~~— Brake does not work in mp.~~
 ~~— Interference range is too large~~
@@ -42,6 +44,10 @@ DONE:
 ~~— Finish adding events to the replay, decoys, missiles, deaths, mining.~~
 ~~— The blink dotted lines are often wrong, and it draws a solid line across the map.~~
 ~~— Teammates seem unable to destroy asteroids in teams mode.~~
+~~— Going oob hurts the player and eventually kills them.~~
+~~— When someone leaves the match, their corpse disappears.~~
+~~— When someone leaves, their historic position data is lost, and we can't see where they went.~~
+
 
 
 IN PROGRESS:
@@ -49,16 +55,11 @@ IN PROGRESS:
 
 EASY:
 — Make the game use an asset folder that lives next to the exe.
-— Because of the change above, make the hitbox reduction to 2/3, rather than 1/2
-— Leaving the edge of the map highlights you and announces your position.
 
 MEDIUM:
-— When someone leaves the match, their corpse disappears.
 — add an escape menu higher up, in the client, so it can be used anywhere
-— Thrust seems sort of weak online? Could be placebo.
 — Log dump file for errors
 — When your team wins, it should show a screen that says who won, before moving to the replay end screen.
-— When someone leaves, their historic position data is lost, and we can't see where they went.
 — Players think mines would be a cool addition. They don't show up on any instrument, but can be seen. They are partly cloaked.
 
 HARD:

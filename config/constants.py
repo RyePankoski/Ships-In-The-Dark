@@ -104,11 +104,13 @@ ARRIVAL_SECONDS = 2
 # ---------------------------------------------------------------------------
 # Weapons: missiles
 # ---------------------------------------------------------------------------
-MISSILE_THRUST = 500
+MISSILE_THRUST = 400
 MISSILE_MAX_SPEED = 1000
-MISSILE_FUEL = 20
+MISSILE_FUEL = 25
 MISSILE_FUEL_USE_RATE = 5
 TOTAL_MISSILES = 10
+
+TIME_OOB = 10
 
 # seconds of fuel = missile_fuel/missile_fuel_use_rate
 #
