@@ -1,8 +1,5 @@
-import math
-
 from instruments.instrument import Instrument
 from config.constants import MINING_RANGE, MINING_YIELD
-from objects.ship import Ship
 from utility.geometry import squared_distance
 
 
@@ -39,7 +36,7 @@ class MiningLaser(Instrument):
     def draw_overlay(self, ui, camera_x, camera_y):
         if not self.ship.mining_on or self.ship.mining_target is None:
             return
-        rock = self.world.find(self.ship.mining_target)
+        rock = self.world.find_object_by_id(self.ship.mining_target)
         if rock is not None:
             ui.draw_mining_beam(self.ship, rock, self.ship.mining_progress, camera_x, camera_y)
 

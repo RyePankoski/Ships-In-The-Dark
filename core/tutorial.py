@@ -3,7 +3,7 @@ import random
 import pygame
 import pygame.constants
 
-from objects.decoy import Decoy
+from objects.deployables.decoy import Decoy
 from utility.timer import Timer
 from config.tutorial_messages import build_steps
 

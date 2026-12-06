@@ -3,15 +3,16 @@ import random
 import string
 from typing import TypedDict
 
-from objects.asteroid import Asteroid
-from objects.chaff import Chaff
-from objects.decoy import Decoy
-from objects.drone import Drone
-from objects.interference_zone import InterferenceZone
-from objects.mining_vessel import MiningVessel
-from objects.missile import Missile
-from objects.derelict import Derelict
-from objects.ship import Ship
+from objects.ships.frigate import Frigate
+from objects.world_objects.asteroid import Asteroid
+from objects.deployables.chaff import Chaff
+from objects.deployables.decoy import Decoy
+from objects.world_objects.drone import Drone
+from objects.world_objects.interference_zone import InterferenceZone
+from objects.world_objects.mining_vessel import MiningVessel
+from objects.deployables.missile import Missile
+from objects.world_objects.derelict import Derelict
+from objects.ships.ship import Ship
 from simulation.contacts import Contacts
 from simulation.flight_record import FlightRecord
 from simulation.grid import Grid
@@ -33,14 +34,17 @@ class Command(TypedDict):
 class World:
 
     def __init__(self, seed, with_npcs=True, settings=None):
-
-        self.ai_list = []
         self.seed = seed
-        self.with_npcs = with_npcs  # generate drones and pirates here (False: they arrive in snapshots)
         self.settings = settings or WorldSettings()
         self.width = self.height = self.settings.size
+        self.with_npcs = with_npcs
+        self.outcome = 'playing'
+
+        self.contacts = Contacts(self)
+        self.rng = random.Random(None if seed is None else f"{seed}:gameplay")
 
         self.ships = []
+        self.ai_list = []
         self.derelicts = []
         self.missiles = []
         self.decoys = []
@@ -53,47 +57,27 @@ class World:
         self.pirates = Grid()
 
         self.dead_asteroid_ids = set()
-        # Same ids in the order they died. The server sends each client only the
-        # part of this it hasn't confirmed yet (see netcode/server.py).
         self.dead_asteroid_log = []
 
-        # player_id -> callsign, for every pilot in this world
         self.callsigns = {}
-        # player_id -> FlightRecord, for every pilot who has flown here. Kept by player, not on
-        # the ship, so a pilot's history survives them leaving (remove_ship only drops the ship).
         self.flight_records = {}
-        # net_ids of the missiles and decoys already put in a flight record (see core/replay.py)
         self.launches_recorded = set()
+        self._next_id = FIRST_OBJECT_ID
 
-        # Things that happened during the last step, for the client to react to
-        # (sounds etc). Only meaningful when the world is stepped locally.
         self.events = []
-        # Same, but only for some pilots: [(player_ids, event), ...]. The server sends each
-        # one only to those pilots.
         self.private_events = []
 
         self.time = 0.0
         self.oob_timer = Timer()
-        # How the match stands for one pilot: 'playing', 'dead' or 'won' (see outcome_for).
-        # Set by whoever owns the truth: the local step, or the server's snapshot.
-        self.outcome = 'playing'
 
-        # How sensors look at everything above (see simulation/contacts.py)
-        self.contacts = Contacts(self)
-
-        self._next_id = FIRST_OBJECT_ID
-        # Gameplay randomness (spawn points, decoy drift, blink) has its own stream, apart
-        # from the one that generates the world, so a seeded match can be replayed in tests.
-        self.rng = random.Random(None if seed is None else f"{seed}:gameplay")
         self._generate(random.Random(seed))
 
-    # STEPPERS
-    def step(self, commands, dt):
+    def step_world(self, commands, dt):
         """Advance the world by dt. commands = {player_id: command dict}."""
+        self.time += dt
         self.events = []
         self.private_events = []
         alive_before = {ship.player_id: ship.alive for ship in self.ships}
-        self.time += dt
 
         for ship in self.ships:
             command = commands.get(ship.player_id)
@@ -131,62 +115,36 @@ class World:
             if alive_before.get(ship.player_id) and not ship.alive:
                 self.events.append(('ship_destroyed', ship.player_id))
 
-    def predict(self, my_id, command, dt):
-        """A client's guess at the next dt, between snapshots. Only motion: our own
-        ship answers our keys, everything else coasts. Hits, damage, firing and
-        events are the server's call, and the next snapshot corrects any drift."""
-        mine = self.get_ship(my_id)
-        if mine is not None and mine.alive and command.get('move') is not None:
-            mine.apply_inputs(command['move'], dt)
-
-        for ship in self.ships:
-            if ship.alive:
-                ship.coast(dt)
-                ship.ease_correction(dt)
-                ship.update_rect()
-
-        for missile in self.missiles:
-            missile.run(dt, self.asteroids, authoritative=False)
-            missile.ease_correction(dt)
-
-        for decoy in self.decoys:
-            decoy.ease_correction(dt)
-
-        for chaff in self.chaff_list:
-            chaff.run_chaff(dt)
-            chaff.ease_correction(dt)
-
     # ACTIONS
+
     def do_action(self, ship, action):
         kind = action.get('type')
         if kind == 'fire':
-            target = self.find(action.get('target'))
-            if target is not None and target is not ship and ship.can_fire_missile():
+            target = self.find_object_by_id(action.get('target'))
+            if target is not None and target is not ship and ship.can_fire_missile() > 0:
                 self.fire_missile(ship, target)
-                ship.fire()
+                if not ship.missile_cooling_down:
+                    ship.missile_cooling_down = True
+                    ship.total_missiles -= 1
+
 
         elif kind == 'decoy':
             if ship.can_deploy_decoy():
-                ship.deploy_decoy()
                 decoy = Decoy(ship.rect.center[0], ship.rect.center[1], self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25), ship.player_id)
                 decoy.net_id = self.new_id()
                 self.decoys.append(decoy)
+                ship.total_decoys -= 1
 
         elif kind == 'chaff':
             if ship.can_deploy_chaff():
-                ship.deploy_chaff()
                 chaff = Chaff(ship.rect.center[0], ship.rect.center[1], ship.dir_x, ship.dir_y, ship.speed)
                 chaff.net_id = self.new_id()
                 self.chaff_list.append(chaff)
                 self.shake_lock(ship)
+                ship.total_chaff -= 1
 
-
-
-        elif kind == 'cloak_up':
-            ship.increase_cloaking()
-
-        elif kind == 'cloak_down':
-            ship.decrease_cloaking()
+        elif kind == 'cloak_up' or kind == 'cloak_down':
+            ship.handle_changing_cloak(kind)
 
         elif kind == 'blink':
             attempts = 50
@@ -228,7 +186,40 @@ class World:
                 if self.rng.uniform(0, SHAKE_CHANCE) < 1:
                     missile.target = None
 
+    def predict(self, my_id, command, dt):
+        """A client's guess at the next dt, between snapshots. Only motion: our own
+        ship answers our keys, everything else coasts. Hits, damage, firing and
+        events are the server's call, and the next snapshot corrects any drift."""
+        mine = self.get_ship(my_id)
+        if mine is not None and mine.alive and command.get('move') is not None:
+            mine.apply_inputs(command['move'], dt)
+
+        for ship in self.ships:
+            if ship.alive:
+                ship.coast(dt)
+                ship.ease_correction(dt)
+                ship.update_rect()
+
+        for missile in self.missiles:
+            missile.run(dt, self.asteroids, authoritative=False)
+            missile.ease_correction(dt)
+
+        for decoy in self.decoys:
+            decoy.ease_correction(dt)
+
+        for chaff in self.chaff_list:
+            chaff.run_chaff(dt)
+            chaff.ease_correction(dt)
+
+    def flight_record_for_ship(self, player_id):
+        """The flight record for this pilot, made the first time it is needed."""
+        if player_id not in self.flight_records:
+            callsign = self.callsigns.get(player_id, f"PILOT-{player_id}")
+            self.flight_records[player_id] = FlightRecord(callsign)
+        return self.flight_records[player_id]
+
     # SETTERS
+
     def new_id(self):
         object_id = self._next_id
         self._next_id += 1
@@ -262,75 +253,30 @@ class World:
     def setup_single_player(self, callsign, player_id=1, enemy_id=2, enemy_callsign="UNKNOWN"):
         """The single-player scenario: the player and one AI opponent near each other."""
         # The fixed spots are kept when a rock isn't on them; otherwise we'd start inside one.
-        px, py = self._clear_spot(SINGLE_PLAYER_SPAWN)
+        px, py = SINGLE_PLAYER_SPAWN
+        if not is_clear_ship_spot(self.asteroids, px, py):
+            px, py = self.random_clear_ship_spot()
         self.spawn_ship(player_id, x=px, y=py, callsign=callsign)
-        ex, ey = self._clear_spot(SINGLE_PLAYER_ENEMY_SPAWN)
+        ex, ey = SINGLE_PLAYER_ENEMY_SPAWN
+        if not is_clear_ship_spot(self.asteroids, ex, ey):
+            ex, ey = self.random_clear_ship_spot()
         self.spawn_ship(enemy_id, is_ai=True, x=ex, y=ey)
         self.callsigns = {player_id: callsign or f"PILOT-{player_id}", enemy_id: enemy_callsign}
 
     def setup_tutorial(self, callsign, player_id=1):
         """The tutorial scenario: just the player, no opponent."""
-        px, py = self._clear_spot(SINGLE_PLAYER_SPAWN)
+        px, py = SINGLE_PLAYER_SPAWN
+        if not is_clear_ship_spot(self.asteroids, px, py):
+            px, py = self.random_clear_ship_spot()
         self.spawn_ship(player_id, x=px, y=py)
         self.callsigns = {player_id: callsign}
 
-    def spawn_ship(self, player_id, is_ai=False, x=None, y=None, callsign=None):
-        attempts = 50
-
-        if x is None or y is None:
-            for _ in range(attempts):
-                x, y = self.random_clear_ship_spot()
-                if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
-                    break
-
-        ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
-
-        if is_ai:
-            ai = AI(ship, self.width, self.height)
-            self.ai_list.append(ai)
-
-        self.ships.append(ship)
-
-        return ship
-
-    def fire_missile(self, ship, target):
-        missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
-        missile.net_id = self.new_id()
-        self.missiles.append(missile)
-        return missile
-
-    def flight_record_for_ship(self, player_id):
-        """The flight record for this pilot, made the first time it is needed."""
-        if player_id not in self.flight_records:
-            callsign = self.callsigns.get(player_id, f"PILOT-{player_id}")
-            self.flight_records[player_id] = FlightRecord(callsign)
-        return self.flight_records[player_id]
-
-    def remove_ship(self, player_id):
-        """A player left: their ship and callsign go with them."""
-        self.ships = [ship for ship in self.ships if ship.player_id != player_id]
-        self.callsigns.pop(player_id, None)
-
-    def remove_asteroids(self, asteroid_ids):
-        """Destroy asteroids by id (a client catching up with the server's world)."""
-        gone = {i for i in asteroid_ids if i not in self.dead_asteroid_ids}
-        if not gone:
-            return
-        for rock in self.asteroids:
-            if rock.net_id in gone:
-                self._bury_asteroid(rock)
-                gone.discard(rock.net_id)
-        # Ids for rocks this world never had still count as dead.
-        for net_id in gone:
-            self.dead_asteroid_ids.add(net_id)
-            self.dead_asteroid_log.append(net_id)
-
     # GETTERS
+
     def get_ship(self, player_id):
         return next((ship for ship in self.ships if ship.player_id == player_id), None)
 
-    def find(self, net_id):
-        """Any world object by id, or None."""
+    def find_object_by_id(self, net_id):
         if net_id is None:
             return None
         return self.contacts.find(net_id)
@@ -342,16 +288,6 @@ class World:
             if is_empty_space(self.asteroids, x, y):
                 return x, y
 
-    def random_clear_ship_spot(self):
-        while True:
-            x = self.rng.randint(0, self.width)
-            y = self.rng.randint(0, self.height)
-            if is_clear_ship_spot(self.asteroids, x, y):
-                return x, y
-
-    # 'dead' if my ship is gone; 'won' if there were other pilots and no enemy is still flying;
-    # otherwise 'playing'. Dead wins over won. teams is {player_id: team} from the server; a pilot
-    # with no team (or no teams given) has every other pilot as an enemy.
     def outcome_for(self, my_id, teams=None):
         teams = teams or {}
         mine = self.get_ship(my_id)
@@ -365,13 +301,14 @@ class World:
             return 'won'
         return 'playing'
 
-    # PRIVATE STEPPERS
+    # STEPPERS
+
     def _step_ships(self, dt):
         for ship in self.ships:
             if not ship.alive:
                 continue
 
-            ship.run_ship(dt, self.width, self.height)
+            ship.run_ship(dt)
             self._die_on_asteroids(ship, announce=True)
             self.handle_interference(ship)
             self.handle_derelict(ship)
@@ -450,7 +387,7 @@ class World:
                 _drop_mining(ship)
                 continue
 
-            rock = self.find(ship.mining_target)
+            rock = self.find_object_by_id(ship.mining_target)
             if rock is None or not _can_mine(ship, rock):
                 _drop_mining(ship)
                 continue
@@ -506,6 +443,8 @@ class World:
             if bullet in self.bullets:
                 self.bullets.remove(bullet)
 
+    # HANDLERS
+
     def handle_interference(self, ship):
         for zone in self.interference_zones:
             if zone.is_point_inside(ship.rect.center):
@@ -560,18 +499,19 @@ class World:
                     ship.dir_x *= -1.1
                     ship.dir_y *= -1.1
 
-    # PRIVATE UPDATERS
+    # UPDATE
+
     def _update_painted(self, commands):
-        # A ship is painted while another player's laser is touching it.
         for ship in self.ships:
-            ship.painted = any(
-                command.get('laser_target') == ship.player_id
-                for player_id, command in commands.items()
-                if player_id != ship.player_id
-            )
+            ship.painted = False
+            for other_player_id, other_command in commands.items():
+                if other_player_id == ship.player_id:
+                    continue
+                if other_command.get('laser_target') == ship.player_id:
+                    ship.painted = True
 
     def _update_missile_threats(self):
-        # A ship is locked while a missile in flight is aimed at it. Catastrophic is a lock that is close.
+        # Reset the flags to prevent stale flags.
         for ship in self.ships:
             ship.locked_on_by_missile = False
             ship.catastrophic_warning = False
@@ -601,10 +541,11 @@ class World:
                         and squared_distance(origin, ship.rect.center) < JAMMING_RANGE ** 2):
                     ship.jammed = True
 
-    # PRIVATE MINING
+    # MINING
+
     def _start_mining(self, ship, target_id):
         """Switch the beam on and lock it onto the rock, if the ship can mine it from here."""
-        rock = self.find(target_id)
+        rock = self.find_object_by_id(target_id)
         if rock is None or not ship.alive or not _can_mine(ship, rock):
             return
         ship.mining_on = True
@@ -612,7 +553,6 @@ class World:
         ship.mining_progress = 0.0
 
     def _finish_mining(self, ship, mineable_object):
-
         if mineable_object.material == 'advanced_composite_type_n':
             _refill_entirely(ship)
         else:
@@ -627,7 +567,25 @@ class World:
         ship.mining_on = False  # the beam switches itself off once the rock is burned out
         self.events.append(('mined', ship.player_id, mineable_object.material))
 
-    # PRIVATE SETTERS
+    # UTILITY
+
+    def random_clear_ship_spot(self):
+        while True:
+            x = self.rng.randint(0, self.width)
+            y = self.rng.randint(0, self.height)
+            if is_clear_ship_spot(self.asteroids, x, y):
+                return x, y
+
+    def _clustered_point(self, rng, centers):
+        """A point in a belt: near one of the cluster centres, kept inside the world."""
+        cx, cy = rng.choice(centers)
+        spread = self.width / 15
+        x = min(max(round(rng.gauss(cx, spread)), 0), self.width)
+        y = min(max(round(rng.gauss(cy, spread)), 0), self.height)
+        return x, y
+
+    # SETTERS
+
     def _generate(self, rng):
         centers = [(rng.randint(0, self.width), rng.randint(0, self.height)) for _ in range(max(3, self.settings.asteroids // 50))]
 
@@ -680,6 +638,8 @@ class World:
                 y += rng.randint(-random_offset, random_offset)
                 self._add_asteroid(x, y, rng)
 
+    # SPAWN/DESPAWN INSTANCES
+
     def _add_asteroid(self, pos_x, pos_y, rng):
         asteroid = Asteroid(pos_x, pos_y, rng.randint(MIN_ROCK_RADIUS, MAX_ROCK_RADIUS), rng)
         asteroid.net_id = self.new_id()
@@ -687,26 +647,62 @@ class World:
         asteroid.id_for_ui = _generate_asteroid_names(rng)
         self.asteroids.add_to_grid(asteroid)
 
+    def remove_asteroids(self, asteroid_ids):
+        """Destroy asteroids by id (a client catching up with the server's world)."""
+        gone = {i for i in asteroid_ids if i not in self.dead_asteroid_ids}
+        if not gone:
+            return
+        for rock in self.asteroids:
+            if rock.net_id in gone:
+                self._bury_asteroid(rock)
+                gone.discard(rock.net_id)
+        # Ids for rocks this world never had still count as dead.
+        for net_id in gone:
+            self.dead_asteroid_ids.add(net_id)
+            self.dead_asteroid_log.append(net_id)
+
     def _bury_asteroid(self, rock):
         """The one place a destroyed asteroid is removed and recorded as dead."""
         self.asteroids.remove(rock)
         self.dead_asteroid_ids.add(rock.net_id)
         self.dead_asteroid_log.append(rock.net_id)
 
-    # PRIVATE GETTERS
-    def _clear_spot(self, spot):
-        """`spot` if no rock is on it, otherwise a random clear ship spot."""
-        if is_clear_ship_spot(self.asteroids, spot[0], spot[1]):
-            return spot
-        return self.random_clear_ship_spot()
+    def spawn_ship(self, player_id, is_ai=False, x=None, y=None, callsign=None, ship_type='ship'):
+        attempts = 50
 
-    def _clustered_point(self, rng, centers):
-        """A point in a belt: near one of the cluster centres, kept inside the world."""
-        cx, cy = rng.choice(centers)
-        spread = self.width / 15
-        x = min(max(round(rng.gauss(cx, spread)), 0), self.width)
-        y = min(max(round(rng.gauss(cy, spread)), 0), self.height)
-        return x, y
+        if x is None or y is None:
+            for _ in range(attempts):
+                x, y = self.random_clear_ship_spot()
+                if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
+                    break
+
+        ship_type = 'frigate'
+
+        if ship_type == 'frigate':
+            ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        else:
+            ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+
+        if is_ai:
+            ai = AI(ship, self.width, self.height)
+            self.ai_list.append(ai)
+
+        self.ships.append(ship)
+
+        return ship
+
+    def remove_ship(self, player_id):
+        """A player left: their ship and callsign go with them."""
+        self.ships = [ship for ship in self.ships if ship.player_id != player_id]
+        self.callsigns.pop(player_id, None)
+
+    def fire_missile(self, ship, target):
+        missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
+        missile.net_id = self.new_id()
+        self.missiles.append(missile)
+        return missile
+
+    # PRIVATE GETTERS
 
 
 def empty_command() -> Command:
@@ -766,6 +762,10 @@ def _make_belt(width, height, points_on_belt, rng):
         belt[i] = mutation
 
     return belt, distance
+
+
+def _make_curvy_belt(width, height, points_on_belt, rng):
+    pass
 
 
 def _generate_asteroid_names(rng):

@@ -4,25 +4,6 @@ from config.constants import CORRECTION_RATE
 
 
 class WorldObject:
-    """What every thing in the world has in common.
-
-    Naming used everywhere (objects, snapshots, instruments):
-        pos_x, pos_y     where it is (a Ship's is its rect's top-left; use `center`)
-        speed            how fast it is going: one number, world units per second
-        dir_x, dir_y     which way it is going, as a unit-ish direction. Only things
-                         that steer by direction have these (Ship, Decoy, Bullet).
-        vel_x, vel_y     the real velocity in units per second. Missiles, drones and
-                         the mining vessel store these; for the direction-steered
-                         things they are worked out as dir * speed.
-        heading          degrees, for drawing
-        radar_cross_section   how big it looks to a sensor
-        painted          somebody's laser is on it
-        alive            False once it should be removed
-
-    Sensors read `kind`, `center`, `vel_x`, `vel_y`, `radar_cross_section` and
-    `painted` off any object, so they never need to know what class it is.
-    """
-
     kind = 'object'
     material = 'matter'
     # what a sensor would call it: 'ship', 'asteroid', ...

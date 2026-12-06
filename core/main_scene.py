@@ -2,13 +2,11 @@ import pygame
 
 from asset_handlers.draw_game import DrawGame
 from config.constants import VIEW_ZOOM, SHIP_MAX_FUEL, SPECTATE_PAN_SPEED, SPECTATE_MIN_ZOOM, HIGH_USE
-from config.keybinds import Keybinds
 from core.pause_menu import PauseMenu
 from core.replay import ReplayState
-from core.session import MatchConfig
 from core.tactical_map_state import TacticalMapState
 from instruments.jammer import Jammer
-from objects.explosion import Explosion
+from objects.world_objects.explosion import Explosion
 from instruments.blink_drive import BlinkDrive
 from instruments.close_range_scan import CloseRangeScan
 from instruments.deep_field_scan import DeepFieldScan
@@ -18,7 +16,7 @@ from instruments.mining_laser import MiningLaser
 from instruments.material_assessor import MaterialAssessor
 from instruments.radar_system import RadarSystem
 from instruments.range_bands import RangeBands
-from simulation.world import POWER_FLAGS, empty_command
+from simulation.world import empty_command
 from utility.input import held_movement, key_held, key_pressed
 from utility.timer import Timer
 
@@ -27,7 +25,6 @@ class MainScene:
 
     def __init__(self, screen, audio_manager, world, config, draw_ui, binds):
         # Classes
-
         self.binds = binds
         self.audio_manager = audio_manager
         self.draw_game = DrawGame(screen, world.width, world.height, world.derelicts)
@@ -69,7 +66,6 @@ class MainScene:
         self.map = TacticalMapState()
         self.pause = PauseMenu(self.binds)
         self.explosions = []
-
         self.hud_hidden = set()
 
         # Flags
@@ -106,7 +102,6 @@ class MainScene:
         self.ftl_traveling = True if not self.local else False
 
     # INPUTS AND HIGH LEVEL STUFF
-    # ----------------------------------------------
 
     def update(self, dt, events=()):
         buttons = self.draw_ui.buttons
@@ -301,8 +296,7 @@ class MainScene:
         self._outbox.clear()
         return actions
 
-    # HANDLE WORLD-WIDE THINGS
-    # -------------------------------------------------------
+    # HANDLE WORLDWIDE THINGS
 
     def handle_outcome(self, dt, clicks, events):
         # The World decides the outcome (locally, or by the server's snapshot); here we only show it
@@ -387,7 +381,6 @@ class MainScene:
                     self.audio_manager.play_sfx('material_scan_complete')
 
     # END SCREEN
-    # --------------------------------------
     def end_options(self, key_hints=True):
         """What the pilot can do from the game over (or spectate) screen."""
         if self.lobby_allowed:
@@ -430,7 +423,6 @@ class MainScene:
         replay.update(dt)
 
     # SPECTATE
-    # ---------------------------------------------
 
     def number_of_alive_pilots(self):
         alive = 0
@@ -483,7 +475,7 @@ class MainScene:
         self.spectate_zoom = min(max(self.spectate_zoom * 1.25 ** direction, SPECTATE_MIN_ZOOM), 1.0)
 
     # DRAW STUFF
-    # --------------------------------------
+
     def find_camera(self):
         focus = self.player_ship.rect.center
         view_width, view_height = self.draw_ui.view_size()
@@ -617,7 +609,6 @@ class MainScene:
         self.draw_ui.draw_corpo_miner_fire_warning(self.player_ship.mining_vessel_sees_you)
         self.draw_ui.draw_bullet_damage_glitch(self.player_ship.took_damage)
 
-        # Last, so the console sits on top of everything else
         self.draw_ui.draw_pause_console(self.pause)
 
         self.draw_ui.buttons.end_frame()
@@ -661,7 +652,6 @@ class MainScene:
         return False
 
     # INSTRUMENTS
-    # ---------------------------------------------------------------
 
     def _timers(self, dt):
         self.missile_contact.update(dt)
@@ -729,7 +719,6 @@ class MainScene:
         self.audio_manager.play_sfx('map_open' if self.map.is_open else 'map_close')
 
     # DEPLOYABLE
-    # -------------------------------------------------------
 
     def _decoy(self):
         if self.player_ship.can_deploy_decoy():
@@ -753,14 +742,13 @@ class MainScene:
             self.audio_manager.play_sfx('missile_en_route')
 
     # DEBUG
-    # --------------------------------------------------
 
     def _debug_enemy_fire(self):
         # The debug "enemy fires at me" key only exists in single-player
         if self.local and self.enemy_ships:
             enemy = self.enemy_ships[0]
-            enemy.fire()
             self.world.fire_missile(enemy, self.player_ship)
+            enemy.total_missiles -= 1
 
     def _debug_enemy_visibility(self):
         if self.local and self.enemy_ships:
@@ -770,7 +758,6 @@ class MainScene:
                 enemy.current_draw = 0
 
     # UI
-    # -----------------------------------------
 
     def _handle_markers(self, intent):
         if intent == 'marker_add':
@@ -800,15 +787,33 @@ class MainScene:
         self.audio_manager.play_sfx('fuel_fault_acknowledge')
 
     # MISC
-    # ----------------------------------------
 
     def _update_explosions(self, dt):
         for explosion in self.explosions:
             explosion.update(dt)
         self.explosions = [explosion for explosion in self.explosions if not explosion.finished]
 
+    def _update_ship_power_use(self):
+        self.player_ship.laser_on = self.laser_assessor.on
+        self.player_ship.prox_scan_on = self.close_range_scan.on
+        self.player_ship.blinking = self.blink.charging
+        self.player_ship.deep_field_on = self.deep_field_scan.on
+        self.player_ship.radar_scan_on = self.radar_system.scanning
+        self.player_ship.material_assessor_on = self.material_assessor.scanning is not None
+        self.player_ship.range_bands_on = self.range_bands.on
+        self.player_ship.jamming = self.jammer.on
+
+        if self.player_ship.fuel < SHIP_MAX_FUEL / 2:
+            self.material_assessor.on = False
+        if self.player_ship.fuel < SHIP_MAX_FUEL / 4:
+            self.range_bands.on = False
+        if self.player_ship.dfs_fuel_low():
+            self.deep_field_scan.on = False
+        if self.player_ship.jammer_fuel_low():
+            self.jammer.on = False
+
     # PROPERTIES
-    # ---------------------------------------------
+
     @property
     def lobby_allowed(self):
         return self.is_host and not self.local

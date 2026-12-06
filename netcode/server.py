@@ -296,7 +296,7 @@ class Server:
                 'power': slot.power,
             }
             slot.queued_actions = []
-        self.world.step(commands, TICK_DT)
+        self.world.step_world(commands, TICK_DT)
         self.tick += 1
 
         # world.events is cleared every step and we may step several times per

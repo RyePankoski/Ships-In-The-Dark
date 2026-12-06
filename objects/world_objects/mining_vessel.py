@@ -5,7 +5,7 @@ from typing import Any
 
 import pygame
 
-from objects.bullet import Bullet
+from objects.deployables.bullet import Bullet
 from config.constants import *
 from utility.geometry import squared_distance
 

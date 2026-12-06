@@ -48,8 +48,6 @@ DONE:
 ~~— When someone leaves the match, their corpse disappears.~~
 ~~— When someone leaves, their historic position data is lost, and we can't see where they went.~~
 
-
-
 IN PROGRESS:
 — More events need to be added to the replay, like when a missile was fired and if a person was hit.
 
@@ -66,6 +64,9 @@ HARD:
 — Give the player the option to choose where they will blink on the map, but make its accuracy scale with distance. Long range blinks are very inaccurate.
 — The end game is fragile, and you sometimes get stuck in the replay screen.
 — Game-mode: Players respawn, whoever has most kills wins.
+
+— Make the world, main_scene, and ship itself stop using constants for max fuel and the like. Moving to a different ship types system will require that the constructor of subclasses can set their own
+fuel.
 
 REJECTED FOR NOW/UNSURE:
 — Kame-kaze mode, if the player chooses, they can start a timer and rush an enemy exploding to damage them.

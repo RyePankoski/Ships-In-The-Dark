@@ -9,8 +9,7 @@ from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM, SPRITE_RANDOM_OFFSET
 from asset_handlers import fonts
 from asset_handlers.ui_scale import px
 from config import ui_constants as ui
-from objects.explosion import FLASH_COLOR, phosphor_color
-from simulation.settings import WorldSettings
+from objects.world_objects.explosion import FLASH_COLOR, phosphor_color
 from utility.geometry import world_to_view
 from pathlib import Path
 

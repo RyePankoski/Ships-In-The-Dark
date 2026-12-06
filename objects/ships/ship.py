@@ -10,8 +10,16 @@ from utility.timer import Timer
 class Ship(DirectionSteered):
     kind = 'ship'
     material = 'advanced_composite_type_n'
+    ship_class = ''
+    max_health = SHIP_MAX_HEALTH
+    max_fuel = SHIP_MAX_FUEL
+    max_decoys = TOTAL_DECOYS
+    max_missiles = TOTAL_MISSILES
+    max_chaff = TOTAL_CHAFF
+    max_speed = SHIP_MAX_SPEED
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
+        self.speed_cap = self.max_speed
         self.screen_width, self.screen_height = pygame.display.get_desktop_sizes()[0]
 
         # State and identity
@@ -22,7 +30,6 @@ class Ship(DirectionSteered):
         self.wreckage_alive = True
         self.getting_token = False
         self.callsign = callsign
-        self.ship_type = 'fighter'
 
         # Positional and movement
         self.pos_x = x
@@ -32,7 +39,6 @@ class Ship(DirectionSteered):
         self.speed = 0
         self.heading = 0
         self.turn_speed = 0.0
-        self.max_speed = SHIP_MAX_SPEED
         self.braking = False  # tab held; drives the BRAKE readout (set from local input)
         self.dampening = True
 
@@ -59,18 +65,18 @@ class Ship(DirectionSteered):
         self.oob = False
 
         # Power / Fuel specifics
-        self.fuel = SHIP_MAX_FUEL
+        self.fuel = self.max_fuel
         self.current_draw = 0
         self.fuel_acknowledge = False
         self.low_fuel = False
 
         # Ship contents
-        self.total_decoys = TOTAL_DECOYS
-        self.total_missiles = TOTAL_MISSILES
-        self.total_chaff = TOTAL_CHAFF
+        self.total_decoys = self.max_decoys
+        self.total_missiles = self.max_missiles
+        self.total_chaff = self.max_chaff
 
         # Physical characteristics
-        self.health = SHIP_MAX_HEALTH
+        self.health = self.max_health
         self.rect = pygame.Rect(self.pos_x, self.pos_y, 200, 200)
         self.radar_cross_section = 100
         self.visibility = 0
@@ -111,18 +117,18 @@ class Ship(DirectionSteered):
         # Instrument related
         self.enemy_radar_ping_coordinates = []
 
-    def run_ship(self, dt, width, height):
+    def run_ship(self, dt):
         self.calculate_draw_and_use_fuel(dt)
         self.cloak_fuel_clamp()
         self.calculate_visibility()
 
         if self.fuel <= 0:
-            self.max_speed = THROTTLED_SPEED
+            self.speed_cap = THROTTLED_SPEED
             self.cloaking_value = 0.0
         elif self.sprinting:
-            self.max_speed = SHIP_MAX_SPEED * 2
+            self.speed_cap = self.max_speed * 2
         else:
-            self.max_speed = SHIP_MAX_SPEED
+            self.speed_cap = self.max_speed
 
         if self.took_damage:
             self.damage_timer.arm()
@@ -141,7 +147,6 @@ class Ship(DirectionSteered):
             return
 
         self.move(dt)
-        # self.bounce(width, height)
         self.handle_shrink(dt)
         self.cooldowns(dt)
         self.update_rect()
@@ -156,7 +161,7 @@ class Ship(DirectionSteered):
         if self.is_ai:
             return
 
-        if self.fuel < SHIP_MAX_FUEL * LOW_FUEL_FRACTION:
+        if self.fuel < self.max_fuel * LOW_FUEL_FRACTION:
             self.low_fuel = True
         else:
             self.low_fuel = False
@@ -211,28 +216,15 @@ class Ship(DirectionSteered):
         if not self.thrusting:
             self.dampen(dt)
 
-    def fire(self):
-        if not self.missile_cooling_down:
-            self.missile_cooling_down = True
-            self.total_missiles -= 1
-            return True
-        return False
-
     def can_deploy_decoy(self):
         if self.total_decoys > 0:
             return True
         return False
 
-    def deploy_decoy(self):
-        self.total_decoys -= 1
-
     def can_deploy_chaff(self):
         if self.total_chaff > 0:
             return True
         return False
-
-    def deploy_chaff(self):
-        self.total_chaff -= 1
 
     def can_fire_missile(self):
         if self.missile_cooling_down:
@@ -247,7 +239,7 @@ class Ship(DirectionSteered):
                 self.missile_cooldown_timer = 0
 
     def handle_shrink(self, dt):
-        if self.speed < SHIP_MAX_SPEED / 4:
+        if self.speed < self.speed_cap / 4:
             if not self.shrink_timer.is_running():
                 self.shrink_timer.start(12)
         else:
@@ -260,8 +252,7 @@ class Ship(DirectionSteered):
             print(self.shrink)
 
     def move(self, dt):
-
-        if self.speed > self.max_speed:
+        if self.speed > self.speed_cap:
             self.speed *= 0.997
 
         self.pos_x += self.vel_x * dt
@@ -278,7 +269,7 @@ class Ship(DirectionSteered):
     def apply_inputs(self, inputs, dt):
 
         translate = inputs['left_shift']
-        speed_cap = self.max_speed
+        speed_cap = self.speed_cap
 
         if self.health < 20:
             speed_cap = THROTTLED_SPEED
@@ -300,7 +291,7 @@ class Ship(DirectionSteered):
                 self.retro_thrust = False
         else:
             turn_input = 0 if translate else (1 if inputs['left'] else 0) - (1 if inputs['right'] else 0)
-            slowdown = 1 - SHIP_TURN_SLOWDOWN * min(1.0, self.speed / SHIP_MAX_SPEED)
+            slowdown = 1 - SHIP_TURN_SLOWDOWN * min(1.0, self.speed / self.speed_cap)
             target = turn_input * SHIP_TURN_RATE * slowdown
             step = SHIP_TURN_ACCEL * dt
             self.turn_speed += max(-step, min(step, target - self.turn_speed))
@@ -352,12 +343,12 @@ class Ship(DirectionSteered):
 
     def brake_ship(self, dt):
         factor = math.exp(-BRAKE_DRAG * dt)
-        self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.max_speed, self.speed))
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.speed_cap, self.speed))
 
     def dampen(self, dt):
         k = FLIGHT_ASSIST_DRAG if self.dampening else DRIFT_DRAG
         factor = math.exp(-k * dt)
-        self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.max_speed, self.speed))
+        self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.speed_cap, self.speed))
 
     def set_velocity(self, vx, vy, max_speed=SHIP_MAX_SPEED):
         """Store a velocity vector as (dir, speed), clamped to max_speed."""
@@ -374,51 +365,34 @@ class Ship(DirectionSteered):
             self.dir_x = 0
             self.dir_y = 0
 
-    def bounce(self, width, height):
-        if self.rect.center[0] > width:
-            self.dir_x *= -1
-            self.pos_x = width
-
-        if self.rect.center[1] > height:
-            self.pos_y = height
-            self.dir_y *= -1
-
-        if self.rect.center[0] < 0:
-            self.dir_x *= -1
-            self.pos_x = 0
-
-        if self.rect.center[1] < 0:
-            self.dir_y *= -1
-            self.pos_y = 0
-
     def update_rect(self):
         self.rect.x = self.pos_x
         self.rect.y = self.pos_y
 
-    def increase_cloaking(self):
-        self.cloaking_value += 1
-        self.cloaking_value = min(5, int(self.cloaking_value))
-
-    def decrease_cloaking(self):
-        self.cloaking_value -= 1
-        self.cloaking_value = max(0.0, self.cloaking_value)
+    def handle_changing_cloak(self, intent):
+        if intent == 'cloak_up':
+            self.cloaking_value += 1
+            self.cloaking_value = min(5, int(self.cloaking_value))
+        if intent == 'cloak_down':
+            self.cloaking_value -= 1
+            self.cloaking_value = max(0.0, self.cloaking_value)
 
     def cloak_cap(self):
-        if self.fuel >= SHIP_MAX_FUEL / 3:
+        if self.fuel >= self.max_fuel / 3:
             return 5
-        if self.fuel >= SHIP_MAX_FUEL / 4:
+        if self.fuel >= self.max_fuel / 4:
             return 4
-        if self.fuel >= SHIP_MAX_FUEL / 5:
+        if self.fuel >= self.max_fuel / 5:
             return 3
-        if self.fuel >= SHIP_MAX_FUEL / 6:
+        if self.fuel >= self.max_fuel / 6:
             return 2
         return 1
 
     def jammer_fuel_low(self):
-        return self.fuel < SHIP_MAX_FUEL / 5
+        return self.fuel < self.max_fuel / 5
 
     def dfs_fuel_low(self):
-        return self.fuel < SHIP_MAX_FUEL / 5
+        return self.fuel < self.max_fuel / 5
 
     def cloak_fuel_clamp(self):
         cap = self.cloak_cap()

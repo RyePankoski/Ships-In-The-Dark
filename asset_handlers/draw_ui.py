@@ -1089,7 +1089,7 @@ class DrawUI:
         if not show:
             return
         has_target = getattr(missile_target, 'net_id', None) is not None
-        can_fire = ship.can_fire_missile() and has_target
+        can_fire = ship.can_fire_missile() > 0 and has_target
         helm = [
             (f"FIRE MSL {ship.total_missiles:02d}", 'fire_missile',
              dict(key=self.binds.label('fire_missile'), lit=missile_target is not None, enabled=can_fire,
@@ -2729,19 +2729,50 @@ class DrawUI:
             pygame.draw.circle(surface, color, (int(start[0] + dx * distance), int(start[1] + dy * distance)), px(1))
             distance += spacing
 
-    def _draw_dashed_line(self, start, end, color, dash=6, gap=5):
+    # Fraction (t0, t1) of start->end that lies inside rect (Liang-Barsky), or None if none does.
+    def _visible_fraction(self, start, end, rect):
+        t0, t1 = 0.0, 1.0
+        dx = end[0] - start[0]
+        dy = end[1] - start[1]
+        edges = ((-dx, start[0] - rect.left), (dx, rect.right - 1 - start[0]),
+                 (-dy, start[1] - rect.top), (dy, rect.bottom - 1 - start[1]))
+        for p, q in edges:
+            if p == 0:
+                if q < 0:
+                    return None
+                continue
+            r = q / p
+            if p < 0:
+                if r > t1:
+                    return None
+                t0 = max(t0, r)
+            else:
+                if r < t0:
+                    return None
+                t1 = min(t1, r)
+        return t0, t1
+
+    # Dashes are measured from the original start, so the pattern does not shift as the line is clipped.
+    def _draw_dashed_line(self, start, end, color, dash=14, gap=7):
         length = math.hypot(end[0] - start[0], end[1] - start[1])
         if length == 0:
             return
+        visible = self._visible_fraction(start, end, self.screen.get_clip())
+        if visible is None:
+            return
         dx, dy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
         dash, gap = px(dash), px(gap)
-        distance = 0.0
-        while distance < length:
-            seg_end = min(distance + dash, length)
-            a = (start[0] + dx * distance, start[1] + dy * distance)
-            b = (start[0] + dx * seg_end, start[1] + dy * seg_end)
-            pygame.draw.line(self.screen, color, a, b, px(1))
-            distance += dash + gap
+        period = dash + gap
+        visible_start, visible_end = visible[0] * length, visible[1] * length
+        distance = (visible_start // period) * period
+        while distance < visible_end:
+            seg_start = max(distance, visible_start)
+            seg_end = min(distance + dash, visible_end)
+            if seg_end > seg_start:
+                a = (start[0] + dx * seg_start, start[1] + dy * seg_start)
+                b = (start[0] + dx * seg_end, start[1] + dy * seg_end)
+                pygame.draw.line(self.screen, color, a, b, px(1))
+            distance += period
 
     # ------------------------------------------------------------------
     # Map helpers used by the scene: world size, grid labels, hull feedback

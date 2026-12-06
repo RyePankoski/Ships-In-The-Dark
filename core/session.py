@@ -77,7 +77,7 @@ class Session:
         events = []
         for _ in range(steps):
             actions, self._queued_actions = self._queued_actions, []
-            self.world.step({my_id: {**command, 'actions': actions}}, step_dt)
+            self.world.step_world({my_id: {**command, 'actions': actions}}, step_dt)
 
             # No server here, so this world is the authority on how the match stands
             self.world.outcome = self.world.outcome_for(my_id)

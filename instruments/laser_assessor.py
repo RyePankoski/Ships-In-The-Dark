@@ -4,7 +4,7 @@ import pygame
 
 from instruments.instrument import Instrument
 from config.constants import LASER_RANGE, LASER_STEP, GRID_SIZE, LASER_DWELL_TIME
-from objects.ship import Ship
+from objects.ships.ship import Ship
 from utility.geometry import squared_distance, map_to_range_linear
 
 

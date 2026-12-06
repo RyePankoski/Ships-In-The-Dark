@@ -15,12 +15,12 @@ field says how to pack it:
 """
 import math
 
-from objects.chaff import Chaff
-from objects.decoy import Decoy
-from objects.drone import Drone
-from objects.mining_vessel import MiningVessel
-from objects.missile import Missile
-from objects.ship import Ship
+from objects.deployables.chaff import Chaff
+from objects.deployables.decoy import Decoy
+from objects.world_objects.drone import Drone
+from objects.world_objects.mining_vessel import MiningVessel
+from objects.deployables.missile import Missile
+from objects.ships.ship import Ship
 
 from config.constants import SNAP_DISTANCE, LOCAL_VELOCITY_BLEND
 
@@ -107,7 +107,7 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
                lambda d: Missile(d['pos_x'], d['pos_y'], 0, 0, None, d['owner']),
                age=age)
     for missile in world.missiles:
-        missile.target = world.find(targets[missile.net_id])
+        missile.target = world.find_object_by_id(targets[missile.net_id])
 
     _sync_npcs(world.drones, snapshot.get('drones', []), DRONE_FIELDS, lambda d: Drone(d['pos_x'], d['pos_y']))
     _sync_npcs(world.pirates, snapshot.get('pirates', []), PIRATE_FIELDS,
