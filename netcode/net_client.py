@@ -196,6 +196,7 @@ class NetClient:
             'seq': self.input_seq,
             'move': command['move'],
             'laser_target': command['laser_target'],
+            'laser_heading' : command['laser_heading'],
             'jammer': command['jammer'],
             'power': command['power'],
             'actions': self.unacked_actions,

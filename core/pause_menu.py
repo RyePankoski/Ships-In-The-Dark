@@ -88,6 +88,7 @@ class PauseMenu:
                 ]),
                 ("WEAPONS", [
                     (('fire_missile',), "FIRE MISSILE"),
+                    (('fire_rocket',), 'FIRE_ROCKET'),
                     (('decoy',), "DEPLOY DECOY"),
                     (('chaff',), "DROP CHAFF (HOLD)"),
                     (('cloak_down', 'cloak_up'), "CLOAK DOWN / UP"),

@@ -15,3 +15,5 @@ class Lacuna(Ship):
     radar_cross_section = RADAR_CROSS_SECTION / 5
     missile_cooldown = MISSILE_COOLDOWN - 1
     throttled_speed = max_speed / 2
+    max_rockets = 3
+    rocket_cooldown = 1.2

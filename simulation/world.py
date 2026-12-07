@@ -3,6 +3,8 @@ import random
 import string
 from typing import TypedDict
 
+from asset_handlers.audio_manager import AudioManager
+from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.Dirge import Dirge
 from objects.ships.fighter import Fighter
 from objects.ships.frigate import Frigate
@@ -15,7 +17,7 @@ from objects.deployables.decoy import Decoy
 from objects.world_objects.drone import Drone
 from objects.world_objects.interference_zone import InterferenceZone
 from objects.world_objects.mining_vessel import MiningVessel
-from objects.deployables.weapons.missile import Missile
+from objects.deployables.weapons.missiles.missile import Missile
 from objects.world_objects.derelict import Derelict
 from objects.ships.ship import Ship
 from simulation.contacts import Contacts
@@ -39,6 +41,7 @@ class Command(TypedDict):
 class World:
 
     def __init__(self, seed, with_npcs=True, settings=None):
+
         self.seed = seed
         self.settings = settings or WorldSettings()
         self.width = self.height = self.settings.size
@@ -52,6 +55,7 @@ class World:
         self.ai_list = []
         self.derelicts = []
         self.missiles = []
+        self.rockets = []
         self.decoys = []
         self.bullets = []
         self.lasers = []
@@ -93,6 +97,8 @@ class World:
             if command.get('power') is not None:
                 for name in POWER_FLAGS:
                     setattr(ship, name, bool(command['power'][name]))
+            if command.get('laser_heading') is not None:
+                ship.laser_heading = command['laser_heading']
             # Charging a blink breaks any lock on the ship; the blink action clears it once they've jumped
             if ship.blinking:
                 ship.drop_lock = True
@@ -104,6 +110,7 @@ class World:
 
         self._step_ships(dt)
         self._step_missiles(dt)
+        self._step_rockets(dt)
         self._update_missile_threats()
         self._step_decoys(dt)
         self._step_chaff(dt)
@@ -112,7 +119,6 @@ class World:
         self._step_mining_lasers(dt)
         self._step_drones(dt)
         self._step_pirates(dt)
-        self._step_bullets(dt)
         self._step_ai(dt)
 
         # Whatever did it (missile, bullet, collision), every pilot hears that a ship went down
@@ -124,13 +130,19 @@ class World:
 
     def do_action(self, ship, action):
         kind = action.get('type')
-        if kind == 'fire':
+        if kind == 'fire_missile':
             target = self.find_object_by_id(action.get('target'))
             if target is not None and target is not ship and ship.can_fire_missile() > 0:
                 self.fire_missile(ship, target)
                 if not ship.missile_cooling_down:
                     ship.missile_cooling_down = True
                     ship.total_missiles -= 1
+
+        elif kind == 'fire_rocket':
+            if not ship.rockets_cooling_down and ship.can_fire_rocket():
+                self.fire_rocket(ship)
+                ship.rockets_cooling_down = True
+                ship.total_rockets -= 1
 
 
         elif kind == 'decoy':
@@ -206,8 +218,12 @@ class World:
                 ship.update_rect()
 
         for missile in self.missiles:
-            missile.run(dt, self.asteroids, authoritative=False)
+            missile.run(dt)
             missile.ease_correction(dt)
+
+        for rocket in self.rockets:
+            rocket.run(dt)
+            rocket.ease_correction(dt)
 
         for decoy in self.decoys:
             decoy.ease_correction(dt)
@@ -322,7 +338,7 @@ class World:
     def _step_missiles(self, dt):
         for missile in list(self.missiles):
             # We pass asteroids here for guidance, not targeting/removal.
-            missile.run(dt, self.asteroids)
+            missile.run(dt)
 
             if missile.pos_x > self.width or missile.pos_y > self.height:
                 missile.alive = False
@@ -363,6 +379,39 @@ class World:
                     self.events.append(('missile_exploded', missile.pos_x, missile.pos_y,
                                         missile.exploded_on_type.__name__, missile.exploded_on_player))
                 self.missiles.remove(missile)
+
+    def _step_rockets(self, dt):
+        for rocket in list(self.rockets):
+            rocket.run(dt)
+
+            if rocket.pos_x > self.width or rocket.pos_y > self.height:
+                rocket.alive = False
+            if rocket.pos_x < 0 or rocket.pos_y < 0:
+                rocket.alive = False
+
+            for ship in self.ships:
+                ex_range = 40
+
+                if ship.player_id == rocket.player_id:
+                    continue
+
+                if isinstance(ship, Dirge):
+                    ex_range = 70
+
+                if squared_distance(ship.rect.center, (rocket.pos_x, rocket.pos_y)) < ex_range ** 2:
+                    ship.health -= ROCKET_DAMAGE
+                    rocket.alive = False
+
+            for asteroid in self.asteroids:
+                if squared_distance((asteroid.pos_x, asteroid.pos_y), (rocket.pos_x, rocket.pos_y)) < asteroid.size ** 2:
+                    asteroid.health -= ROCKET_DAMAGE
+                    rocket.alive = False
+                    if asteroid.health <= 0:
+                        asteroid.alive = False
+
+            if not rocket.alive:
+                self.rockets.remove(rocket)
+                self.events.append(('rocket_exploded', rocket.pos_x, rocket.pos_y))
 
     def _step_decoys(self, dt):
         for decoy in list(self.decoys):
@@ -423,30 +472,6 @@ class World:
         for pirate in self.pirates:
             pirate.run(self.ships, self.bullets, self.lasers, self.asteroids, dt, self.width, self.height)
             self.pirates.move(pirate)
-
-    def _step_bullets(self, dt):
-        bullets_to_remove = []
-        for bullet in self.bullets:
-            bullet.run(dt, self.width, self.height)
-
-            for ship in self.ships:
-                if squared_distance(ship.rect.center, (bullet.pos_x, bullet.pos_y)) < BULLET_HIT_RADIUS ** 2:
-                    ship.health -= BULLET_DAMAGE
-                    ship.took_damage = True
-                    self.events.append(('bullet_damage', ship.player_id))
-                    bullets_to_remove.append(bullet)
-                if bullet.alive is False:
-                    bullets_to_remove.append(bullet)
-
-            # Rocks are at most 100 across and cells 500 wide, so the bullet's own cell
-            # plus its neighbours holds every rock it could touch.
-            for asteroid in self.asteroids.near(bullet.pos_x, bullet.pos_y, reach=1):
-                if squared_distance((bullet.pos_x, bullet.pos_y), (asteroid.pos_x, asteroid.pos_y)) < asteroid.size ** 2:
-                    bullets_to_remove.append(bullet)
-
-        for bullet in bullets_to_remove:
-            if bullet in self.bullets:
-                self.bullets.remove(bullet)
 
     # HANDLERS
 
@@ -681,6 +706,9 @@ class World:
                 if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
                     break
 
+        # REMOVE LATER!!!!
+        ship_type = 'sparrow'
+
         if ship_type == 'frigate':
             ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'interceptor':
@@ -712,10 +740,20 @@ class World:
         self.callsigns.pop(player_id, None)
 
     def fire_missile(self, ship, target):
-        missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
+        missile = Missile(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, target, ship.player_id)
         missile.net_id = self.new_id()
         self.missiles.append(missile)
         return missile
+
+    def fire_rocket(self, ship):
+        if ship.laser_heading is None:
+            heading = ship.heading
+        else:
+            heading = (-ship.laser_heading - 90) % 360
+        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
+        rocket.net_id = self.new_id()
+        self.rockets.append(rocket)
+        return rocket
 
     # PRIVATE GETTERS
 
@@ -730,7 +768,7 @@ def empty_command() -> Command:
     power:        the ship's power switches (POWER_FLAGS), or None to leave them alone.
     jammer:       {'on': bool, 'angle': degrees} for this player's jammer, or None.
     """
-    return {'move': None, 'actions': [], 'laser_target': None, 'power': None, 'jammer': None}
+    return {'move': None, 'actions': [], 'laser_target': None, 'laser_heading': None, 'power': None, 'jammer': None}
 
 
 def _make_belt(width, height, points_on_belt, rng):

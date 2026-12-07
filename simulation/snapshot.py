@@ -19,7 +19,8 @@ from objects.deployables.chaff import Chaff
 from objects.deployables.decoy import Decoy
 from objects.world_objects.drone import Drone
 from objects.world_objects.mining_vessel import MiningVessel
-from objects.deployables.weapons.missile import Missile
+from objects.deployables.weapons.missiles.missile import Missile
+from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.ship import Ship
 from objects.ships.Dirge import Dirge
 from objects.ships.fighter import Fighter
@@ -40,14 +41,15 @@ MOTION_FIELDS = {'pos_x', 'pos_y', 'dir_x', 'dir_y', 'vel_x', 'vel_y', 'speed', 
 SHIP_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('heading', 1),
     ('thrusting', BOOL), ('health', 1), ('health_low', BOOL), ('total_missiles', INT), ('total_decoys', INT),
-    ('missile_cooling_down', BOOL), ('missile_cooldown_timer', 2), ('alive', BOOL), ('wreckage_alive', BOOL),
+    ('missile_cooling_down', BOOL), ('missile_cooldown_timer', 2), ('rockets_cooling_down', BOOL), ('total_rockets', INT),
+    ('alive', BOOL), ('wreckage_alive', BOOL),
     ('painted', BOOL), ('locked_on_by_missile', BOOL), ('catastrophic_warning', BOOL),
     ('jammed', BOOL), ('took_damage', BOOL), ('mining_vessel_sees_you', BOOL), ('blinking', BOOL),
     ('fuel', 1), ('current_draw', 2), ('low_fuel', BOOL), ('total_chaff', INT),
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),
     ('drop_lock', BOOL), ('visibility', INT), ('cloaking_value', 1), ('shrink', INT),
     ('in_interference_zone', BOOL), ('callsign', STR), ('sprinting', BOOL),
-    ('oob', BOOL), ('time_oob', 1), ('ship_class', STR)
+    ('oob', BOOL), ('time_oob', 1), ('ship_class', STR), ('laser_heading', INT)
 )
 
 # Client-side ship class for each class name the server sends
@@ -63,6 +65,11 @@ MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),
     ('fuel', 1), ('owner', INT), ('alive', BOOL),
 )
+ROCKET_FIELDS = (
+    ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1),
+    ('fuel', 1), ('player_id', INT), ('alive', BOOL),
+)
+
 DECOY_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('owner', INT))
 CHAFF_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('lifetime', 1))
 
@@ -79,6 +86,7 @@ def make_snapshot(world):
             _pack(m, MISSILE_FIELDS, m.net_id) + [getattr(m.target, 'net_id', None)]
             for m in world.missiles
         ],
+        'rockets': [_pack(m, ROCKET_FIELDS, m.net_id) for m in world.rockets],
         'decoys': [_pack(d, DECOY_FIELDS, d.net_id) for d in world.decoys],
         'drones': [_pack(d, DRONE_FIELDS, d.net_id) for d in world.drones],
         'pirates': [_pack(p, PIRATE_FIELDS, p.net_id) for p in world.pirates],
@@ -125,6 +133,11 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
                age=age)
     for missile in world.missiles:
         missile.target = world.find_object_by_id(targets[missile.net_id])
+
+    rockets = [_unpack(row, ROCKET_FIELDS) for row in snapshot['rockets']]
+    _sync_list(world.rockets, rockets, ROCKET_FIELDS,
+               lambda d: Rocket(d['pos_x'], d['pos_y'], d['vel_x'], d['vel_y'], d['heading'], d['player_id']),
+               age=age)
 
     _sync_npcs(world.drones, snapshot.get('drones', []), DRONE_FIELDS, lambda d: Drone(d['pos_x'], d['pos_y']))
     _sync_npcs(world.pirates, snapshot.get('pirates', []), PIRATE_FIELDS,

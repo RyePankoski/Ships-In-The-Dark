@@ -1454,6 +1454,10 @@ class DrawUI:
             msl = (f"MSL  {ship.total_missiles:02d}/{ship.max_missiles:02d}  RCHG {ship.missile_cooldown_timer:.1f}S", CAUTION)
         else:
             msl = (f"MSL  {ship.total_missiles:02d}/{ship.max_missiles:02d}  READY", LIVE)
+        if ship.rockets_cooling_down:
+            rkt = (f"RKT  {ship.total_rockets:02d}/{ship.max_rockets:02d}  RCHG {ship.rocket_cooldown_timer:.1f}S", CAUTION)
+        else:
+            rkt = (f"RKT  {ship.total_rockets:02d}/{ship.max_rockets:02d}  READY", LIVE)
         health = int(ship.health)
         hull_col = THREAT if health < 20 else (CAUTION if health < 40 else LIVE)
         if ship.painted or ship.locked_on_by_missile:
@@ -1462,9 +1466,9 @@ class DrawUI:
             threat = ("TGT   ON BEAM", CAUTION)
         else:
             threat = ("THREAT  NONE", LABEL)
-        dcy = (f"DCY  {ship.total_decoys:02d}/{ship.max_decoys:02d}", on(ship.total_decoys > 0))
-        chf = (f"CHF  {ship.total_chaff:02d}/{ship.max_chaff:02d}", on(ship.total_chaff > 0))
-        tactical = [("TACTICAL", LABEL), threat, msl, dcy, chf, (f"HULL  {health:03d}/{int(ship.max_health):03d}", hull_col)]
+        dcy_chf = (f"DCY {ship.total_decoys:02d}/{ship.max_decoys:02d}  CHF {ship.total_chaff:02d}/{ship.max_chaff:02d}",
+                   on(ship.total_decoys > 0 or ship.total_chaff > 0))
+        tactical = [("TACTICAL", LABEL), threat, msl, rkt, dcy_chf, (f"HULL  {health:03d}/{int(ship.max_health):03d}", hull_col)]
 
         columns = [subsystems, tactical]
         rendered = [[font.render(t, True, c) for t, c in col] for col in columns]

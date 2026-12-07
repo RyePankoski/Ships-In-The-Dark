@@ -131,6 +131,7 @@ class MainScene:
             instrument.update(dt, held)
 
         self._update_ship_power_use()
+        self.player_ship.laser_heading = self.laser_assessor.direction
         self.handle_general_sound_effects()
 
         # Players can't turn or use instruments while sprinting.
@@ -162,8 +163,10 @@ class MainScene:
             self._set_to_silent()
         if key_pressed(events, self.binds.decoy):
             self._decoy()
+
         if key_pressed(events, self.binds.fire_missile):
             self._fire_missile()
+
         if key_pressed(events, self.binds.debug_missile):
             self._debug_enemy_fire()
         if key_pressed(events, self.binds.debug_enemy_cloak):
@@ -199,6 +202,9 @@ class MainScene:
         if key_pressed(events, self.binds.toggle_sprint):
             print("I see 5")
             self._toggle_sprint()
+
+        if keys[self.binds.fire_rocket]:
+            self._fire_rocket()
 
         if keys[self.binds.brake]:
             self.player_ship.braking = True
@@ -274,6 +280,7 @@ class MainScene:
         command = empty_command()
         command['move'] = held_movement()
         command['laser_target'] = self.laser_assessor.hit_id
+        command['laser_heading'] = self.laser_assessor.direction
         command['actions'] = self._drain_outbox()
         command['jammer'] = {'on': self.jammer.on, 'angle': self.jammer.angle}
         command['power'] = {
@@ -375,12 +382,17 @@ class MainScene:
             elif kind == 'missile_exploded':
                 x, y, hit_type, on_player = data
                 self.explosions.append(Explosion(x, y, kind=hit_type, big=on_player))
+            elif kind == 'rocket_exploded':
+                x,y = data
+                self.explosions.append(Explosion(x,y))
+                pass
             elif kind == 'mined':
                 player_id = data[0]
                 if player_id == self.my_id:
                     self.audio_manager.play_sfx('material_scan_complete')
 
     # END SCREEN
+
     def end_options(self, key_hints=True):
         """What the pilot can do from the game over (or spectate) screen."""
         if self.lobby_allowed:
@@ -630,6 +642,7 @@ class MainScene:
             self.draw_game.draw_chaff(world.chaff_list, camera_x, camera_y)
             self.draw_game.draw_bullets(world.bullets, camera_x, camera_y)
             self.draw_game.draw_missiles(world.missiles, camera_x, camera_y)
+            self.draw_game.draw_rockets(world.rockets, camera_x, camera_y)
             self.draw_game.draw_explosions(self.explosions, camera_x, camera_y)
 
         self.draw_game.draw_laser(world.lasers, (camera_x, camera_y))
@@ -737,9 +750,14 @@ class MainScene:
         target_id = getattr(self.laser_assessor.missile_target, 'net_id', None)
         if self.player_ship.can_fire_missile() and target_id is not None and self.laser_assessor.on:
             self.laser_assessor.on = False
-            self._outbox.append({'type': 'fire', 'target': target_id})
+            self._outbox.append({'type': 'fire_missile', 'target': target_id})
             self.audio_manager.play_sfx('fire_missile')
             self.audio_manager.play_sfx('missile_en_route')
+
+    def _fire_rocket(self):
+        if self.player_ship.can_fire_rocket():
+            self._outbox.append({'type': 'fire_rocket', 'owner': self.player_ship.player_id})
+            self.audio_manager.play_sfx('launch_rocket')
 
     # DEBUG
 

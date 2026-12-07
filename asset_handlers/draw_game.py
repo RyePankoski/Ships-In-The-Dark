@@ -119,12 +119,16 @@ class DrawGame:
             "frigate": ShipSprites(pngs / "frigate", fighter_folder),
             "lacuna": ShipSprites(pngs / "lacuna", fighter_folder),
             "sparrow": ShipSprites(pngs / "sparrow", fighter_folder),
-            "dirge": ShipSprites(pngs / "dirge" , fighter_folder)
+            "dirge": ShipSprites(pngs / "dirge", fighter_folder)
         }
 
         self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/world/ship_debris.png"))
         self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile.png"))
         self.missile_no_fuel_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile_no_fuel.png"))
+
+        self.rocket = load_sprite(os.path.join(asset_path, "pngs/base_rocket/rocket.png"))
+        self.rocket_no_fuel = load_sprite(os.path.join(asset_path, "pngs/base_rocket/rocket_no_fuel.png"))
+
         self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/world/drone.png"))
         self.drone_mining_sprite = load_sprite(os.path.join(asset_path, "pngs/world/drone_mining.png"))
         self.decoy_sprite = load_sprite(os.path.join(asset_path, "pngs/world/decoy.png"))
@@ -258,6 +262,20 @@ class DrawGame:
                 self.screen.blit(rotated_sprite, rotated_rect)
             else:
                 rotated_sprite = pygame.transform.rotate(self.missile_no_fuel_sprite, missile.heading)
+                rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                self.screen.blit(rotated_sprite, rotated_rect)
+
+    def draw_rockets(self, rockets, camera_x, camera_y, show=True):
+        if not show:
+            return
+        for rocket in rockets:
+            screen_x, screen_y = world_to_view(rocket.pos_x, rocket.pos_y, camera_x, camera_y)
+            if rocket.fuel > 0:
+                rotated_sprite = pygame.transform.rotate(self.rocket, rocket.heading)
+                rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                self.screen.blit(rotated_sprite, rotated_rect)
+            else:
+                rotated_sprite = pygame.transform.rotate(self.rocket_no_fuel, rocket.heading)
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(rotated_sprite, rotated_rect)
 

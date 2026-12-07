@@ -10,7 +10,8 @@ class FlightRecord:
         self.callsign = callsign
         self.positions = []  # {'t', 'pos'}, one every POSITION_RECORD_SECONDS
         self.actions = []
-        self.missile_positions = {}  # net_id -> [{'t', 'pos'}], one path per missile
+        self.missile_positions = {}
+        self.rocket_positions = {}
         self.last_center = None
         self.sample_timer = Timer()
 

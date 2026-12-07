@@ -75,6 +75,7 @@ class AudioManager:
             'deploy_decoy': 'sounds/deploy_decoy.ogg',
             'radar': 'sounds/radar.ogg',
             'jammer': 'sounds/jammer.ogg',
+            'launch_rocket' : 'sounds/launch_rocket.ogg',
 
             # Map & map markers
             'map_open': 'sounds/map_open.ogg',

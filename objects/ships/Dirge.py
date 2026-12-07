@@ -14,3 +14,5 @@ class Dirge(Ship):
     radar_cross_section = RADAR_CROSS_SECTION * 3
     missile_cooldown = MISSILE_COOLDOWN - 3
     throttled_speed = max_speed
+    max_rockets = TOTAL_ROCKETS * 10
+    rocket_cooldown = 0.2

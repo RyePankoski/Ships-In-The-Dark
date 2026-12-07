@@ -35,7 +35,7 @@ class Missile(WorldObject):
 
         self.fuse_timer = 0
 
-    def run(self, dt, asteroids, authoritative=True):
+    def run(self, dt):
 
         self.move(dt)
 

@@ -33,9 +33,10 @@ BRAKE_DRAG = 1.0  # per second while braking (tab)
 # ---------------------------------------------------------------------------
 SHIP_MAX_FUEL = 501
 SHIP_MAX_HEALTH = 100
-LOW_FUEL_FRACTION = 0.1  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
+LOW_FUEL_FRACTION = 0.2  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
 BLINK_FUEL_THRESHOLD = 50  # blink drive needs more fuel than this to start a jump
 FUEL_RATE = 20 / 45
+FUEL_REGEN_RATE = 1
 
 # ---------------------------------------------------------------------------
 # After-action replay
@@ -61,6 +62,8 @@ BLINKING_DRAW = 50
 JAMMING_DRAW = 5
 MINING_DRAW = 2
 SPRINT_DRAW = 6
+TIME_OOB = 10
+
 
 # Draw from instruments
 LASER_DRAW = 1
@@ -112,27 +115,18 @@ MISSILE_FUEL_USE_RATE = 5
 TOTAL_MISSILES = 10
 MISSILE_DAMAGE = 51
 MISSILE_COOLDOWN = 5
-
-TIME_OOB = 10
-
-# seconds of fuel = missile_fuel/missile_fuel_use_rate
-#
-
-# Missile obstacle avoidance (single-feeler steering)
-MISSILE_FEELER_LENGTH = 200  # how far ahead the missile looks for rocks
-MISSILE_FEELER_STEP = 25  # sample spacing; keep < GRID_SIZE so no cell is skipped
-MISSILE_AVOID_CLEARANCE = 250  # berth given to a rock; tune to visible missile size
-MISSILE_AVOID_WEIGHT = 1.0  # 1.0 = up to ~45 deg deflection from straight-at-target
-MISSILE_AVOID_SMOOTH = 0.15  # 0.1 = heavy smoothing (gliding), 0.4 = snappier
 MISSILE_TURN_RATE = 120  # max heading change in degrees per second
 
 # ---------------------------------------------------------------------------
-# Weapons: bullets
+# Weapons: rockets
 # ---------------------------------------------------------------------------
-BULLET_SPEED = 600
-BULLET_LIFETIME = 2
-BULLET_DAMAGE = 2
-BULLET_HIT_RADIUS = 25  # a pirate bullet hurts a ship it passes within this many pixels of its center
+ROCKET_THRUST = 400
+ROCKET_MAX_SPEED = 1200
+ROCKET_FUEL = 10
+ROCKET_FUEL_USE_RATE = 2
+TOTAL_ROCKETS = 10
+ROCKET_COOLDOWN = 0.3
+ROCKET_DAMAGE = 21
 
 # ---------------------------------------------------------------------------
 # Decoys
@@ -161,12 +155,14 @@ AVOID_MARGIN = 40  # extra clearance a rock needs before the AI stops avoiding i
 # ---------------------------------------------------------------------------
 # Mining laser: locks the nearest mine able rock in range and burns it away
 # ---------------------------------------------------------------------------
-MINING_RANGE = 200  # center to center, world units
+MINING_RANGE = 300  # center to center, world units
 MINING_TIME = 8.0  # seconds of beam on one rock
 MINING_FUEL_YIELD = SHIP_MAX_FUEL / 2  # fuel from an icy rock
-MINING_MISSILE_YIELD = 1
-MINING_DECOY_YIELD = 1
-MINING_CHAFF_YIELD = 20
+MINING_MISSILE_YIELD = TOTAL_MISSILES / 2
+MINING_DECOY_YIELD =  TOTAL_DECOYS / 2
+MINING_CHAFF_YIELD =  TOTAL_CHAFF / 2
+
+
 
 # What each mine able material pays out. Anything not listed can't be mined.
 MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull', 'chaff'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel', 'chaff']}

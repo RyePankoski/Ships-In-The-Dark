@@ -1,5 +1,5 @@
 from config.constants import MISSILE_FUEL, MISSILE_MAX_SPEED
-from objects.deployables.weapons.missile import Missile
+from objects.deployables.weapons.missiles.missile import Missile
 
 
 class LongRangeMissile(Missile):

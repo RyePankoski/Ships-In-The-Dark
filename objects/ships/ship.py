@@ -20,7 +20,10 @@ class Ship(DirectionSteered):
     thrust = SHIP_THRUST
     radar_cross_section = RADAR_CROSS_SECTION
     missile_cooldown = MISSILE_COOLDOWN
+    rocket_cooldown = ROCKET_COOLDOWN
     throttled_speed = THROTTLED_SPEED
+    fuel_regen = FUEL_REGEN_RATE
+    max_rockets = TOTAL_ROCKETS
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.speed_cap = self.max_speed
@@ -77,7 +80,9 @@ class Ship(DirectionSteered):
         # Ship contents
         self.total_decoys = self.max_decoys
         self.total_missiles = self.max_missiles
+        self.total_rockets = self.max_rockets
         self.total_chaff = self.max_chaff
+        self.laser_heading = None
 
         # Physical characteristics
         self.health = self.max_health
@@ -96,6 +101,9 @@ class Ship(DirectionSteered):
         # Timer / Cooldown
         self.missile_cooling_down = False
         self.missile_cooldown_timer = 0
+
+        self.rockets_cooling_down = False
+        self.rocket_cooldown_timer = 0
 
         self.damage_cooldown = 0.2
         self.damage_timer = Timer(self.damage_cooldown)
@@ -122,6 +130,7 @@ class Ship(DirectionSteered):
 
     def run_ship(self, dt):
         self.calculate_draw_and_use_fuel(dt)
+        self.regen_fuel(dt)
         self.cloak_fuel_clamp()
         self.calculate_visibility()
 
@@ -234,12 +243,22 @@ class Ship(DirectionSteered):
             return False
         return self.total_missiles > 0
 
+    def can_fire_rocket(self):
+        if self.rockets_cooling_down:
+            return False
+        return self.total_rockets > 0
+
     def cooldowns(self, dt):
         if self.missile_cooling_down:
             self.missile_cooldown_timer += dt
             if self.missile_cooldown_timer > self.missile_cooldown:
                 self.missile_cooling_down = False
                 self.missile_cooldown_timer = 0
+        if self.rockets_cooling_down:
+            self.rocket_cooldown_timer += dt
+            if self.rocket_cooldown_timer > self.rocket_cooldown:
+                self.rockets_cooling_down = False
+                self.rocket_cooldown_timer = 0
 
     def handle_shrink(self, dt):
         if self.speed < self.speed_cap / 4:
@@ -253,6 +272,10 @@ class Ship(DirectionSteered):
             self.shrink += 1
             self.shrink_timer.start(6)
             print(self.shrink)
+
+    def regen_fuel(self, dt):
+        if self.current_draw == 0:
+            self.fuel += self.fuel_regen * dt
 
     def move(self, dt):
         if self.speed > self.speed_cap:
@@ -270,7 +293,6 @@ class Ship(DirectionSteered):
         return math.cos(rad), -math.sin(rad)
 
     def apply_inputs(self, inputs, dt):
-
         translate = inputs['left_shift']
         speed_cap = self.speed_cap
 

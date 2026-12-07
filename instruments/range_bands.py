@@ -2,7 +2,7 @@ from instruments.instrument import Instrument
 from config.ui_constants import RANGE_BAND_COUNT, RADAR_SCALE
 
 # Contacts worth lighting a band for, when they are moving
-WATCHED_KINDS = ('ship', 'missile', 'pirate', 'drone')
+WATCHED_KINDS = ('ship', 'missile', 'pirate', 'drone', 'rocket')
 
 
 def band_index(distance, ring_count, max_range):

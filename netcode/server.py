@@ -40,10 +40,12 @@ class PlayerSlot:
     def reset_for_match(self):
         self.move = None  # latest held movement keys
         self.laser_target = None
+        self.laser_heading = None
         self.jammer = None  # {'on', 'angle'} of the player's jammer
         self.power = None  # the player's power switches (see POWER_FLAGS)
         self.queued_actions = []  # accepted, waiting for the next tick
-        self.dead_known = 0  # entries of world.dead_asteroid_log this client has confirmed it has
+        self.dead_known = 0
+        # entries of world.dead_asteroid_log this client has confirmed it has
 
 
 class Server:
@@ -204,6 +206,7 @@ class Server:
                 slot.last_seq = seq
                 slot.move = message.get('move')
                 slot.laser_target = message.get('laser_target')
+                slot.laser_heading = message.get('laser_heading')
                 slot.jammer = message.get('jammer')
                 slot.power = message.get('power')
             for action in message.get('actions', []):
@@ -301,6 +304,7 @@ class Server:
                 'move': slot.move,
                 'actions': slot.queued_actions,
                 'laser_target': slot.laser_target,
+                'laser_heading' : slot.laser_heading,
                 'jammer': slot.jammer,
                 'power': slot.power,
             }

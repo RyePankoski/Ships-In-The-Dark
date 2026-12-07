@@ -15,3 +15,5 @@ class Sparrow(Ship):
     radar_cross_section = RADAR_CROSS_SECTION * 1.5
     missile_cooldown = MISSILE_COOLDOWN / 2
     throttled_speed = max_speed / 3
+    max_rockets = int(TOTAL_ROCKETS / 5)
+    rocket_cooldown = 0.5
