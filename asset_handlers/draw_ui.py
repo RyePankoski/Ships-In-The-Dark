@@ -67,6 +67,8 @@ class DrawUI:
         asset_path = base_path / "assets"
 
         self.ergot_eye = load_sprite(os.path.join(asset_path, "pngs/game/ergot_logo.png"))
+        self.asset_path = asset_path
+        self.lobby_ship_images = {}  # ship class -> picture for the lobby, loaded on first use
 
     # ------------------------------------------------------------------
     # Shared drawing primitives
@@ -491,7 +493,15 @@ class DrawUI:
     # top, the world parameters and the command buttons below, status along the bottom.
     # `roster` is [(player_id, callsign, ready, team)] in order; `buttons` is [(label, key hint, action, enabled)],
     # with an optional fifth item: a lit flag that shows the button as [READY] / [NOT READY].
-    def draw_lobby_screen(self, callsign, your_id, roster, settings_lines, status_lines, buttons, show=True):
+    def _lobby_ship_image(self, ship_class):
+        if ship_class is None:
+            return None
+        if ship_class not in self.lobby_ship_images:
+            path = self.asset_path / "pngs" / ship_class / "ship.png"
+            self.lobby_ship_images[ship_class] = pygame.image.load(str(path))
+        return self.lobby_ship_images[ship_class]
+
+    def draw_lobby_screen(self, callsign, your_id, roster, settings_lines, status_lines, buttons, ship_class=None, show=True):
         if not show:
             return
         self.buttons.begin_frame()
@@ -551,6 +561,19 @@ class DrawUI:
             self.screen.blit(field_font.render(value, True, LOG), (value_x, yy))
         hint = small_font.render("ENTER TO CONFIRM", True, HEAD)
         self.screen.blit(hint, (record.left + pad, top + 3 * row_h + px(6)))
+
+        # Ship window: the picture of the class this pilot has picked, bottom-right of the record
+        pic_w, pic_h = px(130), px(90)
+        pic_box = pygame.Rect(record.right - pad - pic_w, record.bottom - pad - pic_h, pic_w, pic_h)
+        self._frame(pic_box, theme.AMBER_DIM, fill=theme.BG, tick=6, width=1)
+        image = self._lobby_ship_image(ship_class)
+        if image is None:
+            label = small_font.render("DEFAULT", True, HEAD)
+            self.screen.blit(label, label.get_rect(center=pic_box.center))
+        else:
+            scale = min((pic_w - px(16)) / image.get_width(), (pic_h - px(16)) / image.get_height())
+            picture = pygame.transform.scale(image, (int(image.get_width() * scale), int(image.get_height() * scale)))
+            self.screen.blit(picture, picture.get_rect(center=pic_box.center))
 
         # Pilots on the net: one box per pilot, yours highlighted, overflow as a count
         top = self._titled_box(roster_box, f"PILOTS ON NET  //  {len(roster)}")
@@ -1285,7 +1308,7 @@ class DrawUI:
         return widest <= rect.width - px(12) and font.get_height() * len(lines) <= rect.height - px(6)
 
     # Pilot ID readout: callsign, IFF code and link status.
-    def draw_callsign_plate(self, callsign, player_id, pilots_on_net, local, show=True):
+    def draw_callsign_plate(self, callsign, player_id, pilots_on_net, local, ship_class, show=True):
         if not show:
             return
         rect = self._callsign_rect()
@@ -1294,6 +1317,8 @@ class DrawUI:
 
         self._frame(rect)
         self._box_title(rect, "PILOT ID")
+        class_text = ui_font(15).render(f"CLASS: {(ship_class or 'UNKNOWN').upper()}", True, theme.AMBER)
+        self.screen.blit(class_text, class_text.get_rect(topright=(rect.right - px(22), rect.top + px(6))))
 
         pad = px(22)
         x = rect.left + pad

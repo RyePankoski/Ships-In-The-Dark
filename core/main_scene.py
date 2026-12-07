@@ -552,7 +552,7 @@ class MainScene:
         self.draw_ui.draw_world_grid(camera_x, camera_y, self.grid_on)
         self.draw_ui.draw_ui_layout()
         self.draw_ui.draw_callsign_plate(world.callsigns.get(self.my_id), self.my_id,
-                                         len(world.callsigns), self.local)
+                                         len(world.callsigns), self.local, self.player_ship.ship_class)
         if 'power' not in self.hud_hidden:
             self.draw_ui.draw_power_readout(self.player_ship)
         self.draw_ui.draw_blink_panel(self.player_ship, blink_busy=self.blink.busy,

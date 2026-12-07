@@ -46,11 +46,13 @@ class NetClient:
         self.last_event_id = 0
 
         self.roster = {}
-        self.teams = {}  # player_id -> team number, from the same roster
+        self.teams = {}
+        self.ship_classes = {}# player_id -> team number, from the same roster
         self.roster_version = 0
         self.ready_pids = set()  # pilots in the lobby who have readied up
         self.ready = False  # our own READY UP light, sent to the server with each hello
-        self.team = None  # our team, or None for no team; sent to the server with each hello
+        self.team = None
+        self.ship_class = None
         self.pending_dead = []
         self.dead_known = 0
 
@@ -100,6 +102,10 @@ class NetClient:
         self.team = team
         self.send({'type': 'hello', 'callsign': self.callsign, 'ready': self.ready, 'team': team})
 
+    def set_ship(self, classification):
+        self.ship_class = classification
+        self.send({'type' : 'hello', 'callsign': self.callsign, 'ready' : self.ready, 'team' : self.team, 'ship_class': classification})
+
     def is_ally(self, player_id):
         """True if this pilot is on our team. Ourselves never count as an ally."""
         if player_id == self.player_id or self.player_id not in self.teams:
@@ -140,9 +146,10 @@ class NetClient:
             version, entries = message['roster']
             if version > self.roster_version:
                 self.roster_version = version
-                self.roster = {pid: callsign for pid, callsign, _ready, _team in entries}
-                self.teams = {pid: team for pid, _callsign, _ready, team in entries}
-                self.ready_pids = {pid for pid, _callsign, ready, _team in entries if ready}
+                self.roster = {pid: callsign for pid, callsign, _ready, _team, _ship in entries}
+                self.teams = {pid: team for pid, _callsign, _ready, team, _ship in entries}
+                self.ship_classes = {pid: ship for pid, _callsign, _ready, _team, ship in entries}
+                self.ready_pids = {pid for pid, _callsign, ready, _team, _ship in entries if ready}
 
         if 'dead' in message:
             start, *ids = message['dead']

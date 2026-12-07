@@ -32,7 +32,8 @@ class PlayerSlot:
         self.callsign = None  # what they are called (see Server.set_callsign)
         self.wanted_callsign = None  # what they last asked to be called
         self.ready = False  # the pilot's READY UP light in the lobby
-        self.team = None  # the team the pilot picked in the lobby, or None for no team (see Server.set_team)
+        self.team = None
+        self.ship_class = None
         self.roster_version = 0  # the newest roster this client has confirmed it has
         self.reset_for_match()
 
@@ -127,7 +128,7 @@ class Server:
             slot.ready = False
             cs = slot.callsign
             print(cs)
-            self.world.spawn_ship(slot.player_id, callsign=cs)
+            self.world.spawn_ship(slot.player_id, callsign=cs, ship_type=slot.ship_class)
         self.roster_version += 1
         self.phase += 1
         self.tick = 0
@@ -191,6 +192,9 @@ class Server:
                 self.set_ready(slot, bool(message.get('ready', False)))
                 if 'team' in message:  # older clients don't send one and mustn't clear it
                     self.set_team(slot, message['team'])
+                if 'ship_class' in message:  # older clients don't send one and mustn't clear it
+                    self.set_ship(slot, message['ship_class'])
+
             self.network.send({'type': 'welcome', 'player_id': slot.player_id}, address)
 
         elif kind == 'input' and slot is not None:
@@ -248,7 +252,7 @@ class Server:
         self.players[address] = slot
 
         if self.started:  # joining mid-match
-            self.world.spawn_ship(player_id)
+            self.world.spawn_ship(player_id, ship_type=slot.ship_class)
         print(f"[SERVER] Player {player_id} joined from {address}")
         return slot
 
@@ -273,6 +277,11 @@ class Server:
         # Anything that isn't no-team or a team we know about leaves the pilot where they were
         if team in TEAM_CHOICES and slot.team != team:
             slot.team = team
+            self.roster_version += 1
+
+    def set_ship(self, slot, classification):
+        if classification in SHIP_CHOICES:
+            slot.ship_class = classification
             self.roster_version += 1
 
     def drop_silent_players(self):
@@ -313,7 +322,7 @@ class Server:
 
     def broadcast(self):
         roster = [self.roster_version,
-                  [[slot.player_id, slot.callsign, slot.ready, slot.team]
+                  [[slot.player_id, slot.callsign, slot.ready, slot.team, slot.ship_class]
                    for slot in sorted(self.players.values(), key=lambda s: s.player_id)]]
         snapshot = make_snapshot(self.world) if self.started else None
 

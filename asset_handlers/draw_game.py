@@ -119,6 +119,7 @@ class DrawGame:
             "frigate": ShipSprites(pngs / "frigate", fighter_folder),
             "lacuna": ShipSprites(pngs / "lacuna", fighter_folder),
             "sparrow": ShipSprites(pngs / "sparrow", fighter_folder),
+            "dirge": ShipSprites(pngs / "dirge" , fighter_folder)
         }
 
         self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/world/ship_debris.png"))

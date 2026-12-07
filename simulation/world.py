@@ -3,6 +3,8 @@ import random
 import string
 from typing import TypedDict
 
+from objects.ships.Dirge import Dirge
+from objects.ships.fighter import Fighter
 from objects.ships.frigate import Frigate
 from objects.ships.interceptor import Interceptor
 from objects.ships.lacuna import Lacuna
@@ -13,7 +15,7 @@ from objects.deployables.decoy import Decoy
 from objects.world_objects.drone import Drone
 from objects.world_objects.interference_zone import InterferenceZone
 from objects.world_objects.mining_vessel import MiningVessel
-from objects.deployables.missile import Missile
+from objects.deployables.weapons.missile import Missile
 from objects.world_objects.derelict import Derelict
 from objects.ships.ship import Ship
 from simulation.contacts import Contacts
@@ -259,11 +261,11 @@ class World:
         px, py = SINGLE_PLAYER_SPAWN
         if not is_clear_ship_spot(self.asteroids, px, py):
             px, py = self.random_clear_ship_spot()
-        self.spawn_ship(player_id, x=px, y=py, callsign=callsign)
+        self.spawn_ship(player_id, x=px, y=py, callsign=callsign, ship_type='fighter')
         ex, ey = SINGLE_PLAYER_ENEMY_SPAWN
         if not is_clear_ship_spot(self.asteroids, ex, ey):
             ex, ey = self.random_clear_ship_spot()
-        self.spawn_ship(enemy_id, is_ai=True, x=ex, y=ey)
+        self.spawn_ship(enemy_id, is_ai=True, x=ex, y=ey, ship_type='fighter')
         self.callsigns = {player_id: callsign or f"PILOT-{player_id}", enemy_id: enemy_callsign}
 
     def setup_tutorial(self, callsign, player_id=1):
@@ -271,7 +273,7 @@ class World:
         px, py = SINGLE_PLAYER_SPAWN
         if not is_clear_ship_spot(self.asteroids, px, py):
             px, py = self.random_clear_ship_spot()
-        self.spawn_ship(player_id, x=px, y=py)
+        self.spawn_ship(player_id, x=px, y=py, ship_type='interceptor')
         self.callsigns = {player_id: callsign}
 
     # GETTERS
@@ -679,8 +681,6 @@ class World:
                 if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
                     break
 
-        ship_type = 'lacuna'
-
         if ship_type == 'frigate':
             ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'interceptor':
@@ -689,11 +689,15 @@ class World:
             ship = Sparrow(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'lacuna':
             ship = Lacuna(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == 'dirge':
+            ship = Dirge(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == "fighter":
+            ship = Fighter(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         else:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
-            ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+            ship = Sparrow(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)

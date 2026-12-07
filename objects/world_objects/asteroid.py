@@ -41,8 +41,8 @@ class Asteroid(WorldObject):
         # rng is the world's seeded generator, so every client rolls the same material
         chance = rng.uniform(0, 1)
 
-        metallic_chance = 0.02
-        semi_metallic_chance = 0.08
+        metallic_chance = 0.1
+        semi_metallic_chance = 0.15
         icy_chance = 0.20
 
         if chance < metallic_chance:

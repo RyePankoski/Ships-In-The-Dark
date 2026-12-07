@@ -19,8 +19,9 @@ from objects.deployables.chaff import Chaff
 from objects.deployables.decoy import Decoy
 from objects.world_objects.drone import Drone
 from objects.world_objects.mining_vessel import MiningVessel
-from objects.deployables.missile import Missile
+from objects.deployables.weapons.missile import Missile
 from objects.ships.ship import Ship
+from objects.ships.Dirge import Dirge
 from objects.ships.fighter import Fighter
 from objects.ships.frigate import Frigate
 from objects.ships.interceptor import Interceptor
@@ -51,6 +52,7 @@ SHIP_FIELDS = (
 
 # Client-side ship class for each class name the server sends
 SHIP_CLASSES = {
+    'dirge': Dirge,
     'fighter': Fighter,
     'frigate': Frigate,
     'interceptor': Interceptor,

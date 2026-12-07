@@ -6,9 +6,12 @@ from utility.geometry import squared_distance
 
 class Missile(WorldObject):
     kind = 'missile'
+    missile_class = 'standard'
+    fuel = MISSILE_FUEL
+    max_speed = MISSILE_MAX_SPEED
+    radar_cross_section = 30
 
     def __init__(self, x, y, vel_x, vel_y, target, owner):
-        self.fuel = MISSILE_FUEL
         self.pos_x = x
         self.pos_y = y
         self.speed = 0
@@ -21,7 +24,6 @@ class Missile(WorldObject):
         self.heading = 0
         self.alive = True
         self.reached_target = False
-        self.radar_cross_section = 30
 
         self.exploded_on_type = None
         self.exploded_on_player = False
@@ -34,11 +36,8 @@ class Missile(WorldObject):
         self.fuse_timer = 0
 
     def run(self, dt, asteroids, authoritative=True):
-        # authoritative=False is a client guessing between snapshots: it flies the
-        # same way but never decides a hit (the server does and tells us)
+
         self.move(dt)
-        # if authoritative:
-        #     self.collide(asteroids)
 
         if self.fuel > 0:
             self.propel(dt)
@@ -78,6 +77,6 @@ class Missile(WorldObject):
 
     def propel(self, dt):
         self.speed += MISSILE_THRUST * dt
-        if self.speed > MISSILE_MAX_SPEED:
-            self.speed = MISSILE_MAX_SPEED
+        if self.speed > self.max_speed:
+            self.speed = self.max_speed
         self.fuel -= MISSILE_FUEL_USE_RATE * dt

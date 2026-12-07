@@ -111,6 +111,7 @@ MISSILE_FUEL = 25
 MISSILE_FUEL_USE_RATE = 5
 TOTAL_MISSILES = 10
 MISSILE_DAMAGE = 51
+MISSILE_COOLDOWN = 5
 
 TIME_OOB = 10
 
@@ -196,7 +197,9 @@ PORT = 27015
 # Team numbers a pilot can pick in the lobby. A team only changes the compass and the
 # green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
 TEAMS = (1, 2, 3)
-TEAM_CHOICES = (None, *TEAMS)  # what the lobby TEAM button cycles through
+SHIPS = ('dirge', 'frigate', 'sparrow', 'interceptor', 'lacuna', 'fighter')
+TEAM_CHOICES = (None, *TEAMS)
+SHIP_CHOICES = (None, *SHIPS)
 TICK_RATE = 25  # server simulation steps per second
 BROADCAST_RATE = 25
 TICK_DT = 1 / TICK_RATE

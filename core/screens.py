@@ -2,7 +2,7 @@
 itself, handles input, and returns an action string (or None) for the Client to act on."""
 import pygame
 
-from config.constants import CALLSIGN_MAX, TEAM_CHOICES
+from config.constants import CALLSIGN_MAX, TEAM_CHOICES, SHIP_CHOICES
 from core.replay import record_flights
 from simulation.settings import LAYOUT_NAMES
 from utility.text_input import blink_cursor, edit_text
@@ -84,7 +84,7 @@ class IpScreen(Screen):
 
 
 class LobbyScreen(Screen):
-    KEYS = {pygame.K_ESCAPE: 'cancel', pygame.K_RETURN: 'confirm', pygame.K_F5: 'launch', pygame.K_F6: 'settings', pygame.K_F7: 'team'}
+    KEYS = {pygame.K_ESCAPE: 'cancel', pygame.K_RETURN: 'confirm', pygame.K_F5: 'launch', pygame.K_F6: 'settings', pygame.K_F7: 'team', pygame.K_F8: 'ship'}
 
     def run(self, events):
         session = self.session
@@ -109,6 +109,8 @@ class LobbyScreen(Screen):
                 net.set_team(TEAM_CHOICES[(TEAM_CHOICES.index(net.team) + 1) % len(TEAM_CHOICES)])
             if action == 'settings' and session.is_host:
                 return 'settings'
+            if action == 'ship':
+                net.set_ship(SHIP_CHOICES[(SHIP_CHOICES.index(net.ship_class) + 1) % len(SHIP_CHOICES)])
 
         lobby_state = net.take_state()  # consumed once; only this line reads it for the start check
         if session.is_match_started(lobby_state):
@@ -138,7 +140,8 @@ class LobbyScreen(Screen):
         # The status block shows only its first two lines, so the ready line goes first
         status = ["YOU ARE READY" if net.ready else "YOU ARE NOT READY"]
         team_text = f"TEAM {net.team}" if net.team else "NO TEAM"
-        buttons: list[tuple] = [("READY UP", None, 'ready', True, net.ready), (team_text, "F7", 'team')]
+        ship_text = f"SHIP {net.ship_class.upper()}" if net.ship_class else "SHIP DEFAULT"
+        buttons: list[tuple] = [("READY UP", None, 'ready', True, net.ready), (team_text, "F7", 'team'), (ship_text, "F8", 'ship')]
 
         if session.is_host:
             ready = session.can_launch
@@ -151,7 +154,7 @@ class LobbyScreen(Screen):
             status.append("AWAITING HOST LAUNCH")
         buttons.append(("LEAVE", "ESC", 'cancel'))
         self.draw_ui.draw_lobby_screen(session.callsign, net.player_id, roster, settings_lines,
-                                       status, buttons)
+                                       status, buttons, net.ship_class)
 
 
 class WorldSettingsScreen(Screen):

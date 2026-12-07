@@ -19,6 +19,8 @@ class Ship(DirectionSteered):
     max_speed = SHIP_MAX_SPEED
     thrust = SHIP_THRUST
     radar_cross_section = RADAR_CROSS_SECTION
+    missile_cooldown = MISSILE_COOLDOWN
+    throttled_speed = THROTTLED_SPEED
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.speed_cap = self.max_speed
@@ -94,7 +96,6 @@ class Ship(DirectionSteered):
         # Timer / Cooldown
         self.missile_cooling_down = False
         self.missile_cooldown_timer = 0
-        self.missile_cooldown = 5
 
         self.damage_cooldown = 0.2
         self.damage_timer = Timer(self.damage_cooldown)
@@ -125,7 +126,7 @@ class Ship(DirectionSteered):
         self.calculate_visibility()
 
         if self.fuel <= 0:
-            self.speed_cap = THROTTLED_SPEED
+            self.speed_cap = self.throttled_speed
             self.cloaking_value = 0.0
         elif self.sprinting:
             self.speed_cap = self.max_speed * 2
@@ -274,9 +275,9 @@ class Ship(DirectionSteered):
         speed_cap = self.speed_cap
 
         if self.health < 20:
-            speed_cap = THROTTLED_SPEED
+            speed_cap = self.throttled_speed
         if self.low_fuel:
-            speed_cap = THROTTLED_SPEED
+            speed_cap = self.throttled_speed
 
         # Turning: left and right set a turn rate that eases toward its target,
         # so the nose swings up to speed and settles out smoothly. With shift held
@@ -344,7 +345,7 @@ class Ship(DirectionSteered):
         # Brakes: a hard, frame-rate independent bleed of velocity
 
     def brake_ship(self, dt):
-        factor = math.exp(-BRAKE_DRAG * dt)
+        factor = math.exp(-RETRO_THRUST_FRACTION * dt)
         self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.speed_cap, self.speed))
 
     def dampen(self, dt):
