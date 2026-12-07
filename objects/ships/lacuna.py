@@ -17,3 +17,4 @@ class Lacuna(Ship):
     throttled_speed = max_speed / 2
     max_rockets = 3
     rocket_cooldown = 1.2
+    ship_turn_rate = SHIP_TURN_RATE / 1.2

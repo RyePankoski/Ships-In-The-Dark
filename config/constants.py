@@ -36,7 +36,7 @@ SHIP_MAX_HEALTH = 100
 LOW_FUEL_FRACTION = 0.2  # low-fuel warning when the tank falls to this fraction of SHIP_MAX_FUEL
 BLINK_FUEL_THRESHOLD = 50  # blink drive needs more fuel than this to start a jump
 FUEL_RATE = 20 / 45
-FUEL_REGEN_RATE = 1
+FUEL_REGEN_RATE = 2
 
 # ---------------------------------------------------------------------------
 # After-action replay
@@ -120,7 +120,7 @@ MISSILE_TURN_RATE = 120  # max heading change in degrees per second
 # ---------------------------------------------------------------------------
 # Weapons: rockets
 # ---------------------------------------------------------------------------
-ROCKET_THRUST = 400
+ROCKET_THRUST = 800
 ROCKET_MAX_SPEED = 1200
 ROCKET_FUEL = 10
 ROCKET_FUEL_USE_RATE = 2

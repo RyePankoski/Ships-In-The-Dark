@@ -22,7 +22,7 @@ from objects.world_objects.mining_vessel import MiningVessel
 from objects.deployables.weapons.missiles.missile import Missile
 from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.ship import Ship
-from objects.ships.Dirge import Dirge
+from objects.ships.dirge import Dirge
 from objects.ships.fighter import Fighter
 from objects.ships.frigate import Frigate
 from objects.ships.interceptor import Interceptor

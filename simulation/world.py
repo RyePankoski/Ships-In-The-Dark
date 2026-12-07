@@ -5,7 +5,7 @@ from typing import TypedDict
 
 from asset_handlers.audio_manager import AudioManager
 from objects.deployables.weapons.rockets.rocket import Rocket
-from objects.ships.Dirge import Dirge
+from objects.ships.dirge import Dirge
 from objects.ships.fighter import Fighter
 from objects.ships.frigate import Frigate
 from objects.ships.interceptor import Interceptor
@@ -409,6 +409,11 @@ class World:
                     if asteroid.health <= 0:
                         asteroid.alive = False
 
+            for drone in self.drones:
+                if squared_distance((drone.pos_x, drone.pos_y), (rocket.pos_x,rocket.pos_y)) < 50 ** 2:
+                    rocket.alive = False
+                    drone.alive = False
+
             if not rocket.alive:
                 self.rockets.remove(rocket)
                 self.events.append(('rocket_exploded', rocket.pos_x, rocket.pos_y))
@@ -706,8 +711,8 @@ class World:
                 if all(squared_distance((x, y), ship.center) > 3000 ** 2 for ship in self.ships):
                     break
 
-        # REMOVE LATER!!!!
-        ship_type = 'sparrow'
+        # DEBUG ONLY
+        # ship_type = 'lacuna'
 
         if ship_type == 'frigate':
             ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
@@ -725,7 +730,7 @@ class World:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
-            ship = Sparrow(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+            ship = Dirge(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)

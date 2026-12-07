@@ -757,7 +757,7 @@ class MainScene:
     def _fire_rocket(self):
         if self.player_ship.can_fire_rocket():
             self._outbox.append({'type': 'fire_rocket', 'owner': self.player_ship.player_id})
-            self.audio_manager.play_sfx('launch_rocket')
+            self.audio_manager.play_overlapping('launch_rocket')
 
     # DEBUG
 

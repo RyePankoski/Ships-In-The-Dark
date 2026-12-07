@@ -11,9 +11,13 @@ class AudioManager:
     # already playing?" is just that channel's busy state.
     AMBIENCE_CHANNEL = 0
     FIRST_SFX_CHANNEL = 1
+    OVERLAP_POOL_SIZE = 8
+
 
     def __init__(self, assets_path=None):
         """Initialize audio manager and load all sounds"""
+        self.overlap_channels = []
+        self.next_overlap = 0
         pygame.mixer.init()
 
         self.sounds = {}
@@ -75,7 +79,7 @@ class AudioManager:
             'deploy_decoy': 'sounds/deploy_decoy.ogg',
             'radar': 'sounds/radar.ogg',
             'jammer': 'sounds/jammer.ogg',
-            'launch_rocket' : 'sounds/launch_rocket.ogg',
+            'launch_rocket': 'sounds/launch_rocket.ogg',
 
             # Map & map markers
             'map_open': 'sounds/map_open.ogg',
@@ -127,17 +131,30 @@ class AudioManager:
                 print(f"[AUDIO ERROR] Failed to load {filename}: {e}")
 
     def _assign_channels(self):
-        """Give every SFX its own dedicated channel so multiple distinct
-        sounds can play simultaneously without overwriting each other."""
         sfx_names = [n for n in self.sounds if n != 'ambience']
 
-        # One channel per SFX, plus the reserved ambience channel.
-        needed = self.FIRST_SFX_CHANNEL + len(sfx_names)
+        overlap_start = self.FIRST_SFX_CHANNEL + len(sfx_names)
+        needed = overlap_start + self.OVERLAP_POOL_SIZE
         if pygame.mixer.get_num_channels() < needed:
             pygame.mixer.set_num_channels(needed)
 
         for i, name in enumerate(sfx_names):
             self.sfx_channels[name] = pygame.mixer.Channel(self.FIRST_SFX_CHANNEL + i)
+
+        self.overlap_channels = [
+            pygame.mixer.Channel(overlap_start + i) for i in range(self.OVERLAP_POOL_SIZE)
+        ]
+
+    def play_overlapping(self, name, loops=0, volume=1.0):
+        sound = self.sounds.get(name)
+        if sound is None:
+            print(f"[AUDIO] Sound not found: {name}")
+            return
+
+        channel = self.overlap_channels[self.next_overlap]
+        self.next_overlap = (self.next_overlap + 1) % self.OVERLAP_POOL_SIZE
+        channel.set_volume(volume)
+        channel.play(sound, loops=loops)
 
     def play_sfx(self, name, force=False, loops=0, volume=1.0):
         channel = self.sfx_channels.get(name)

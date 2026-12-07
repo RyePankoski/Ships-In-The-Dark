@@ -24,6 +24,7 @@ class Ship(DirectionSteered):
     throttled_speed = THROTTLED_SPEED
     fuel_regen = FUEL_REGEN_RATE
     max_rockets = TOTAL_ROCKETS
+    ship_turn_rate = SHIP_TURN_RATE
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.speed_cap = self.max_speed
@@ -167,7 +168,7 @@ class Ship(DirectionSteered):
             self.dampen(dt)
 
     def calculate_visibility(self):
-        self.visibility = map_to_range_log(self.cloaking_value, 0, 5, 255, 35, 0.08)
+        self.visibility = map_to_range_log(self.cloaking_value, 0, 5, 255, 20, 0.08)
 
     def calculate_draw_and_use_fuel(self, dt):
         if self.is_ai:
@@ -317,7 +318,7 @@ class Ship(DirectionSteered):
         else:
             turn_input = 0 if translate else (1 if inputs['left'] else 0) - (1 if inputs['right'] else 0)
             slowdown = 1 - SHIP_TURN_SLOWDOWN * min(1.0, self.speed / self.speed_cap)
-            target = turn_input * SHIP_TURN_RATE * slowdown
+            target = turn_input * self.ship_turn_rate * slowdown
             step = SHIP_TURN_ACCEL * dt
             self.turn_speed += max(-step, min(step, target - self.turn_speed))
             self.heading = (self.heading + self.turn_speed * dt) % 360
