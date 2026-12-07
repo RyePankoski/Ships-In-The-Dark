@@ -13,5 +13,5 @@ class Interceptor(Ship):
     max_speed = SHIP_MAX_SPEED * 1.5
     thrust = SHIP_THRUST * 2
     radar_cross_section = RADAR_CROSS_SECTION * 1.2
-    missile_cooldown = MISSILE_COOLDOWN - 1
+    missile_cooldown = MISSILE_COOLDOWN - 2
     throttled_speed = max_speed / 1.5

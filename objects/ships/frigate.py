@@ -10,8 +10,8 @@ class Frigate(Ship):
     max_decoys = TOTAL_DECOYS * 2
     max_missiles = int(TOTAL_MISSILES * 2)
     max_chaff = int(TOTAL_CHAFF * 2)
-    max_speed = SHIP_MAX_SPEED / 1.5
+    max_speed = SHIP_MAX_SPEED / 1.3
     thrust = SHIP_THRUST / 1.5
     radar_cross_section = RADAR_CROSS_SECTION * 2
-    missile_cooldown = MISSILE_COOLDOWN + 1
+    missile_cooldown = MISSILE_COOLDOWN + 2
     throttled_speed = max_speed / 1.2

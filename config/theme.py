@@ -63,7 +63,7 @@ FONT_SCALE = 1.3
 # ---------------------------------------------------------------------------
 # CRT post-processing (see asset_handlers/crt.py)
 # ---------------------------------------------------------------------------
-CRT_ENABLED = True
+CRT_ENABLED = False
 CRT_TOGGLE_KEY = pygame.K_BACKQUOTE
 
 GLOW_STRENGTH = 110             # 0-255: how much of the blurred image is added back
