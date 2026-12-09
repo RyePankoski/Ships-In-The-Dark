@@ -121,7 +121,8 @@ class DrawGame:
             "prowler": ShipSprites(pngs / "prowler", ledger_folder),
             "lacuna": ShipSprites(pngs / "lacuna", ledger_folder),
             "sparrow": ShipSprites(pngs / "sparrow", ledger_folder),
-            "dirge": ShipSprites(pngs / "dirge", ledger_folder)
+            "dirge": ShipSprites(pngs / "dirge", ledger_folder),
+            "lurker": ShipSprites(pngs / "lurker", ledger_folder),
         }
 
         self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/world/ship_debris.png"))
@@ -239,6 +240,9 @@ class DrawGame:
         if not show:
             return
         for explosion in explosions:
+
+
+
             centre = world_to_view(explosion.x, explosion.y, camera_x, camera_y)
             flash_radius = explosion.flash_radius() * VIEW_ZOOM
             if flash_radius >= 1:
@@ -271,7 +275,13 @@ class DrawGame:
         if not show:
             return
         for rocket in rockets:
+
             screen_x, screen_y = world_to_view(rocket.pos_x, rocket.pos_y, camera_x, camera_y)
+
+            if rocket.kind == 'bullet':
+                pygame.draw.circle(self.screen, theme.YELLOW, (screen_x, screen_y), 4)
+                continue
+
             if rocket.fuel > 0:
                 rotated_sprite = pygame.transform.rotate(self.rocket, rocket.heading)
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))

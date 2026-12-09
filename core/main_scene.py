@@ -155,18 +155,16 @@ class MainScene:
         keys = pygame.key.get_pressed()
         if self.lock_inputs:
             return
-        if key_pressed(events, self.binds.cloak_up):
+        if key_pressed(events, self.binds.cloak_up) and self.player_ship.has_cloaking:
             self._handle_cloaking('cloak_up')
-        if key_pressed(events, self.binds.cloak_down):
+        if key_pressed(events, self.binds.cloak_down) and self.player_ship.has_cloaking:
             self._handle_cloaking('cloak_down')
         if key_pressed(events, self.binds.silent):
             self._set_to_silent()
-        if key_pressed(events, self.binds.decoy):
+        if key_pressed(events, self.binds.decoy) and self.player_ship.has_decoys:
             self._decoy()
-
-        if key_pressed(events, self.binds.fire_missile):
+        if key_pressed(events, self.binds.fire_missile) and self.player_ship.has_missiles:
             self._fire_missile()
-
         if key_pressed(events, self.binds.debug_missile):
             self._debug_enemy_fire()
         if key_pressed(events, self.binds.debug_enemy_cloak):
@@ -183,21 +181,21 @@ class MainScene:
             self.laser_assessor.toggle_laser()
         if key_pressed(events, self.binds.lock_laser):
             self.laser_assessor.toggle_lock()
-        if key_pressed(events, self.binds.blink):
+        if key_pressed(events, self.binds.blink) and self.player_ship.has_blink:
             self.blink.press()
         if key_pressed(events, self.binds.toggle_crs):
             self.close_range_scan.toggle()
-        if key_pressed(events, self.binds.material_assessor):
+        if key_pressed(events, self.binds.material_assessor) and self.player_ship.has_material_assessor:
             self.material_assessor.start_scan()
         if key_pressed(events, self.binds.mining_laser):
             self.mining_laser.toggle()
-        if key_pressed(events, self.binds.radar_sweep):
+        if key_pressed(events, self.binds.radar_sweep) and self.player_ship.has_radar:
             self.radar_system.sweep()
-        if key_pressed(events, self.binds.toggle_bands):
+        if key_pressed(events, self.binds.toggle_bands) and self.player_ship.has_range_bands:
             self.range_bands.toggle()
-        if key_pressed(events, self.binds.toggle_dfs):
+        if key_pressed(events, self.binds.toggle_dfs) and self.player_ship.has_dfs:
             self.deep_field_scan.toggle()
-        if key_pressed(events, self.binds.toggle_jammer):
+        if key_pressed(events, self.binds.toggle_jammer) and self.player_ship.has_jammer:
             self._toggle_jammer()
         if key_pressed(events, self.binds.toggle_sprint):
             print("I see 5")
@@ -337,6 +335,7 @@ class MainScene:
         if laser.tracking_lost:
             audio.play_sfx('laser_lock_lost')
             laser.tracking_lost = False
+
         # The beam hums while it has a rock locked. The world drops the lock when the
         # rock is mined out or the beam is switched off, so the hum stops with it.
         audio.play_while('mining_laser', ship.mining_target is not None, loops=-1)
@@ -388,7 +387,9 @@ class MainScene:
             elif kind == 'rocket_exploded':
                 x, y = data
                 self.explosions.append(Explosion(x, y))
-                pass
+            elif kind == 'bullet_struck':
+                x, y = data
+                self.explosions.append(Explosion(x, y, flash_only=True))
             elif kind == 'mined':
                 player_id = data[0]
                 if player_id == self.my_id:
@@ -571,7 +572,8 @@ class MainScene:
         if 'power' not in self.hud_hidden:
             self.draw_ui.draw_power_readout(self.player_ship)
         self.draw_ui.draw_blink_panel(self.player_ship, blink_busy=self.blink.busy,
-                                      charge=self.blink.charge_fraction, show='blink' not in self.hud_hidden)
+                                      charge=self.blink.charge_fraction,
+                                      show='blink' not in self.hud_hidden and self.player_ship.has_blink)
         self.draw_ui.draw_warning_panel(
             laser_painted=self.player_ship.painted,
             jammed=self.player_ship.jammed,
@@ -584,7 +586,7 @@ class MainScene:
             sprinting=self.player_ship.sprinting)
         if 'navcom' not in self.hud_hidden:
             self.draw_ui.draw_navcom(self.player_ship)
-        if 'cloaking' not in self.hud_hidden:
+        if 'cloaking' not in self.hud_hidden and self.player_ship.has_cloaking:
             self.draw_ui.draw_cloaking_level(self.player_ship)
         if 'ship_info' not in self.hud_hidden:
             self.draw_ui.draw_ship_info(self.player_ship, self.laser_assessor.missile_target,
@@ -602,22 +604,18 @@ class MainScene:
         self.draw_ui.draw_missile_lock_warning(self.player_ship.locked_on_by_missile)
         self.draw_ui.draw_team_compass(self.player_ship, world.ships, world.callsigns)
 
-        for instrument in self.instruments:
-            if self.instrument_hidden(instrument):
-                continue
-            instrument.draw_panel(self.draw_ui)
         self.draw_ui.draw_catastrophe_warning(self.player_ship.catastrophic_warning)
 
         self.draw_ui.draw_missile_contact(self.missile_contact.remaining, self.missile_contact.duration)
         self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)
+
         for instrument in self.instruments:
             if self.instrument_hidden(instrument):
                 continue
             instrument.draw_overlay(self.draw_ui, camera_x, camera_y)
-        for instrument in self.instruments:
-            if self.instrument_hidden(instrument):
-                continue
             instrument.draw_controls(self.draw_ui)
+            instrument.draw_panel(self.draw_ui)
+
         self.draw_ui.draw_tactical_map(self.map.is_open, self.player_ship, self.world.ships,
                                        self.close_range_scan.get_contacts(),
                                        markers=self.map.markers, marker_mode=self.map.marker_mode)
@@ -656,14 +654,28 @@ class MainScene:
 
     def instrument_hidden(self, instrument):
         if instrument is self.radar_system:
+            if not self.player_ship.has_radar:
+                return True
             return 'radar' in self.hud_hidden
         if instrument is self.deep_field_scan:
+            if not self.player_ship.has_dfs:
+                return True
             return 'dfs' in self.hud_hidden
+        if instrument is self.range_bands:
+            if not self.player_ship.has_range_bands:
+                return True
+            return False
         if instrument is self.laser_assessor:
+            if not self.player_ship.has_laser_assessor:
+                return True
             return 'laser' in self.hud_hidden
         if instrument is self.material_assessor:
+            if not self.player_ship.has_material_assessor:
+                return True
             return 'material' in self.hud_hidden
         if instrument is self.jammer:
+            if not self.player_ship.has_jammer:
+                return True
             return 'jammer' in self.hud_hidden
         return False
 

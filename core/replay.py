@@ -40,6 +40,8 @@ def record_launches(world):
             world.flight_record_for_ship(decoy.owner).actions.append(
                 {'t': world.time, 'type': 'decoy', 'pos': (decoy.pos_x, decoy.pos_y)})
     for rocket in world.rockets:
+        if rocket.kind == 'bullet':
+            continue
         if rocket.net_id not in world.launches_recorded:
             world.launches_recorded.add(rocket.net_id)
             world.flight_record_for_ship(rocket.player_id).actions.append(

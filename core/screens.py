@@ -8,12 +8,13 @@ from objects.ships.dirge import Dirge
 from objects.ships.hex import Hex
 from objects.ships.lacuna import Lacuna
 from objects.ships.ledger import Ledger
+from objects.ships.lurker import Lurker
 from objects.ships.prowler import Prowler
 from objects.ships.sparrow import Sparrow
 from simulation.settings import LAYOUT_NAMES
 from utility.text_input import blink_cursor, edit_text
 
-SHIP_TYPES = {'dirge': Dirge, 'prowler': Prowler, 'sparrow': Sparrow, 'hex': Hex, 'lacuna': Lacuna, 'ledger': Ledger}
+SHIP_TYPES = {'dirge': Dirge, 'prowler': Prowler, 'sparrow': Sparrow, 'hex': Hex, 'lacuna': Lacuna, 'ledger': Ledger, 'lurker' : Lurker}
 
 
 def _stat_text(value):

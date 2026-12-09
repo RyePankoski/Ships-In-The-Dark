@@ -12,6 +12,7 @@ class Rocket(WorldObject):
     fuel = ROCKET_FUEL
     use_rate = ROCKET_FUEL_USE_RATE
     radar_cross_section = 15
+    damage = 21
 
     def __init__(self, x, y, vel_x, vel_y, heading, player_id=None):
         self.pos_x = x

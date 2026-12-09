@@ -4,9 +4,11 @@ import string
 from typing import TypedDict
 
 from asset_handlers.audio_manager import AudioManager
+from objects.deployables.weapons.rockets.bullet import Bullet
 from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.dirge import Dirge
 from objects.ships.ledger import Ledger
+from objects.ships.lurker import Lurker
 from objects.ships.prowler import Prowler
 from objects.ships.hex import Hex
 from objects.ships.lacuna import Lacuna
@@ -54,7 +56,6 @@ class World:
         self.ships = []
         self.ai_list = []
         self.derelicts = []
-
 
         self.bullets = []
         self.lasers = []
@@ -291,7 +292,7 @@ class World:
         px, py = SINGLE_PLAYER_SPAWN
         if not is_clear_ship_spot(self.asteroids, px, py):
             px, py = self.random_clear_ship_spot()
-        self.spawn_ship(player_id, x=px, y=py, ship_type='hex')
+        self.spawn_ship(player_id, x=px, y=py, ship_type='ledger')
         self.callsigns = {player_id: callsign}
 
     # GETTERS
@@ -394,7 +395,10 @@ class World:
                 rocket.alive = False
 
             for ship in self.ships:
-                ex_range = 40
+                if rocket.kind == "bullet":
+                    ex_range = 80
+                else:
+                    ex_range = 40
 
                 if ship.player_id == rocket.player_id:
                     continue
@@ -403,12 +407,12 @@ class World:
                     ex_range = 80
 
                 if squared_distance(ship.rect.center, (rocket.pos_x, rocket.pos_y)) < ex_range ** 2:
-                    ship.health -= ROCKET_DAMAGE
+                    ship.health -= rocket.damage
                     rocket.alive = False
 
             for asteroid in self.asteroids.near(rocket.pos_x, rocket.pos_y):
                 if squared_distance((asteroid.pos_x, asteroid.pos_y), (rocket.pos_x, rocket.pos_y)) < asteroid.size ** 2:
-                    asteroid.health -= ROCKET_DAMAGE
+                    asteroid.health -= rocket.damage
                     rocket.alive = False
                     if asteroid.health <= 0:
                         asteroid.alive = False
@@ -420,7 +424,10 @@ class World:
 
             if not rocket.alive:
                 self.rockets.remove(rocket)
-                self.events.append(('rocket_exploded', rocket.pos_x, rocket.pos_y))
+                if rocket.kind == "rocket":
+                    self.events.append(('rocket_exploded', rocket.pos_x, rocket.pos_y))
+                elif rocket.kind == "bullet":
+                    self.events.append(('bullet_struck', rocket.pos_x, rocket.pos_y))
             else:
                 self.rockets.move(rocket)
 
@@ -642,7 +649,7 @@ class World:
                     pos_x = rng.randint(0, self.width)
                     pos_y = rng.randint(0, self.height)
 
-                self._add_asteroid(pos_x, pos_y, rng)
+                self.add_asteroid(pos_x, pos_y, rng)
 
         for _ in range(self.settings.derelicts):
             self.setup_derelict(rng)
@@ -679,11 +686,11 @@ class World:
 
                 x += rng.randint(-random_offset, random_offset)
                 y += rng.randint(-random_offset, random_offset)
-                self._add_asteroid(x, y, rng)
+                self.add_asteroid(x, y, rng)
 
     # SPAWN/DESPAWN INSTANCES
 
-    def _add_asteroid(self, pos_x, pos_y, rng):
+    def add_asteroid(self, pos_x, pos_y, rng):
         asteroid = Asteroid(pos_x, pos_y, rng.randint(MIN_ROCK_RADIUS, MAX_ROCK_RADIUS), rng)
         asteroid.net_id = self.new_id()
 
@@ -720,7 +727,7 @@ class World:
                     break
 
         # DEBUG ONLY
-        # ship_type = 'lacuna'
+        # ship_type = 'lurker'
 
         if ship_type == 'prowler':
             ship = Prowler(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
@@ -734,6 +741,8 @@ class World:
             ship = Dirge(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == "ledger":
             ship = Ledger(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == 'lurker':
+            ship = Lurker(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         else:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
@@ -745,6 +754,9 @@ class World:
         self.ships.append(ship)
 
         return ship
+
+    def spawn_asteroid(self):
+        pass
 
     def remove_ship(self, player_id):
         """A player left: their ship and callsign go with them."""
@@ -763,7 +775,10 @@ class World:
         else:
             heading = (-ship.laser_heading - 90) % 360
 
-        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], 0, 0, heading, player_id=ship.player_id)
+        if ship.ship_class == 'lurker':
+            rocket = Bullet(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
+        else:
+            rocket = Rocket(ship.rect.center[0], ship.rect.center[1], 0, 0, heading, player_id=ship.player_id)
 
         rocket.net_id = self.new_id()
         self.rockets.add_to_grid(rocket)

@@ -191,7 +191,7 @@ PORT = 27015
 # Team numbers a pilot can pick in the lobby. A team only changes the compass and the
 # green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
 TEAMS = (1, 2, 3)
-SHIPS = ('dirge', 'prowler', 'sparrow', 'hex', 'lacuna', 'ledger')
+SHIPS = ('dirge', 'prowler', 'sparrow', 'hex', 'lacuna', 'ledger', 'lurker')
 TEAM_CHOICES = (None, *TEAMS)
 
 TICK_RATE = 25  # server simulation steps per second

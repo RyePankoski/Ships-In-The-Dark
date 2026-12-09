@@ -20,7 +20,7 @@ class Tutorial:
         self.steps = build_steps(binds)
 
         # Temp construct for debugging
-        self.index = 0
+        self.index = 15
         self.hide_unrevealed_panels()
 
         self.satisfied_inputs = {}
@@ -48,6 +48,7 @@ class Tutorial:
         self.apply_step_effects()
         self.check_current_step(events, dt)
         self.draw.draw_viewport_banner(self.steps[self.index][0], font_size=30)
+        self.oob()
 
     def check_current_step(self, events, dt):
         required_inputs = self.steps[self.index][1]
@@ -100,7 +101,11 @@ class Tutorial:
                 decoy = Decoy(self.main_scene.player_ship.rect.center[0], self.main_scene.player_ship.rect.center[1], 1, 0, 20,
                               self.main_scene.player_ship.player_id)
                 decoy.net_id = self.main_scene.world.new_id()
-                self.main_scene.world.decoys.append(decoy)
+                self.main_scene.world.decoys.add_to_grid(decoy)
+
+        if self.steps[self.index][3] == 'spawn_asteroid':
+            self.main_scene.world.add_asteroid(self.main_scene.world.width / 2, self.main_scene.world.height / 2, random.Random(self.main_scene.world.seed))
+            self.main_scene.player_ship.pos_x, self.main_scene.player_ship.pos_y = self.main_scene.world.width / 2 + 100, self.main_scene.world.height / 2 + 100
 
         if self.steps[self.index][3] == 'set_low_fuel':
             self.main_scene.player_ship.fuel = 20
@@ -113,3 +118,12 @@ class Tutorial:
             if not self.chimed:
                 self.audio.play_sfx('tutorial_complete')
                 self.chimed = True
+
+    def oob(self):
+        if (self.main_scene.player_ship.rect.center[0] > self.main_scene.world.width
+                or self.main_scene.player_ship.rect.center[0] < 0
+                or self.main_scene.player_ship.rect.center[1] > self.main_scene.world.height
+                or self.main_scene.player_ship.rect.center[1] < 0):
+            (self.main_scene.player_ship.pos_x, self.main_scene.player_ship.pos_y) = (self.main_scene.world.width / 2, self.main_scene.world.height / 2)
+
+

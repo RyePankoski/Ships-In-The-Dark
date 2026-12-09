@@ -26,10 +26,19 @@ class Ship(DirectionSteered):
     max_rockets = TOTAL_ROCKETS
     ship_rotate_rate = SHIP_ROTATE_RATE
 
+    has_radar = True
+    has_dfs = True
+    has_range_bands = True
+    has_blink = True
+    has_jammer = True
+    has_laser_assessor = True
+    has_material_assessor = True
+    has_cloaking = True
+    has_decoys = True
+    has_rockets = True
+    has_missiles = True
+
     # The turn rate of the ship can be calculated as max_speed/max_thrust = x radians
-
-
-
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.speed_cap = self.max_speed

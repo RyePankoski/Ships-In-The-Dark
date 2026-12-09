@@ -9,7 +9,7 @@ def make_outline(x, y, size):
     # client draws the same rock without it being sent, and world generation
     # order is untouched. Radii stay close to `size` so the circular collision
     # still matches what the player sees.
-    rng = random.Random(x * 73856093 ^ y * 19349663)
+    rng = random.Random(f"{x},{y}")
     count = rng.randint(9, 13)
     step = 2 * math.pi / count
     outline = []

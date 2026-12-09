@@ -28,6 +28,7 @@ FLASH_COLOR = theme.WHITE
 FLASH_DURATION = 0.04  # seconds; about two frames, so the flash reads as a hit
 BASE_RADIUS = 100  # the flash, and the outer ring at full size
 BIG_RADIUS = 420
+BULLET_FLASH_RADIUS = 24  # small, so a bullet hit reads as a spark rather than a blast
 BASE_LIFETIME = 0.9  # seconds the rings take to expand and fade
 BIG_LIFETIME = 1.8
 RING_STAGGER = 0.08  # seconds between the rings of a player kill
@@ -43,7 +44,7 @@ class Explosion:
     big is for killing a human pilot. Drawing reads the state here; nothing is drawn in this class.
     """
 
-    def __init__(self, x, y, kind=None, big=False, rng=random):
+    def __init__(self, x, y, kind=None, big=False, rng=random, flash_only=False):
         self.x = x
         self.y = y
         self.kind = kind
@@ -53,11 +54,15 @@ class Explosion:
         self.debris_lifetime = BIG_DEBRIS_LIFETIME if big else BASE_DEBRIS_LIFETIME
         self.max_radius = BIG_RADIUS if big else BASE_RADIUS
         self.ring_count = 3 if big else 1
+        if flash_only:
+            self.max_radius = BULLET_FLASH_RADIUS
+            self.ring_count = 0
+            self.debris_lifetime = FLASH_DURATION
 
         style_colour, speed = STYLES.get(kind, DEFAULT_STYLE)
         self.colour = PLAYER_COLOUR if big else style_colour
 
-        count = 40 if big else 14
+        count = 0 if flash_only else (40 if big else 14)
         self.debris = []
         for _ in range(count):
             angle = rng.uniform(0, 2 * math.pi)

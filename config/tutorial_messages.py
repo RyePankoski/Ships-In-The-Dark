@@ -35,7 +35,7 @@ def build_steps(binds):
          {pygame.K_RETURN}, set(), 'set_low_fuel'),
 
         # Instruments
-        ("THE RADAR SCANNER CONTAINS A RANGED MOVEMENT DETECTOR.", {pygame.K_RETURN}, set(), None),
+        ("THE RADAR SCANNER CONTAINS A RANGED MOVEMENT DETECTOR.", {pygame.K_RETURN}, set(), 'set_fuel_normal'),
         ("WHEN MOVEMENT IS DETECTED, RINGS WILL LIGHT UP ON THE RADAR SCREEN.", {pygame.K_RETURN}, set(), None),
         ("NOTE, IT ONLY TELLS YOU HOW FAR AWAY THE MOVEMENT IS, NOT WHERE IT IS.", {pygame.K_RETURN}, set(), None),
         (f"TO TOGGLE YOUR RANGE BANDS, PRESS [{binds.label('toggle_bands')}].", {binds.toggle_bands}, {'toggle_range_bands'}, None),
@@ -47,11 +47,13 @@ def build_steps(binds):
         ("TO MOVE THE LASER, HOLD LEFT CLICK IN THE SHIP WINDOW.", {pygame.K_RETURN}, set(), None),
         ("THE LASER CAN DETECT ENEMY SHIPS, HOWEVER ONLY WHEN YOU PAINT THE TARGET FOR AT LEAST 0.4 SECONDS", {pygame.K_RETURN}, set(), None),
         ("HOWEVER, THE PILOT YOU ARE PAINTING RECEIVES A LASER WARNING.", {pygame.K_RETURN}, set(), None),
+        ("WE HAVE SPAWNED AN ASTEROID IN THE TRAINING AREA.", {pygame.K_RETURN}, set(), 'spawn_asteroid'),
         (f"TO LOCK THE BEAM ONTO A TARGET, PRESS [{binds.label('lock_laser')}], OR CLICK LOCK IN THE LASER PANEL. A LOCK ONLY KEEPS THE BEAM ON THE TARGET. MISSILES ARE LAUNCHED AT WHATEVER THE BEAM IS TOUCHING, LOCKED OR NOT.",
          {binds.lock_laser}, set(), None),
         ("NOW FOR THE FUN PART.", None, set(), None),
         (f"WE HAVE SPAWNED A DECOY NEAR YOUR POSITION. PAINT THE TARGET WITH YOUR LASER, THEN PRESS [{binds.label('fire_missile')}] TO FIRE A MISSILE AT IT",
          {binds.fire_missile}, set(), 'spawn_decoy'),
+        ("NOTE: THE RADAR CANNOT SEE THROUGH OBJECTS, AND SO OBJECTS CAST SHADOWS SUCH THAT THEY CAN HIDE THINGS BEHIND THEM.", {pygame.K_RETURN}, set(), None),
 
         # Material assessor
         ("THE RADAR CANNOT DETERMINE WHAT A RETURN IS, AND DRAWS ALL OBJECTS THE SAME WAY ON THE RADAR SCREEN. TO KNOW THE COMPOSITION OF AN OBJECT, WE MUST USE THE MATERIAL ASSESSOR.", {pygame.K_RETURN},

@@ -2,6 +2,7 @@ import math
 
 from objects.deployables.chaff import Chaff
 from objects.deployables.decoy import Decoy
+from objects.ships.lurker import Lurker
 from objects.world_objects.drone import Drone
 from objects.world_objects.mining_vessel import MiningVessel
 from objects.deployables.weapons.missiles.missile import Missile
@@ -45,6 +46,7 @@ SHIP_CLASSES = {
     'hex': Hex,
     'lacuna': Lacuna,
     'sparrow': Sparrow,
+    'lurker': Lurker,
 }
 MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),
@@ -52,7 +54,7 @@ MISSILE_FIELDS = (
 )
 ROCKET_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1),
-    ('fuel', 1), ('player_id', INT), ('alive', BOOL),
+    ('fuel', 1), ('player_id', INT), ('alive', BOOL), ('kind', STR)
 )
 
 DECOY_FIELDS = (('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('owner', INT))

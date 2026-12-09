@@ -22,3 +22,7 @@ class Sparrow(Ship):
     max_rockets = int(TOTAL_ROCKETS - 6)
     rocket_cooldown = 0.5
     ship_rotate_rate = SHIP_ROTATE_RATE * 2.5
+
+    has_dfs =  False
+    has_blink = False
+    has_cloaking = False
