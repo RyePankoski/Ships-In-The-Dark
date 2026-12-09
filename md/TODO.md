@@ -47,6 +47,7 @@ DONE:
 ~~— Going oob hurts the player and eventually kills them.~~
 ~~— When someone leaves the match, their corpse disappears.~~
 ~~— When someone leaves, their historic position data is lost, and we can't see where they went.~~
+~~— Radar does not delete blips, just updates them~~
 
 IN PROGRESS:
 — More events need to be added to the replay, like when a missile was fired and if a person was hit.

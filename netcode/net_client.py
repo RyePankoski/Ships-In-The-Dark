@@ -52,7 +52,7 @@ class NetClient:
         self.ready_pids = set()  # pilots in the lobby who have readied up
         self.ready = False  # our own READY UP light, sent to the server with each hello
         self.team = None
-        self.ship_class = None
+        self.ship_class = 'ledger'
         self.pending_dead = []
         self.dead_known = 0
 

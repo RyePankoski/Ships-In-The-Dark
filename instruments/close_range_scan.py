@@ -71,3 +71,9 @@ class CloseRangeScan(Instrument):
         if not self.on:
             return []
         return [obj.center for obj in self.in_range_now if obj.moving]
+
+    def allies_now(self):
+        """(x, y) of each living teammate in scan range, moving or not. Empty while the scan is off."""
+        if not self.on:
+            return []
+        return [obj.center for obj in self.in_range_now if obj.kind == 'ship' and obj.ally and obj.alive]

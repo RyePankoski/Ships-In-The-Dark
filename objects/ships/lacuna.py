@@ -5,16 +5,19 @@ from config.constants import *
 class Lacuna(Ship):
     ship_class = 'lacuna'
 
-    max_health = SHIP_MAX_HEALTH / 1.8
+    max_health = SHIP_MAX_HEALTH * 0.7
+
     max_fuel = SHIP_MAX_FUEL * 2
     max_decoys = TOTAL_DECOYS * 2
     max_missiles = int(TOTAL_MISSILES - 6)
     max_chaff = int(TOTAL_CHAFF / 2)
+
     max_speed = SHIP_MAX_SPEED / 1.5
-    thrust = SHIP_THRUST
+    thrust = max_speed / 3
+
     radar_cross_section = RADAR_CROSS_SECTION / 5
-    missile_cooldown = MISSILE_COOLDOWN - 1
+    missile_cooldown = MISSILE_COOLDOWN + 1
     throttled_speed = max_speed / 2
     max_rockets = 3
     rocket_cooldown = 1.2
-    ship_turn_rate = SHIP_TURN_RATE / 1.2
+    ship_rotate_rate = SHIP_ROTATE_RATE / 1.2

@@ -4,17 +4,21 @@ from config.constants import *
 
 class Sparrow(Ship):
     ship_class = 'sparrow'
+    # Turn rate is 28 degrees/s
 
-    max_health = SHIP_MAX_HEALTH / 3
+    max_health = SHIP_MAX_HEALTH / 2.5
+
     max_fuel = SHIP_MAX_FUEL / 3
     max_decoys = TOTAL_DECOYS - 2
     max_missiles = int(TOTAL_MISSILES - 7)
     max_chaff = int(TOTAL_CHAFF / 3)
-    max_speed = SHIP_MAX_SPEED * 3
-    thrust = SHIP_THRUST * 3
+
+    max_speed = SHIP_MAX_SPEED * 2.8
+    thrust = max_speed / 1.2
+
     radar_cross_section = RADAR_CROSS_SECTION * 1.5
-    missile_cooldown = MISSILE_COOLDOWN / 2
+    missile_cooldown = MISSILE_COOLDOWN - 3
     throttled_speed = max_speed / 3
-    max_rockets = int(TOTAL_ROCKETS / 5)
+    max_rockets = int(TOTAL_ROCKETS - 6)
     rocket_cooldown = 0.5
-    ship_turn_rate = SHIP_TURN_RATE * 2
+    ship_rotate_rate = SHIP_ROTATE_RATE * 2.5

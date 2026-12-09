@@ -1,15 +1,3 @@
-"""One way for sensors to ask "what is out there?".
-
-The world keeps its objects in two shapes: flat lists (ships, missiles, decoys) and
-grid-keyed dicts (asteroids, drones, pirates; the grid makes ray and range checks
-cheap). Every sensor used to walk both shapes by hand and then guess at each
-object's attributes. `Contacts` hides the shapes: it hands out the objects, and
-every object answers the same questions (kind, center, vel_x, vel_y,
-radar_cross_section, painted; see objects/base.py).
-
-It holds the World, not copies of its lists, so it is never stale: whatever the
-world holds right now is what you get.
-"""
 import math
 
 
@@ -18,10 +6,10 @@ class Contacts:
         self.world = world
 
     def _lists(self):
-        return self.world.ships, self.world.missiles, self.world.rockets, self.world.decoys, self.world.derelicts
+        return self.world.ships, self.world.derelicts
 
     def _grids(self):
-        return self.world.asteroids, self.world.drones, self.world.pirates
+        return self.world.asteroids, self.world.drones, self.world.pirates, self.world.decoys, self.world.missiles, self.world.rockets
 
     def all(self, exclude=None):
         """Every contact. `exclude` is usually your own ship."""

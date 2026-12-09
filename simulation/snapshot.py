@@ -1,18 +1,3 @@
-"""Turning the server's World into compact lists and back.
-
-Only things that change during play are sent. Asteroids are rebuilt from the
-seed on each client, and which ones have been destroyed is sent separately and
-only when it changes (see netcode/server.py), so they're not in here at all.
-
-Each object goes over the wire as a flat list, [id, value, value, ...], in the
-order of its FIELDS table, instead of a dict that repeats every field name. Each
-field says how to pack it:
-    an int n  float, rounded to n decimals (positions to 0.1 of a unit is far
-              finer than any sensor or the screen can tell apart)
-    INT       whole number, sent as is
-    BOOL      sent as 0/1, turned back into True/False on arrival
-    STR       text, sent as is
-"""
 import math
 
 from objects.deployables.chaff import Chaff
@@ -23,9 +8,9 @@ from objects.deployables.weapons.missiles.missile import Missile
 from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.ship import Ship
 from objects.ships.dirge import Dirge
-from objects.ships.fighter import Fighter
-from objects.ships.frigate import Frigate
-from objects.ships.interceptor import Interceptor
+from objects.ships.ledger import Ledger
+from objects.ships.prowler import Prowler
+from objects.ships.hex import Hex
 from objects.ships.lacuna import Lacuna
 from objects.ships.sparrow import Sparrow
 
@@ -55,9 +40,9 @@ SHIP_FIELDS = (
 # Client-side ship class for each class name the server sends
 SHIP_CLASSES = {
     'dirge': Dirge,
-    'fighter': Fighter,
-    'frigate': Frigate,
-    'interceptor': Interceptor,
+    'ledger': Ledger,
+    'prowler': Prowler,
+    'hex': Hex,
     'lacuna': Lacuna,
     'sparrow': Sparrow,
 }
@@ -95,17 +80,6 @@ def make_snapshot(world):
 
 
 def apply_snapshot(world, snapshot, age=0.0, my_id=None):
-    """Update a client's copy of the world in place.
-
-    Objects are updated, not replaced, so anything holding a reference to them
-    (the instruments hold the player's ship, the radar holds the lists) stays valid.
-
-    The client keeps simulating between snapshots (World.predict), so a snapshot
-    isn't allowed to yank anything. Where the server says an object is, moved on by
-    `age` (how old the snapshot is), becomes its target, and the gap is eased out
-    over the next frames. A gap too big to be drift is a teleport and just happens.
-    Our own ship (my_id) keeps its own heading and speed, nudged toward the server's.
-    """
     ships = [_unpack(row, SHIP_FIELDS) for row in snapshot['ships']]
     _sync_list(world.ships, ships, SHIP_FIELDS,
                lambda d: SHIP_CLASSES.get(d['ship_class'], Ship)(d['pos_x'], d['pos_y'], player_id=d['id']),
@@ -122,22 +96,23 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
                age=age)
 
     decoys = [_unpack(row, DECOY_FIELDS) for row in snapshot['decoys']]
-    _sync_list(world.decoys, decoys, DECOY_FIELDS,
-               lambda d: Decoy(d['pos_x'], d['pos_y'], d['dir_x'], d['dir_y'], d['speed'], d['owner']),
-               age=age)
+    _sync_grids(world.decoys, decoys, DECOY_FIELDS,
+                lambda d: Decoy(d['pos_x'], d['pos_y'], d['dir_x'], d['dir_y'], d['speed'], d['owner']),
+                age=age)
 
     missiles = [_unpack(row, MISSILE_FIELDS) for row in snapshot['missiles']]
     targets = {d['id']: d['extra'][0] for d in missiles}
-    _sync_list(world.missiles, missiles, MISSILE_FIELDS,
-               lambda d: Missile(d['pos_x'], d['pos_y'], 0, 0, None, d['owner']),
-               age=age)
+
+    _sync_grids(world.missiles, missiles, MISSILE_FIELDS,
+                lambda d: Missile(d['pos_x'], d['pos_y'], 0, 0, None, d['owner']),
+                age=age)
     for missile in world.missiles:
         missile.target = world.find_object_by_id(targets[missile.net_id])
 
     rockets = [_unpack(row, ROCKET_FIELDS) for row in snapshot['rockets']]
-    _sync_list(world.rockets, rockets, ROCKET_FIELDS,
-               lambda d: Rocket(d['pos_x'], d['pos_y'], d['vel_x'], d['vel_y'], d['heading'], d['player_id']),
-               age=age)
+    _sync_grids(world.rockets, rockets, ROCKET_FIELDS,
+                lambda d: Rocket(d['pos_x'], d['pos_y'], d['vel_x'], d['vel_y'], d['heading'], d['player_id']),
+                age=age)
 
     _sync_npcs(world.drones, snapshot.get('drones', []), DRONE_FIELDS, lambda d: Drone(d['pos_x'], d['pos_y']))
     _sync_npcs(world.pirates, snapshot.get('pirates', []), PIRATE_FIELDS,
@@ -199,6 +174,25 @@ def _sync_list(objects, dicts, fields, create, key='net_id', age=0.0, mine=None)
             _reconcile(obj, data, fields, age, is_mine=(data['id'] == mine and key == 'player_id'))
         seen.add(data['id'])
     objects[:] = [obj for obj in objects if getattr(obj, key) in seen]
+
+
+def _sync_grids(grid, dicts, fields, create, age=0.0):
+    existing = {obj.net_id: obj for obj in grid}
+    seen = set()
+    for data in dicts:
+        obj = existing.get(data['id'])
+        if obj is None:
+            obj = create(data)
+            obj.net_id = data['id']
+            _copy_fields(obj, data, fields)
+            grid.add_to_grid(obj)
+        else:
+            _reconcile(obj, data, fields, age, is_mine=False)
+            grid.move(obj)
+        seen.add(data['id'])
+    for obj in existing.values():
+        if obj.net_id not in seen:
+            grid.remove(obj)
 
 
 def _copy_fields(obj, data, fields):

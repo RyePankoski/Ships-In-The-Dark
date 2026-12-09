@@ -17,14 +17,19 @@ class Ship(DirectionSteered):
     max_missiles = TOTAL_MISSILES
     max_chaff = TOTAL_CHAFF
     max_speed = SHIP_MAX_SPEED
-    thrust = SHIP_THRUST
+    thrust = max_speed / 2
     radar_cross_section = RADAR_CROSS_SECTION
     missile_cooldown = MISSILE_COOLDOWN
     rocket_cooldown = ROCKET_COOLDOWN
     throttled_speed = THROTTLED_SPEED
     fuel_regen = FUEL_REGEN_RATE
     max_rockets = TOTAL_ROCKETS
-    ship_turn_rate = SHIP_TURN_RATE
+    ship_rotate_rate = SHIP_ROTATE_RATE
+
+    # The turn rate of the ship can be calculated as max_speed/max_thrust = x radians
+
+
+
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.speed_cap = self.max_speed
@@ -318,7 +323,7 @@ class Ship(DirectionSteered):
         else:
             turn_input = 0 if translate else (1 if inputs['left'] else 0) - (1 if inputs['right'] else 0)
             slowdown = 1 - SHIP_TURN_SLOWDOWN * min(1.0, self.speed / self.speed_cap)
-            target = turn_input * self.ship_turn_rate * slowdown
+            target = turn_input * self.ship_rotate_rate * slowdown
             step = SHIP_TURN_ACCEL * dt
             self.turn_speed += max(-step, min(step, target - self.turn_speed))
             self.heading = (self.heading + self.turn_speed * dt) % 360

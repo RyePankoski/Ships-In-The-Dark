@@ -28,6 +28,7 @@ class LaserAssessor(Instrument):
         self.turning = False  # swung by hand this frame; main_scene plays the sound from it
 
         self.see_enemy = False
+        self.see_friendly = False
 
         self.endpoint = (0, 0)  # where the beam ended last frame
         self.target_type = "Nothing"  # what it ended on
@@ -113,16 +114,15 @@ class LaserAssessor(Instrument):
                 out_min = 25
 
                 if isinstance(contact, Ship):
-
                     if contact.ship_class == 'lacuna':
                         out_min = 65
-                    if contact.ship_class == "frigate":
+                    if contact.ship_class == "prowler":
                         out_min = 65
                     if contact.ship_class == 'sparrow':
                         out_min = 20
-                    if contact.ship_class == 'fighter':
+                    if contact.ship_class == 'ledger':
                         out_min = 25
-                    if contact.ship_class == 'interceptor':
+                    if contact.ship_class == 'hex':
                         out_min = 30
 
                     distance = squared_distance(self.ship.center, contact.center)
@@ -142,6 +142,7 @@ class LaserAssessor(Instrument):
 
         self.dwell_timer = 0
         self.see_enemy = False
+        self.see_friendly = False
         return (ray_x, ray_y), "NOTHING"
 
     def assess_target(self, x, y, contact, dt):
@@ -167,7 +168,20 @@ class LaserAssessor(Instrument):
             self.dwell_timer = 0
             return "STATIC", signature_distance
         if (contact.kind == 'ship' or contact.kind == 'decoy') and self._dwell(dt):
+            if isinstance(contact, Ship):
+                if contact.ally:
+                    self.see_friendly = True
+                    self.see_enemy = False
+                    return "FRIENDLY SHIP", signature_distance
+                else:
+                    self.see_friendly = False
+                    self.see_enemy = True
+                    return "ENEMY SHIP", signature_distance
+            self.see_friendly = False
+            self.see_enemy = True
             return "ENEMY SHIP", signature_distance
+        self.see_friendly = False
+        self.see_enemy = False
         return "MOVING", signature_distance
 
     def aim_at_mouse(self, ui):
@@ -189,10 +203,8 @@ class LaserAssessor(Instrument):
     def _dwell(self, dt):
         self.dwell_timer += dt
         if self.dwell_timer > self.dwell_time:
-            self.see_enemy = True
             return True
         else:
-            self.see_enemy = False
             return False
 
     def _lock_laser(self):

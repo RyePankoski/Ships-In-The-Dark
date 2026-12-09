@@ -2,6 +2,7 @@ import math
 
 from config.constants import *
 from objects.base import WorldObject
+from utility.timer import Timer
 
 
 class Rocket(WorldObject):
@@ -26,7 +27,19 @@ class Rocket(WorldObject):
         self.painted = False
         self.speed = None
 
+
+        self.wait = Timer()
+        self.wait.start(0.3)
+
     def run(self, dt):
+        self.wait.update(dt)
+        if self.wait.is_running():
+            self.fuel = 0
+            return
+        else:
+            self.fuel = ROCKET_FUEL
+
+
         self.propel(dt)
         self.move(dt)
 

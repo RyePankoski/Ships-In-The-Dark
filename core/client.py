@@ -1,7 +1,7 @@
 import logging
 
 from core.main_scene import MainScene
-from core.screens import CallsignScreen, IpScreen, LobbyScreen, MenuScreen, PlayScreen, WorldSettingsScreen
+from core.screens import CallsignScreen, IpScreen, LobbyScreen, MenuScreen, PlayScreen, WorldSettingsScreen, ShipSelectScreen
 from core.session import Session
 from core.tutorial import Tutorial
 
@@ -29,6 +29,7 @@ class Client:
         self.callsign_screen = CallsignScreen(*args)
         self.ip_screen = IpScreen(*args)
         self.lobby_screen = LobbyScreen(*args)
+        self.ship_select_screen = ShipSelectScreen(*args)
         self.settings_screen = WorldSettingsScreen(*args)
 
         # States and Flags
@@ -66,6 +67,10 @@ class Client:
             action = self.play_screen.run_play_screen(events, dt)
             if action:
                 self.after_play(action)
+        elif self.active is self.ship_select_screen:
+            action = self.ship_select_screen.run(events, dt)
+            if action:
+                self.after_ship_select(action)
         else:
             raise RuntimeError(f"Client.run has no branch for screen {self.active!r}")
 
@@ -90,6 +95,10 @@ class Client:
         self.session.commit_callsign()  # every way out of this screen confirms the name
         self.active = self.menu_screen
 
+    def after_ship_select(self, action):
+        if action == 'back' or action == 'confirm':
+            self.active = self.lobby_screen
+
     def after_ip(self, action):
         if action == 'connect':
             self.session.join(self.ip_screen.address)
@@ -105,6 +114,8 @@ class Client:
             self.leave("LINK REFUSED: NO FREE SLOT")
         elif action == 'settings':
             self.active = self.settings_screen
+        elif action == 'ship_select':
+            self.active = self.ship_select_screen
         else:
             self.leave()
 

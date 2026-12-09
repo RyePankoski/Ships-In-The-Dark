@@ -41,6 +41,41 @@ def _utc_clock():
     return datetime.now(timezone.utc).strftime("%H:%M:%S")
 
 
+def _draw_dotted_line(surface, start, end, color, spacing=k.REPLAY_MISSILE_DOT_SPACING):
+    length = math.hypot(end[0] - start[0], end[1] - start[1])
+    if length == 0:
+        return
+    dx, dy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
+    spacing = px(spacing)
+    distance = 0.0
+    while distance <= length:
+        pygame.draw.circle(surface, color, (int(start[0] + dx * distance), int(start[1] + dy * distance)), px(1))
+        distance += spacing
+
+
+def _visible_fraction(start, end, rect):
+    t0, t1 = 0.0, 1.0
+    dx = end[0] - start[0]
+    dy = end[1] - start[1]
+    edges = ((-dx, start[0] - rect.left), (dx, rect.right - 1 - start[0]),
+             (-dy, start[1] - rect.top), (dy, rect.bottom - 1 - start[1]))
+    for p, q in edges:
+        if p == 0:
+            if q < 0:
+                return None
+            continue
+        r = q / p
+        if p < 0:
+            if r > t1:
+                return None
+            t0 = max(t0, r)
+        else:
+            if r < t0:
+                return None
+            t1 = min(t1, r)
+    return t0, t1
+
+
 class DrawUI:
     def __init__(self, screen, binds):
         self.screen = screen
@@ -292,6 +327,12 @@ class DrawUI:
         height = (self.screen.get_height() - px(ui.THIN_HEIGHT) - px(12) - top) // 2
         return pygame.Rect(radar_x, top, radar_size, height)
 
+    # The bottom half of the laser box: the heading button and the range readout sit here.
+    def _laser_controls_rect(self):
+        box = self._laser_box_rect()
+        top_h = box.height // 2
+        return pygame.Rect(box.left + px(8), box.top + top_h + px(4), box.width - px(16), box.height - top_h - px(8))
+
     # The free space under the laser assessor box, down to the bottom console.
     def material_box_rect(self):
         laser = self._laser_box_rect()
@@ -501,6 +542,83 @@ class DrawUI:
             self.lobby_ship_images[ship_class] = pygame.image.load(str(path))
         return self.lobby_ship_images[ship_class]
 
+    def draw_ship_select_screen(self, ship_class, stat_rows):
+        self.buttons.begin_frame()
+        w, h = self.screen.get_size()
+        flicker = _flicker(pygame.time.get_ticks() / 1000.0)
+        HEAD = theme.AMBER_DIM
+        RULE = theme.AMBER_FAINT
+        TITLE = _lit(theme.AMBER_BRIGHT, flicker)
+        LOG = _lit(theme.GREEN, flicker)
+        LOG_HOT = _lit(theme.GREEN_BRIGHT, flicker)
+
+        title_font = ui_font(64)
+        name_font = ui_font(34)
+        small_font = ui_font(22)
+        pad, gap = px(k.MENU_PAD), px(k.MENU_GAP)
+
+        margin = px(k.MENU_MARGIN)
+        panel = pygame.Rect(margin, margin, w - 2 * margin, h - 2 * margin)
+        self._frame(panel, theme.AMBER, fill=theme.BG, tick=14, width=2)
+        x0, x1 = panel.left + pad, panel.right - pad
+        y = self._ident_strip(panel, x0, x1, ui_font(20), HEAD, RULE)
+        title_surf = title_font.render("SHIP SELECT", True, TITLE)
+        self.screen.blit(title_surf, (x0, y))
+        y += title_surf.get_height() + px(26)
+
+        # Status block pinned to the bottom of the frame; the hull picture fills the space above it
+        status_h = px(150)
+        status_box = pygame.Rect(x0, panel.bottom - pad - status_h, x1 - x0, status_h)
+
+        # Hull on the left, the class stats on the right, both above the status block
+        stats_w = int((x1 - x0) * 0.42)
+        hull_box = pygame.Rect(x0, y, x1 - x0 - stats_w - gap, status_box.top - gap - y)
+        stats_box = pygame.Rect(hull_box.right + gap, y, stats_w, hull_box.height)
+
+        # Hull: the class name in large type, then the picture scaled to fit below it
+        name_text = ship_class.upper() if ship_class else "RANDOM"
+        top = self._titled_box(hull_box, "HULL", HEAD, theme.AMBER)
+        name_surf = name_font.render(name_text, True, LOG_HOT)
+        name_y = top + px(10)
+        self.screen.blit(name_surf, name_surf.get_rect(midtop=(hull_box.centerx, name_y)))
+        image_top = name_y + name_surf.get_height() + px(20)
+        image_area = pygame.Rect(hull_box.left + pad, image_top, hull_box.width - 2 * pad,
+                                 hull_box.bottom - pad - image_top)
+        image = self._lobby_ship_image(ship_class)
+        if image is not None:
+            scale = min(image_area.width / image.get_width(), image_area.height / image.get_height(), 4)
+            picture = pygame.transform.scale(image, (int(image.get_width() * scale), int(image.get_height() * scale)))
+            self.screen.blit(picture, picture.get_rect(center=image_area.center))
+
+        # Stats: each cell has the label on the left and the value right-aligned, with a bar under it
+        # filled to the stat's share of the largest ship's value. Filled down the left column first.
+        self._section(stats_box, "STATS", HEAD, theme.AMBER)
+        stat_font = ui_font(22)
+        bar_h = px(10)
+        col_w = stats_box.width // 2
+        per_col = (len(stat_rows) + 1) // 2
+        stats_top = stats_box.top + px(22 + k.BOX_HEAD)
+        cell_h = (stats_box.bottom - pad - stats_top) // per_col
+        for i, (label, value, fraction) in enumerate(stat_rows):
+            col, row = divmod(i, per_col)
+            cell_y = stats_top + row * cell_h
+            cell_left = stats_box.left + col * col_w
+            self.screen.blit(stat_font.render(label, True, HEAD), (cell_left + pad, cell_y))
+            value_surf = stat_font.render(value, True, LOG_HOT)
+            self.screen.blit(value_surf, value_surf.get_rect(topright=(cell_left + col_w - pad, cell_y)))
+            bar = pygame.Rect(cell_left + pad, cell_y + stat_font.get_height() + px(4), col_w - 2 * pad, bar_h)
+            pygame.draw.rect(self.screen, theme.GREEN_FAINT, bar)
+            pygame.draw.rect(self.screen, LOG, (bar.left, bar.top, int(bar.width * fraction), bar.height))
+            pygame.draw.rect(self.screen, HEAD, bar, px(1))
+
+        # Status
+        top = self._titled_box(status_box, "STATUS", HEAD, theme.AMBER)
+        self._status_lines(status_box, top, [f"HULL CLASS  {name_text}", "PRESS ESC TO GO BACK", "PRESS ENTER TO CONFIRM"], LOG_HOT)
+        hint = small_font.render("SHIP SELECTION", True, HEAD)
+        self.screen.blit(hint, hint.get_rect(topright=(status_box.right - pad, top + px(4))))
+
+        self.buttons.end_frame()
+
     def draw_lobby_screen(self, callsign, your_id, roster, settings_lines, status_lines, buttons, ship_class=None, show=True):
         if not show:
             return
@@ -567,13 +685,11 @@ class DrawUI:
         pic_box = pygame.Rect(record.right - pad - pic_w, record.bottom - pad - pic_h, pic_w, pic_h)
         self._frame(pic_box, theme.AMBER_DIM, fill=theme.BG, tick=6, width=1)
         image = self._lobby_ship_image(ship_class)
-        if image is None:
-            label = small_font.render("DEFAULT", True, HEAD)
-            self.screen.blit(label, label.get_rect(center=pic_box.center))
-        else:
-            scale = min((pic_w - px(16)) / image.get_width(), (pic_h - px(16)) / image.get_height())
-            picture = pygame.transform.scale(image, (int(image.get_width() * scale), int(image.get_height() * scale)))
-            self.screen.blit(picture, picture.get_rect(center=pic_box.center))
+        scale = min((pic_w - px(16)) / image.get_width(), (pic_h - px(16)) / image.get_height())
+        picture = pygame.transform.scale(image, (int(image.get_width() * scale), int(image.get_height() * scale)))
+        self.screen.blit(picture, picture.get_rect(center=pic_box.center))
+        ship_name_surf = small_font.render(ship_class.upper(), True, LOG_HOT)
+        self.screen.blit(ship_name_surf, ship_name_surf.get_rect(midbottom=(pic_box.centerx, pic_box.top - px(6))))
 
         # Pilots on the net: one box per pilot, yours highlighted, overflow as a count
         top = self._titled_box(roster_box, f"PILOTS ON NET  //  {len(roster)}")
@@ -1103,9 +1219,10 @@ class DrawUI:
             for i, (action, label, key_hint) in enumerate(options):
                 self._button((inner.left + i * (bw + bgap), by, bw, bh), label, action, key=key_hint)
 
-    # Switch banks in the left column, two buttons per row: helm and weapons on top,
-    # sensors and displays beneath. The cloaking, deep field scan, laser and material
-    # assessor keep their buttons on their own panels.
+    # Every switch in the left column sits in one bank across the top half: helm and
+    # weapons first, then sensors and displays, two buttons per row. The bottom half is
+    # left empty. The cloaking, deep field scan, laser and material assessor keep their
+    # buttons on their own panels.
     def draw_control_banks(self, ship, missile_target,
                            vectors_on=True, sensor_buttons=(), hidden_buttons=(), show=True):
         if not show:
@@ -1133,11 +1250,8 @@ class DrawUI:
         displays = [b for b in displays if b[1] not in hidden_buttons]
 
         left = self._left_column_rect()
-        gap = px(12)
-        helm_h = (left.height - gap) // 2
-        self._bank(pygame.Rect(left.left, left.top, left.width, helm_h), "HELM // WEAPONS", helm, 2)
-        self._bank(pygame.Rect(left.left, left.top + helm_h + gap, left.width, left.height - helm_h - gap),
-                   "SENSORS // DISPLAYS", displays, 2)
+        top_half_h = (left.height - px(12)) // 2
+        self._bank(pygame.Rect(left.left, left.top, left.width, top_half_h), "CONTROLS", helm + displays, 2)
 
     # A framed bank of buttons in a grid. specs: (label, action, kwargs) per button.
     def _bank(self, rect, title, specs, cols):
@@ -1802,8 +1916,9 @@ class DrawUI:
     # ------------------------------------------------------------------
 
     # `rings` is how many distance rings to draw (0 for none). `movers` is (x, y) of each
-    # moving thing the close range scan sees: drawn as plain red dots, no heading.
-    def draw_radar(self, player_ship, signatures, is_scanning=False, sweep_angle=None, rings=0, movers=(), jammed=False, show=True):
+    # moving thing the close range scan sees: drawn as plain red dots, no heading. `allies` is
+    # (x, y) of each teammate the close range scan sees: drawn as green dots, moving or not.
+    def draw_radar(self, player_ship, signatures, is_scanning=False, sweep_angle=None, rings=0, movers=(), jammed=False, show_heading=True, show=True, allies=()):
         if not show:
             return
         radar_rect, center_x, center_y, max_radius = self._radar_geometry()
@@ -1860,6 +1975,13 @@ class DrawUI:
         pygame.draw.circle(self.screen, theme.WHITE, (center_x, center_y), px(3))
         pygame.draw.rect(self.screen, theme.WHITE, (center_x - px(1), center_y - px(1), px(3), px(3)))
 
+        # Heading: a small ring around the ship with an arrow out along its nose (same vector as the flight window)
+        if show_heading:
+            fx, fy = player_ship.facing()
+            pygame.draw.circle(self.screen, theme.AMBER_BRIGHT, (center_x, center_y), px(12), px(2))
+            pygame.draw.line(self.screen, theme.AMBER_BRIGHT, (center_x + fx * px(12), center_y + fy * px(12)),
+                             (center_x + fx * px(40), center_y + fy * px(40)), px(2))
+
         # Sweep arm: only while a scan is running (R), pointing at the ray being cast
         if sweep_angle is not None:
             arm_end = (center_x + math.cos(sweep_angle) * max_radius, center_y + math.sin(sweep_angle) * max_radius)
@@ -1877,6 +1999,12 @@ class DrawUI:
             radar_px = int(center_x + (mover_x - player_x) * scale)
             radar_py = int(center_y + (mover_y - player_y) * scale)
             pygame.draw.circle(self.screen, theme.RED, (radar_px, radar_py), px(3))
+
+        # Teammates from the close range scan: a green dot where each one is now
+        for ally_x, ally_y in allies:
+            radar_px = int(center_x + (ally_x - player_x) * scale)
+            radar_py = int(center_y + (ally_y - player_y) * scale)
+            pygame.draw.circle(self.screen, theme.GREEN, (radar_px, radar_py), px(3))
 
         self.screen.set_clip(old_clip)
 
@@ -1898,15 +2026,14 @@ class DrawUI:
         if jammed:
             self._artifact(radar_rect)
 
-    # SWEEP button in the scope's top-right corner. Drawn after the laser and DFS lines
-    # so they don't cross it.
-    def draw_radar_controls(self, is_scanning, show=True):
+    # SWEEP and HDG buttons in the scope's top-right corner. Drawn after the laser and DFS lines
+    # so they don't cross them. HDG switches the heading arrow on the scope, lit while it shows.
+    def draw_radar_controls(self, heading_on=True, show=True):
         if not show:
             return
-        radar_x, radar_y, radar_size = self._get_radar_bounds()
-        sweep = pygame.Rect(0, 0, px(112), px(34))
-        sweep.topright = (radar_x + radar_size - px(12), radar_y + px(12))
-        self._button(sweep, "SWEEP", 'radar_sweep', key=self.binds.label('radar_sweep'), lit=is_scanning)
+        controls = self._laser_controls_rect()
+        heading = pygame.Rect(controls.left, controls.top, px(k.HDG_BUTTON_WIDTH), controls.height)
+        self._button(heading, "HDG", 'radar_heading', lit=heading_on)
 
     # Blinking alert across the bottom of the scope while the ship is inside an interference zone.
     def draw_interference_alert(self, show=True):
@@ -2163,14 +2290,13 @@ class DrawUI:
         has_contact = target_type.upper() != "NOTHING"
         locked = laser_assessor.laser_locked
 
-        # Buttons fill the bottom half of the box, edge to edge inside the frame
-        controls = pygame.Rect(box.left + px(8), box.top + top_h + px(4), box.width - px(16), box.height - top_h - px(8))
-        self._button_row(controls, [
-            (2, "LOCK", 'laser_lock', dict(key=self.binds.label('lock_laser'), lit=locked,
-                                           enabled=enabled and (locked or has_contact),
-                                           lit_color=theme.AMBER_BRIGHT)),
-            (2, "PWR", 'toggle_laser', dict(key=self.binds.label('toggle_laser'), lit=enabled)),
-        ], gap=6)
+        # Bottom half of the box: range to whatever the beam is on. The heading button is drawn
+        # here too, by draw_radar_controls, at the left of the same row.
+        controls = self._laser_controls_rect()
+        if enabled and has_contact:
+            label = ui_legacy_font(k.RANGE_READOUT_FONT_SIZE).render(f"RNG {laser_assessor.target_distance:.0f}", True, theme.AMBER_BRIGHT)
+            label_rect = label.get_rect(midleft=(controls.left + px(k.HDG_BUTTON_WIDTH + 16), controls.centery))
+            self.screen.blit(label, label_rect)
 
         # Status readouts: one row in the top half, as large as fits there
         if enabled:
@@ -2642,7 +2768,7 @@ class DrawUI:
             for run in runs:
                 points = [(x - map_rect.left, y - map_rect.top) for x, y in (to_screen(*p) for p in run)]
                 for start, end in zip(points, points[1:]):
-                    self._draw_dotted_line(path_layer, start, end, path_color)
+                    _draw_dotted_line(path_layer, start, end, path_color)
         self.screen.blit(path_layer, map_rect.topleft)
 
         for i, (_, positions, actions) in enumerate(pilots):
@@ -2661,6 +2787,8 @@ class DrawUI:
                 self._draw_missile_mark(to_screen(*point))
             for point in self._action_marks(actions, 'decoy', progress):
                 self._draw_decoy_mark(to_screen(*point))
+            for point in self._action_marks(actions, 'rocket', progress):
+                self._draw_rocket_mark(to_screen(*point))
             if runs and runs[-1]:
                 head_x, head_y = to_screen(*runs[-1][-1])
                 pygame.draw.circle(self.screen, color, (int(head_x), int(head_y)), px(4))
@@ -2739,6 +2867,11 @@ class DrawUI:
     def _draw_decoy_mark(self, centre, size=7):
         pygame.draw.circle(self.screen, k.REPLAY_DECOY_COLOR, (int(centre[0]), int(centre[1])), px(size))
 
+    def _draw_rocket_mark(self, centre, size=4):
+        cx, cy, s = int(centre[0]), int(centre[1]), px(size)
+        pygame.draw.polygon(self.screen, theme.YELLOW, [(cx, cy - s), (cx + s, cy + s), (cx - s, cy + s)])
+
+
     def _draw_blink_mark(self, centre, color, size=7):
         cx, cy = int(centre[0]), int(centre[1])
         size = px(size)
@@ -2746,46 +2879,15 @@ class DrawUI:
         pygame.draw.line(self.screen, color, (cx - size, cy + size), (cx + size, cy - size), px(2))
 
     # Dots along a straight line, on the given surface. Points are in that surface's pixels.
-    def _draw_dotted_line(self, surface, start, end, color, spacing=k.REPLAY_MISSILE_DOT_SPACING):
-        length = math.hypot(end[0] - start[0], end[1] - start[1])
-        if length == 0:
-            return
-        dx, dy = (end[0] - start[0]) / length, (end[1] - start[1]) / length
-        spacing = px(spacing)
-        distance = 0.0
-        while distance <= length:
-            pygame.draw.circle(surface, color, (int(start[0] + dx * distance), int(start[1] + dy * distance)), px(1))
-            distance += spacing
 
     # Fraction (t0, t1) of start->end that lies inside rect (Liang-Barsky), or None if none does.
-    def _visible_fraction(self, start, end, rect):
-        t0, t1 = 0.0, 1.0
-        dx = end[0] - start[0]
-        dy = end[1] - start[1]
-        edges = ((-dx, start[0] - rect.left), (dx, rect.right - 1 - start[0]),
-                 (-dy, start[1] - rect.top), (dy, rect.bottom - 1 - start[1]))
-        for p, q in edges:
-            if p == 0:
-                if q < 0:
-                    return None
-                continue
-            r = q / p
-            if p < 0:
-                if r > t1:
-                    return None
-                t0 = max(t0, r)
-            else:
-                if r < t0:
-                    return None
-                t1 = min(t1, r)
-        return t0, t1
 
     # Dashes are measured from the original start, so the pattern does not shift as the line is clipped.
     def _draw_dashed_line(self, start, end, color, dash=14, gap=7):
         length = math.hypot(end[0] - start[0], end[1] - start[1])
         if length == 0:
             return
-        visible = self._visible_fraction(start, end, self.screen.get_clip())
+        visible = _visible_fraction(start, end, self.screen.get_clip())
         if visible is None:
             return
         dx, dy = (end[0] - start[0]) / length, (end[1] - start[1]) / length

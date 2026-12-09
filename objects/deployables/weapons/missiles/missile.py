@@ -9,7 +9,9 @@ class Missile(WorldObject):
     missile_class = 'standard'
     fuel = MISSILE_FUEL
     max_speed = MISSILE_MAX_SPEED
-    radar_cross_section = 30
+    max_turn = math.radians(MISSILE_TURN_RATE)
+    radar_cross_section = MISSILE_RADAR_CROSS_SECTION
+    detonation_range = MISSILE_DETONATION_RANGE
 
     def __init__(self, x, y, vel_x, vel_y, target, owner):
         self.pos_x = x
@@ -17,8 +19,8 @@ class Missile(WorldObject):
         self.speed = 0
         self.vel_x = vel_x
         self.vel_y = vel_y
-
         self.target = target
+
         self.owner = owner  # player_id of whoever fired it
 
         self.heading = 0
@@ -34,8 +36,17 @@ class Missile(WorldObject):
         self.avoid_y = 0.0
 
         self.fuse_timer = 0
+        self.just_spawned = True
 
     def run(self, dt):
+
+        if self.just_spawned:
+            _, dx, dy = self.find_target_heading_and_deltas()
+            distance = math.hypot(dx, dy)
+
+            self.vel_x = dx / distance
+            self.vel_y = dy / distance
+            self.just_spawned = False
 
         self.move(dt)
 
@@ -43,7 +54,7 @@ class Missile(WorldObject):
             self.propel(dt)
 
         if self.target is not None and self.fuel > 0:
-            self.steer()
+            self.steer(dt)
         else:
             self.fuse(dt)
 
@@ -53,19 +64,41 @@ class Missile(WorldObject):
         if self.fuse_timer > 10:
             self.alive = False
 
-    def steer(self):
+    def find_target_heading_and_deltas(self):
         target_x, target_y = self.target.center
         dx = target_x - self.pos_x
         dy = target_y - self.pos_y
+        desired_heading = math.atan2(dy, dx)
+        return desired_heading, dx, dy
 
+    def steer(self, dt):
+
+        desired_heading, dx, dy, = self.find_target_heading_and_deltas()
         distance = math.hypot(dx, dy)
 
         # Seek: unit vector straight at the target
-        tx, ty = dx / distance, dy / distance
-        d = math.hypot(tx, ty) or 1.0
+        if distance == 0:
+            return
 
-        self.vel_x = (tx / d) * self.speed
-        self.vel_y = (ty / d) * self.speed
+        current_heading = math.atan2(self.vel_y, self.vel_x)
+
+        diff = desired_heading - current_heading
+        if diff > math.pi:
+            diff -= 2 * math.pi
+        elif diff < -math.pi:
+            diff += 2 * math.pi
+
+        max_input = self.max_turn * dt
+
+        if diff > max_input:
+            diff = max_input
+        elif diff < -max_input:
+            diff = -max_input
+
+        heading = current_heading + diff
+
+        self.vel_x = self.speed * math.cos(heading)
+        self.vel_y = self.speed * math.sin(heading)
 
     def move(self, dt):
         self.pos_x += self.vel_x * dt

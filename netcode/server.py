@@ -33,7 +33,7 @@ class PlayerSlot:
         self.wanted_callsign = None  # what they last asked to be called
         self.ready = False  # the pilot's READY UP light in the lobby
         self.team = None
-        self.ship_class = None
+        self.ship_class = 'ledger'
         self.roster_version = 0  # the newest roster this client has confirmed it has
         self.reset_for_match()
 
@@ -283,7 +283,7 @@ class Server:
             self.roster_version += 1
 
     def set_ship(self, slot, classification):
-        if classification in SHIP_CHOICES:
+        if classification in SHIPS:
             slot.ship_class = classification
             self.roster_version += 1
 

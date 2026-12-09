@@ -8,6 +8,8 @@ from config import theme
 # Font sizes: the operator console uses legacy_font, the menus use font
 FONT_SIZE_BODY = 28
 FONT_SIZE_RADAR = 25
+HDG_BUTTON_WIDTH = 140  # design px; the HDG button under the radar fills the box's bottom half, this wide
+RANGE_READOUT_FONT_SIZE = 40  # the RNG readout beside the HDG button in the laser box
 FONT_SIZE_SCAN_HEADER = 32
 FONT_SIZE_SCAN_BODY = 24
 FONT_SIZE_GRID = 18

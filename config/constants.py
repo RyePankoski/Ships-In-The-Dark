@@ -13,14 +13,13 @@ SPECTATE_MIN_ZOOM = 0.5  # the free camera can zoom out to half the flight windo
 # Ship handling
 # ---------------------------------------------------------------------------
 SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at its top-left, and collisions use its centre
-SHIP_THRUST = 70  # acceleration along the nose while thrusting
-SHIP_MAX_SPEED = 180
+SHIP_MAX_SPEED = 200
 SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
 THROTTLED_SPEED = SHIP_MAX_SPEED / 2
 RETRO_THRUST_FRACTION = 0.5
 RADAR_CROSS_SECTION = 100
 
-SHIP_TURN_RATE = 150  # top turn rate, degrees per second
+SHIP_ROTATE_RATE = 150  # top turn rate, degrees per second
 SHIP_TURN_ACCEL = 600  # how quickly the turn rate eases toward its target, degrees per second squared
 SHIP_TURN_SLOWDOWN = 0.4  # fraction of turn rate lost at full speed, so fast ships arc wider
 
@@ -64,7 +63,6 @@ MINING_DRAW = 2
 SPRINT_DRAW = 6
 TIME_OOB = 10
 
-
 # Draw from instruments
 LASER_DRAW = 1
 # this is a very strong instrument now
@@ -89,13 +87,13 @@ CORRIDOR_WIDTH = 2000
 
 LASER_RANGE = 5000  # laser assessor and material assessor
 LASER_STEP = 4  # laser assessor sampling step
-LASER_DWELL_TIME = 0.4
+LASER_DWELL_TIME = 0
 
 # ---------------------------------------------------------------------------
 # Countermeasures
 # ---------------------------------------------------------------------------
-HALF_WIDTH = 10  # jammer: degrees either side of `angle`
-JAMMING_RANGE = 1500  # jammer reach
+HALF_WIDTH = 8  # jammer: degrees either side of `angle`
+JAMMING_RANGE = 2100  # jammer reach
 JAMMING_VISIBILITY_FACTOR = 25
 SPRITE_RANDOM_OFFSET = 100
 
@@ -110,17 +108,19 @@ ARRIVAL_SECONDS = 2
 # ---------------------------------------------------------------------------
 MISSILE_THRUST = 400
 MISSILE_MAX_SPEED = 1000
-MISSILE_FUEL = 25
+MISSILE_FUEL = 30
 MISSILE_FUEL_USE_RATE = 5
 TOTAL_MISSILES = 10
 MISSILE_DAMAGE = 51
 MISSILE_COOLDOWN = 5
-MISSILE_TURN_RATE = 120  # max heading change in degrees per second
+MISSILE_TURN_RATE = 40  # This is degrees
+MISSILE_RADAR_CROSS_SECTION = 20
+MISSILE_DETONATION_RANGE = 60
 
 # ---------------------------------------------------------------------------
 # Weapons: rockets
 # ---------------------------------------------------------------------------
-ROCKET_THRUST = 800
+ROCKET_THRUST = 1000
 ROCKET_MAX_SPEED = 1200
 ROCKET_FUEL = 10
 ROCKET_FUEL_USE_RATE = 2
@@ -158,11 +158,9 @@ AVOID_MARGIN = 40  # extra clearance a rock needs before the AI stops avoiding i
 MINING_RANGE = 300  # center to center, world units
 MINING_TIME = 8.0  # seconds of beam on one rock
 MINING_FUEL_YIELD = SHIP_MAX_FUEL / 2  # fuel from an icy rock
-MINING_MISSILE_YIELD = TOTAL_MISSILES / 2
-MINING_DECOY_YIELD =  TOTAL_DECOYS / 2
-MINING_CHAFF_YIELD =  TOTAL_CHAFF / 2
-
-
+MINING_MISSILE_YIELD = TOTAL_MISSILES // 2
+MINING_DECOY_YIELD = TOTAL_DECOYS // 2  # whole decoys only; was 1.5 and leaked a float into ship counts
+MINING_CHAFF_YIELD = TOTAL_CHAFF // 2
 
 # What each mine able material pays out. Anything not listed can't be mined.
 MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull', 'chaff'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel', 'chaff']}
@@ -193,9 +191,9 @@ PORT = 27015
 # Team numbers a pilot can pick in the lobby. A team only changes the compass and the
 # green dots; it doesn't change who can hit whom. Every pilot starts with no team (None).
 TEAMS = (1, 2, 3)
-SHIPS = ('dirge', 'frigate', 'sparrow', 'interceptor', 'lacuna', 'fighter')
+SHIPS = ('dirge', 'prowler', 'sparrow', 'hex', 'lacuna', 'ledger')
 TEAM_CHOICES = (None, *TEAMS)
-SHIP_CHOICES = (None, *SHIPS)
+
 TICK_RATE = 25  # server simulation steps per second
 BROADCAST_RATE = 25
 TICK_DT = 1 / TICK_RATE

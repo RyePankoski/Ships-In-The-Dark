@@ -23,6 +23,8 @@ AMBER_BRIGHT = (255, 200, 40)
 AMBER_DIM = (90, 65, 0)
 AMBER_FAINT = (45, 32, 0)
 
+YELLOW = (255, 255, 0)
+
 GREEN = (70, 235, 110)
 GREEN_BRIGHT = (175, 255, 190)
 GREEN_DIM = (30, 110, 55)
@@ -85,6 +87,8 @@ FLICKER_CHANCE = 0.005          # per frame: whole picture dims for a frame
 # Phosphor persistence: things that move leave a fading afterglow behind them
 RADAR_SWEEP_PERIOD_MS = 3200    # one full turn of the radar arm
 BULLET_TRAIL_LENGTH = 14        # pixels of tracer trail behind a bullet
+SHIP_TRAIL_POINTS = 120         # frames of the player's own path kept for the tracer behind the ship
+SHIP_TRAIL_BRIGHTNESS = 0.7     # the tracer's brightest point, as a fraction of GREEN; the tail fades to nothing
 READOUT_SPEED = 0.5             # background terminals in the top panel: 1.0 = original pace, lower = slower
 TEXT_FLICKER_INTERVAL = (4.0, 11.0)    # seconds between one label stuttering (0, 0 = never)
 TEXT_FLICKER_DURATION_MS = (150, 450)  # how long the stutter lasts

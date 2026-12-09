@@ -13,7 +13,6 @@ class AudioManager:
     FIRST_SFX_CHANNEL = 1
     OVERLAP_POOL_SIZE = 8
 
-
     def __init__(self, assets_path=None):
         """Initialize audio manager and load all sounds"""
         self.overlap_channels = []
@@ -63,6 +62,7 @@ class AudioManager:
             'scan_interrupt': 'sounds/scan_interrupt.ogg',
             'mining_laser': 'sounds/mining_laser.ogg',
             'enemy_on_laser': 'sounds/enemy_on_laser.ogg',
+            'friendly_on_laser': 'sounds/friendly_on_laser.ogg',
 
             # DFS scanner
             'dfs_toggle': 'sounds/dfs_toggle.ogg',
@@ -112,6 +112,7 @@ class AudioManager:
             'fuel_fault_acknowledge': 'sounds/fuel_fault_acknowledge.ogg',
             'enemy_ship_destroyed': 'sounds/enemy_ship_destroyed.ogg',
             'tutorial_proceed': 'sounds/tutorial_proceed.ogg',
+            'ship_select': 'sounds/ship_select.ogg',
 
             # Misc
             'keyboard_clack': 'sounds/keyboard_clack.ogg',

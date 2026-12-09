@@ -6,17 +6,6 @@ from config.constants import BLINK_JUMP_DISTANCE, POSITION_RECORD_SECONDS
 PLAYBACK_SPEED = 2 * POSITION_RECORD_SECONDS
 
 
-# A FlightRecord (world.flight_records) holds two lists and a dict, all in time order. 't' is in
-# seconds of world time, taken from world.time when the entry is made:
-#   positions: {'t', 'pos'}                    a sample of where the ship was
-#   actions:   {'t', 'type': 'blink', 'from', 'to'}  a jump, from its departure to its landing
-#              {'t', 'type': 'missile', 'pos'}        a missile fired (World.fire_missile)
-#              {'t', 'type': 'decoy', 'pos'}          a decoy launched (World.do_action)
-#   missile_positions: net_id -> [{'t', 'pos'}]  the path of each missile this pilot fired
-
-# A jump is any frame where the ship's centre moved farther than BLINK_JUMP_DISTANCE.
-# The charge flag is not used: a cancelled charge never moves the ship, and online the
-# jump only shows up in a snapshot, so the move is the one thing that is always true.
 def record_flights(world, dt):
     record_launches(world)
     record_missiles(world)
@@ -50,6 +39,12 @@ def record_launches(world):
             world.launches_recorded.add(decoy.net_id)
             world.flight_record_for_ship(decoy.owner).actions.append(
                 {'t': world.time, 'type': 'decoy', 'pos': (decoy.pos_x, decoy.pos_y)})
+    for rocket in world.rockets:
+        if rocket.net_id not in world.launches_recorded:
+            world.launches_recorded.add(rocket.net_id)
+            world.flight_record_for_ship(rocket.player_id).actions.append(
+                {'t': world.time, 'type': 'rocket', 'pos': (rocket.pos_x, rocket.pos_y)}
+            )
 
 
 def _shifted(entries, start):

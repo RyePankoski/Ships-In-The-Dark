@@ -6,9 +6,9 @@ from typing import TypedDict
 from asset_handlers.audio_manager import AudioManager
 from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.dirge import Dirge
-from objects.ships.fighter import Fighter
-from objects.ships.frigate import Frigate
-from objects.ships.interceptor import Interceptor
+from objects.ships.ledger import Ledger
+from objects.ships.prowler import Prowler
+from objects.ships.hex import Hex
 from objects.ships.lacuna import Lacuna
 from objects.ships.sparrow import Sparrow
 from objects.world_objects.asteroid import Asteroid
@@ -54,16 +54,19 @@ class World:
         self.ships = []
         self.ai_list = []
         self.derelicts = []
-        self.missiles = []
-        self.rockets = []
-        self.decoys = []
+
+
         self.bullets = []
         self.lasers = []
         self.chaff_list = []
         self.interference_zones = []
+
+        self.decoys = Grid()
         self.asteroids = Grid()
         self.drones = Grid()
         self.pirates = Grid()
+        self.missiles = Grid()
+        self.rockets = Grid()
 
         self.dead_asteroid_ids = set()
         self.dead_asteroid_log = []
@@ -144,12 +147,11 @@ class World:
                 ship.rockets_cooling_down = True
                 ship.total_rockets -= 1
 
-
         elif kind == 'decoy':
             if ship.can_deploy_decoy():
                 decoy = Decoy(ship.rect.center[0], ship.rect.center[1], self.rng.randint(-1, 1), self.rng.randint(-1, 1), self.rng.randint(20, 25), ship.player_id)
                 decoy.net_id = self.new_id()
-                self.decoys.append(decoy)
+                self.decoys.add_to_grid(decoy)
                 ship.total_decoys -= 1
 
         elif kind == 'chaff':
@@ -277,11 +279,11 @@ class World:
         px, py = SINGLE_PLAYER_SPAWN
         if not is_clear_ship_spot(self.asteroids, px, py):
             px, py = self.random_clear_ship_spot()
-        self.spawn_ship(player_id, x=px, y=py, callsign=callsign, ship_type='fighter')
+        self.spawn_ship(player_id, x=px, y=py, callsign=callsign, ship_type='ledger')
         ex, ey = SINGLE_PLAYER_ENEMY_SPAWN
         if not is_clear_ship_spot(self.asteroids, ex, ey):
             ex, ey = self.random_clear_ship_spot()
-        self.spawn_ship(enemy_id, is_ai=True, x=ex, y=ey, ship_type='fighter')
+        self.spawn_ship(enemy_id, is_ai=True, x=ex, y=ey, ship_type='ledger')
         self.callsigns = {player_id: callsign or f"PILOT-{player_id}", enemy_id: enemy_callsign}
 
     def setup_tutorial(self, callsign, player_id=1):
@@ -289,7 +291,7 @@ class World:
         px, py = SINGLE_PLAYER_SPAWN
         if not is_clear_ship_spot(self.asteroids, px, py):
             px, py = self.random_clear_ship_spot()
-        self.spawn_ship(player_id, x=px, y=py, ship_type='interceptor')
+        self.spawn_ship(player_id, x=px, y=py, ship_type='hex')
         self.callsigns = {player_id: callsign}
 
     # GETTERS
@@ -345,7 +347,7 @@ class World:
             if missile.pos_x < 0 or missile.pos_y < 0:
                 missile.alive = False
 
-            if missile.target is not None and squared_distance(missile.target.center, missile.center) < 50 ** 2:
+            if missile.target is not None and squared_distance(missile.target.center, missile.center) < missile.detonation_range ** 2:
                 missile.alive = False
                 missile.reached_target = True
 
@@ -359,7 +361,7 @@ class World:
 
                     missile.exploded_on_type = type(missile.target)
 
-            for asteroid in self.asteroids:
+            for asteroid in self.asteroids.near(missile.pos_x, missile.pos_y):
                 if squared_distance(missile.center, asteroid.center) < (asteroid.size + 10) ** 2:
                     missile.alive = False
                     asteroid.alive = False
@@ -379,6 +381,8 @@ class World:
                     self.events.append(('missile_exploded', missile.pos_x, missile.pos_y,
                                         missile.exploded_on_type.__name__, missile.exploded_on_player))
                 self.missiles.remove(missile)
+            else:
+                self.missiles.move(missile)
 
     def _step_rockets(self, dt):
         for rocket in list(self.rockets):
@@ -396,33 +400,37 @@ class World:
                     continue
 
                 if isinstance(ship, Dirge):
-                    ex_range = 70
+                    ex_range = 80
 
                 if squared_distance(ship.rect.center, (rocket.pos_x, rocket.pos_y)) < ex_range ** 2:
                     ship.health -= ROCKET_DAMAGE
                     rocket.alive = False
 
-            for asteroid in self.asteroids:
+            for asteroid in self.asteroids.near(rocket.pos_x, rocket.pos_y):
                 if squared_distance((asteroid.pos_x, asteroid.pos_y), (rocket.pos_x, rocket.pos_y)) < asteroid.size ** 2:
                     asteroid.health -= ROCKET_DAMAGE
                     rocket.alive = False
                     if asteroid.health <= 0:
                         asteroid.alive = False
 
-            for drone in self.drones:
-                if squared_distance((drone.pos_x, drone.pos_y), (rocket.pos_x,rocket.pos_y)) < 50 ** 2:
+            for drone in self.drones.near(rocket.pos_x, rocket.pos_y):
+                if squared_distance((drone.pos_x, drone.pos_y), (rocket.pos_x, rocket.pos_y)) < 50 ** 2:
                     rocket.alive = False
                     drone.alive = False
 
             if not rocket.alive:
                 self.rockets.remove(rocket)
                 self.events.append(('rocket_exploded', rocket.pos_x, rocket.pos_y))
+            else:
+                self.rockets.move(rocket)
 
     def _step_decoys(self, dt):
         for decoy in list(self.decoys):
             decoy.run(dt)
             if decoy.alive is False:
                 self.decoys.remove(decoy)
+            else:
+                self.decoys.move(decoy)
 
     def _step_chaff(self, dt):
         for chaff in list(self.chaff_list):
@@ -714,24 +722,23 @@ class World:
         # DEBUG ONLY
         # ship_type = 'lacuna'
 
-        if ship_type == 'frigate':
-            ship = Frigate(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
-        elif ship_type == 'interceptor':
-            ship = Interceptor(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        if ship_type == 'prowler':
+            ship = Prowler(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == 'hex':
+            ship = Hex(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'sparrow':
             ship = Sparrow(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'lacuna':
             ship = Lacuna(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         elif ship_type == 'dirge':
             ship = Dirge(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
-        elif ship_type == "fighter":
-            ship = Fighter(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+        elif ship_type == "ledger":
+            ship = Ledger(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
         else:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
             ship = Dirge(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
-
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)
 
@@ -745,9 +752,9 @@ class World:
         self.callsigns.pop(player_id, None)
 
     def fire_missile(self, ship, target):
-        missile = Missile(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, target, ship.player_id)
+        missile = Missile(ship.rect.center[0], ship.rect.center[1], 0, 0, target, ship.player_id)
         missile.net_id = self.new_id()
-        self.missiles.append(missile)
+        self.missiles.add_to_grid(missile)
         return missile
 
     def fire_rocket(self, ship):
@@ -755,9 +762,11 @@ class World:
             heading = ship.heading
         else:
             heading = (-ship.laser_heading - 90) % 360
-        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
+
+        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], 0, 0, heading, player_id=ship.player_id)
+
         rocket.net_id = self.new_id()
-        self.rockets.append(rocket)
+        self.rockets.add_to_grid(rocket)
         return rocket
 
     # PRIVATE GETTERS

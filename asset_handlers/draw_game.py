@@ -5,7 +5,7 @@ import sys
 import os
 
 from config import theme
-from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM, SPRITE_RANDOM_OFFSET
+from config.constants import SELF_MIN_ALPHA, VIEW_ZOOM, SPRITE_RANDOM_OFFSET, BLINK_JUMP_DISTANCE
 from asset_handlers import fonts
 from asset_handlers.ui_scale import px
 from config import ui_constants as ui
@@ -45,31 +45,31 @@ def load_sprite(path):
     return pygame.transform.rotozoom(pygame.image.load(path), 0, VIEW_ZOOM)
 
 
-# A frame from the ship class's folder, or the fighter's copy when that class has no file for it
-def load_ship_frame(class_folder, fighter_folder, name):
+# A frame from the ship class's folder, or the ledger's copy when that class has no file for it
+def load_ship_frame(class_folder, ledger_folder, name):
     path = class_folder / f"{name}.png"
     if not path.exists():
-        path = fighter_folder / f"{name}.png"
+        path = ledger_folder / f"{name}.png"
     return load_sprite(str(path))
 
 
 # The movement frames for one ship class, read from pngs/<ship_class>/
 class ShipSprites:
-    def __init__(self, class_folder, fighter_folder):
-        self.ship = load_ship_frame(class_folder, fighter_folder, "ship")
-        self.forward = load_ship_frame(class_folder, fighter_folder, "ship_forward")
-        self.backward = load_ship_frame(class_folder, fighter_folder, "ship_backward")
-        self.forward_left = load_ship_frame(class_folder, fighter_folder, "ship_forward_left")
-        self.forward_right = load_ship_frame(class_folder, fighter_folder, "ship_forward_right")
-        self.backward_left = load_ship_frame(class_folder, fighter_folder, "ship_backward_left")
-        self.backward_right = load_ship_frame(class_folder, fighter_folder, "ship_backward_right")
-        self.rotate_left = load_ship_frame(class_folder, fighter_folder, "ship_rotate_left")
-        self.rotate_right = load_ship_frame(class_folder, fighter_folder, "ship_rotate_right")
-        self.translate_left = load_ship_frame(class_folder, fighter_folder, "ship_translate_left")
-        self.translate_right = load_ship_frame(class_folder, fighter_folder, "ship_translate_right")
-        self.invisible = load_ship_frame(class_folder, fighter_folder, "ship_invisible")
-        self.ally_ship = load_ship_frame(class_folder, fighter_folder, "ally_ship")
-        self.enemy_ship = load_ship_frame(class_folder, fighter_folder, "enemy_ship")
+    def __init__(self, class_folder, ledger_folder):
+        self.ship = load_ship_frame(class_folder, ledger_folder, "ship")
+        self.forward = load_ship_frame(class_folder, ledger_folder, "ship_forward")
+        self.backward = load_ship_frame(class_folder, ledger_folder, "ship_backward")
+        self.forward_left = load_ship_frame(class_folder, ledger_folder, "ship_forward_left")
+        self.forward_right = load_ship_frame(class_folder, ledger_folder, "ship_forward_right")
+        self.backward_left = load_ship_frame(class_folder, ledger_folder, "ship_backward_left")
+        self.backward_right = load_ship_frame(class_folder, ledger_folder, "ship_backward_right")
+        self.rotate_left = load_ship_frame(class_folder, ledger_folder, "ship_rotate_left")
+        self.rotate_right = load_ship_frame(class_folder, ledger_folder, "ship_rotate_right")
+        self.translate_left = load_ship_frame(class_folder, ledger_folder, "ship_translate_left")
+        self.translate_right = load_ship_frame(class_folder, ledger_folder, "ship_translate_right")
+        self.invisible = load_ship_frame(class_folder, ledger_folder, "ship_invisible")
+        self.ally_ship = load_ship_frame(class_folder, ledger_folder, "ally_ship")
+        self.enemy_ship = load_ship_frame(class_folder, ledger_folder, "enemy_ship")
 
 
 def is_visible_to_camera(obj, camera_x, camera_y, screen_width, screen_height, extra_margin=0):
@@ -103,6 +103,8 @@ class DrawGame:
     def __init__(self, screen, world_width, world_height, derelicts):
         self.font_ftl = None
         self.ftl_particles = None
+        # World-space centres of the player's ship over the last few frames, oldest first
+        self.player_trail = []
 
         self.screen = screen
         if getattr(sys, "frozen", False):
@@ -112,14 +114,14 @@ class DrawGame:
 
         asset_path = base_path / "assets"
         pngs = asset_path / "pngs"
-        fighter_folder = pngs / "fighter"
+        ledger_folder = pngs / "ledger"
         self.ship_sprites = {
-            "fighter": ShipSprites(fighter_folder, fighter_folder),
-            "interceptor": ShipSprites(pngs / "interceptor", fighter_folder),
-            "frigate": ShipSprites(pngs / "frigate", fighter_folder),
-            "lacuna": ShipSprites(pngs / "lacuna", fighter_folder),
-            "sparrow": ShipSprites(pngs / "sparrow", fighter_folder),
-            "dirge": ShipSprites(pngs / "dirge", fighter_folder)
+            "ledger": ShipSprites(ledger_folder, ledger_folder),
+            "hex": ShipSprites(pngs / "hex", ledger_folder),
+            "prowler": ShipSprites(pngs / "prowler", ledger_folder),
+            "lacuna": ShipSprites(pngs / "lacuna", ledger_folder),
+            "sparrow": ShipSprites(pngs / "sparrow", ledger_folder),
+            "dirge": ShipSprites(pngs / "dirge", ledger_folder)
         }
 
         self.ship_debris = load_sprite(os.path.join(asset_path, "pngs/world/ship_debris.png"))
@@ -149,8 +151,8 @@ class DrawGame:
             self.star_buckets.setdefault(key, []).append(star)
 
     def class_sprites(self, ship):
-        """The sprite set for a ship's class, falling back to the fighter's."""
-        return self.ship_sprites.get(ship.ship_class, self.ship_sprites["fighter"])
+        """The sprite set for a ship's class, falling back to the ledger's."""
+        return self.ship_sprites.get(ship.ship_class, self.ship_sprites["ledger"])
 
     def pick_player_sprite(self, ship):
         """Choose the player's sprite from a thrust direction, turn input and speed."""
@@ -329,6 +331,29 @@ class DrawGame:
         text_surf = fonts.font(15).render(ship.callsign, True, theme.GREEN)
         self.screen.blit(text_surf, text_surf.get_rect(center=(screen_x, screen_y - 30)))
 
+    def draw_player_trail(self, ship, camera_x, camera_y):
+        # Faint phosphor tracer of the player's recent path. Stationary frames add zero-length
+        # segments, which are skipped, so the trail only shows where the ship has actually been.
+        here = ship.rect.center
+        trail = self.player_trail
+        # A jump this big is a blink, not a path: start the trail again from the new spot
+        if trail and math.hypot(here[0] - trail[-1][0], here[1] - trail[-1][1]) > BLINK_JUMP_DISTANCE:
+            trail.clear()
+        trail.append(here)
+        if len(trail) > theme.SHIP_TRAIL_POINTS:
+            del trail[0]
+
+        segments = len(trail) - 1
+        for i in range(segments):
+            if trail[i] == trail[i + 1]:
+                continue
+            # Newest segment is brightest, the oldest fades toward black
+            fade = theme.SHIP_TRAIL_BRIGHTNESS * (i + 1) / segments
+            color = tuple(int(c * fade) for c in theme.GREEN)
+            pygame.draw.line(self.screen, color,
+                             world_to_view(trail[i][0], trail[i][1], camera_x, camera_y),
+                             world_to_view(trail[i + 1][0], trail[i + 1][1], camera_x, camera_y), 1)
+
     def draw_ships(self, ships, camera_x, camera_y, player_ship, prox_scan, show=True, spectating=False):
         if not show:
             return
@@ -375,6 +400,7 @@ class DrawGame:
 
             # PLAYER SHIP
             if ship.player_id == player_ship.player_id:
+                self.draw_player_trail(ship, camera_x, camera_y)
                 # Never fainter than SELF_MIN_ALPHA, so you can always find your own ship
                 sprite = self.pick_player_sprite(ship)
                 rotated_sprite = pygame.transform.rotate(sprite, ship.heading)

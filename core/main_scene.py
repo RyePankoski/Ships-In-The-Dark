@@ -233,6 +233,8 @@ class MainScene:
             self.mining_laser.toggle()
         elif action == 'radar_sweep':
             self.radar_system.sweep()
+        elif action == 'radar_heading':
+            self.radar_system.toggle_heading()
         elif action == 'toggle_range_bands':
             self.range_bands.toggle()
         elif action == 'toggle_prox_scan':
@@ -346,6 +348,7 @@ class MainScene:
         audio.play_while('ftl_jumping', self.ftl_traveling)
         audio.play_while('ftl_arrival', self.ftl_arriving)
         audio.play_while('enemy_on_laser', self.laser_assessor.see_enemy)
+        audio.play_while('friendly_on_laser', self.laser_assessor.see_friendly)
         audio.play_while('jammer', self.jammer.on)
 
         # Not stopped when it turns false, so the warning finishes
@@ -383,8 +386,8 @@ class MainScene:
                 x, y, hit_type, on_player = data
                 self.explosions.append(Explosion(x, y, kind=hit_type, big=on_player))
             elif kind == 'rocket_exploded':
-                x,y = data
-                self.explosions.append(Explosion(x,y))
+                x, y = data
+                self.explosions.append(Explosion(x, y))
                 pass
             elif kind == 'mined':
                 player_id = data[0]
@@ -749,7 +752,6 @@ class MainScene:
     def _fire_missile(self):
         target_id = getattr(self.laser_assessor.missile_target, 'net_id', None)
         if self.player_ship.can_fire_missile() and target_id is not None and self.laser_assessor.on:
-            self.laser_assessor.on = False
             self._outbox.append({'type': 'fire_missile', 'target': target_id})
             self.audio_manager.play_sfx('fire_missile')
             self.audio_manager.play_sfx('missile_en_route')
