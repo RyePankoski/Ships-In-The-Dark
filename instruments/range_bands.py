@@ -34,6 +34,8 @@ class RangeBands(Instrument):
         hot = set()
         x, y = self.ship.center
         for contact in self.contacts.all(exclude=self.ship):
+            if contact.kind == "bullet":
+                continue
             if not contact.alive:
                 continue
             if contact.kind not in WATCHED_KINDS or not contact.moving:

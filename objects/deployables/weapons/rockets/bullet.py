@@ -7,7 +7,7 @@ from objects.deployables.weapons.rockets.rocket import Rocket
 class Bullet(Rocket):
     kind = 'bullet'
     fuel = 0
-    damage = 3
+    damage = 4
 
     def __init__(self, x, y, vel_x, vel_y, heading, player_id=None):
         super().__init__(x, y, 0, 0, heading, player_id)

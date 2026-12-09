@@ -198,11 +198,12 @@ class MainScene:
         if key_pressed(events, self.binds.toggle_jammer) and self.player_ship.has_jammer:
             self._toggle_jammer()
         if key_pressed(events, self.binds.toggle_sprint):
-            print("I see 5")
             self._toggle_sprint()
 
         if keys[self.binds.fire_rocket]:
             self._fire_rocket()
+
+        self.audio_manager.play_while('minigun', keys[pygame.K_x] and self.player_ship.ship_class == 'lurker')
 
         if keys[self.binds.brake]:
             self.player_ship.braking = True
@@ -641,7 +642,6 @@ class MainScene:
             self.draw_game.draw_pirates(world.pirates, camera_x, camera_y)
             self.draw_game.draw_decoys(world.decoys, camera_x, camera_y)
             self.draw_game.draw_chaff(world.chaff_list, camera_x, camera_y)
-            self.draw_game.draw_bullets(world.bullets, camera_x, camera_y)
             self.draw_game.draw_missiles(world.missiles, camera_x, camera_y)
             self.draw_game.draw_rockets(world.rockets, camera_x, camera_y)
             self.draw_game.draw_explosions(self.explosions, camera_x, camera_y)
@@ -771,7 +771,11 @@ class MainScene:
     def _fire_rocket(self):
         if self.player_ship.can_fire_rocket():
             self._outbox.append({'type': 'fire_rocket', 'owner': self.player_ship.player_id})
-            self.audio_manager.play_overlapping('launch_rocket')
+            if self.player_ship.ship_class == 'lurker':
+                # self.audio_manager.play_overlapping('fire_bullet')
+                pass
+            else:
+                self.audio_manager.play_overlapping('launch_rocket')
 
     # DEBUG
 

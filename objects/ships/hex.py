@@ -12,7 +12,7 @@ class Hex(Ship):
     max_missiles = int(TOTAL_MISSILES / 2)
     max_chaff = int(TOTAL_CHAFF / 2)
 
-    max_speed = int(SHIP_MAX_SPEED * 1.7)
+    max_speed = int(SHIP_MAX_SPEED * 1.8)
     thrust = int(max_speed / 1.5)
 
     radar_cross_section = int(RADAR_CROSS_SECTION * 1.2)

@@ -120,6 +120,8 @@ class AudioManager:
             'tutorial_splash': 'sounds/tutorial_splash.ogg',
             'tutorial_complete': 'sounds/tutorial_complete.ogg',
             'deploy_chaff': 'sounds/deploy_chaff.ogg',
+            'fire_bullet' : 'sounds/fire_bullet.ogg',
+            'minigun': 'sounds/minigun.ogg'
         }
 
         for name, filename in sound_files.items():

@@ -240,9 +240,6 @@ class DrawGame:
         if not show:
             return
         for explosion in explosions:
-
-
-
             centre = world_to_view(explosion.x, explosion.y, camera_x, camera_y)
             flash_radius = explosion.flash_radius() * VIEW_ZOOM
             if flash_radius >= 1:
@@ -476,27 +473,6 @@ class DrawGame:
                 rotated_sprite = pygame.transform.rotate(self.pirate_sprite, pirate.heading)
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(rotated_sprite, rotated_rect)
-
-    def draw_bullets(self, bullets, camera_x, camera_y, show=True):
-        if not show:
-            return
-        for bullet in bullets:
-            screen_x, screen_y = world_to_view(bullet.pos_x, bullet.pos_y, camera_x, camera_y)
-            # Phosphor persistence: a short tracer trail that dims toward black behind the round
-            speed = math.hypot(bullet.vel_x, bullet.vel_y)
-            if speed > 0:
-                ux, uy = -bullet.vel_x / speed, -bullet.vel_y / speed
-                length = theme.BULLET_TRAIL_LENGTH * VIEW_ZOOM
-                steps = 3
-                for k in range(steps):
-                    near = length * k / steps
-                    far = length * (k + 1) / steps
-                    fade = 1 - (k + 0.5) / steps
-                    trail = tuple(int(c * fade) for c in bullet.color)
-                    pygame.draw.line(self.screen, trail,
-                                     (screen_x + ux * near, screen_y + uy * near),
-                                     (screen_x + ux * far, screen_y + uy * far), 2)
-            pygame.draw.circle(self.screen, bullet.color, (screen_x, screen_y), 2)
 
     def draw_ftl_jump_tunnel(self, ftl_jumping, show=True):
         """Draw a hyperspace warp effect implying FTL speed, with a retro UI."""

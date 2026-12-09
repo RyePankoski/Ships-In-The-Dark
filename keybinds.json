@@ -19,5 +19,7 @@
   "brake": "tab",
   "material_assessor": "2",
   "mining_laser": "1",
-  "toggle_crt": "`"
+  "toggle_crt": "`",
+  "toggle_sprint": "5",
+  "fire_rocket": "x"
 }
