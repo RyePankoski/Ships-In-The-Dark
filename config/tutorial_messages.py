@@ -51,8 +51,8 @@ def build_steps(binds):
         (f"TO LOCK THE BEAM ONTO A TARGET, PRESS [{binds.label('lock_laser')}], OR CLICK LOCK IN THE LASER PANEL. A LOCK ONLY KEEPS THE BEAM ON THE TARGET. MISSILES ARE LAUNCHED AT WHATEVER THE BEAM IS TOUCHING, LOCKED OR NOT.",
          {binds.lock_laser}, set(), None),
         ("NOW FOR THE FUN PART.", None, set(), None),
-        (f"WE HAVE SPAWNED A DECOY NEAR YOUR POSITION. PAINT THE TARGET WITH YOUR LASER, THEN PRESS [{binds.label('fire_missile')}] TO FIRE A MISSILE AT IT",
-         {binds.fire_missile}, set(), 'spawn_decoy'),
+        (f"WE HAVE SPAWNED A DECOY NEAR YOUR POSITION. PAINT THE TARGET WITH YOUR LASER, THEN PRESS [{binds.label('fire_weapon')}] TO FIRE A MISSILE AT IT",
+         {binds.fire_weapon}, set(), 'spawn_decoy'),
         ("NOTE: THE RADAR CANNOT SEE THROUGH OBJECTS, AND SO OBJECTS CAST SHADOWS SUCH THAT THEY CAN HIDE THINGS BEHIND THEM.", {pygame.K_RETURN}, set(), None),
 
         # Material assessor

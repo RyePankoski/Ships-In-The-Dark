@@ -14,16 +14,13 @@ class Ship(DirectionSteered):
     max_health = SHIP_MAX_HEALTH
     max_fuel = SHIP_MAX_FUEL
     max_decoys = TOTAL_DECOYS
-    max_missiles = TOTAL_MISSILES
     max_chaff = TOTAL_CHAFF
+
     max_speed = SHIP_MAX_SPEED
     thrust = max_speed / 2
     radar_cross_section = RADAR_CROSS_SECTION
-    missile_cooldown = MISSILE_COOLDOWN
-    rocket_cooldown = ROCKET_COOLDOWN
     throttled_speed = THROTTLED_SPEED
     fuel_regen = FUEL_REGEN_RATE
-    max_rockets = TOTAL_ROCKETS
     ship_rotate_rate = SHIP_ROTATE_RATE
 
     close_range_scan_range = CLOSE_RANGE_SCAN_RANGE
@@ -40,9 +37,16 @@ class Ship(DirectionSteered):
     has_rockets = True
     has_missiles = True
 
+    # (launcher class, ammo, cooldown) for each launcher, in the order the pilot cycles through them
+    launchers = ()
+
     # The turn rate of the ship can be calculated as max_speed/max_thrust = x radians
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
+        self.available_weapons = [launcher_class(ammo, cooldown, launcher_class.kind)
+                                 for launcher_class, ammo, cooldown in self.launchers]
+        self.weapon_index = 0
+        self.equipped_weapon = self.available_weapons[0] if self.available_weapons else None
         self.speed_cap = self.max_speed
         self.screen_width, self.screen_height = pygame.display.get_desktop_sizes()[0]
 
@@ -96,8 +100,6 @@ class Ship(DirectionSteered):
 
         # Ship contents
         self.total_decoys = self.max_decoys
-        self.total_missiles = self.max_missiles
-        self.total_rockets = self.max_rockets
         self.total_chaff = self.max_chaff
         self.laser_heading = None
 
@@ -116,12 +118,6 @@ class Ship(DirectionSteered):
         self.mining_progress = 0.0  # 0.0 to 1.0
 
         # Timer / Cooldown
-        self.missile_cooling_down = False
-        self.missile_cooldown_timer = 0
-
-        self.rockets_cooling_down = False
-        self.rocket_cooldown_timer = 0
-
         self.damage_cooldown = 0.2
         self.damage_timer = Timer(self.damage_cooldown)
         self.called_print = 0
@@ -177,7 +173,10 @@ class Ship(DirectionSteered):
 
         self.move(dt)
         self.handle_shrink(dt)
-        self.cooldowns(dt)
+
+        if self.equipped_weapon:
+            self.equipped_weapon.run(dt)
+
         self.update_rect()
 
         if not self.thrusting:
@@ -245,6 +244,12 @@ class Ship(DirectionSteered):
         if not self.thrusting:
             self.dampen(dt)
 
+    def launcher_of_kind(self, kind):
+        for weapon in self.available_weapons:
+            if weapon.kind == kind:
+                return weapon
+        return None
+
     def can_deploy_decoy(self):
         if self.total_decoys > 0:
             return True
@@ -254,28 +259,6 @@ class Ship(DirectionSteered):
         if self.total_chaff > 0:
             return True
         return False
-
-    def can_fire_missile(self):
-        if self.missile_cooling_down:
-            return False
-        return self.total_missiles > 0
-
-    def can_fire_rocket(self):
-        if self.rockets_cooling_down:
-            return False
-        return self.total_rockets > 0
-
-    def cooldowns(self, dt):
-        if self.missile_cooling_down:
-            self.missile_cooldown_timer += dt
-            if self.missile_cooldown_timer > self.missile_cooldown:
-                self.missile_cooling_down = False
-                self.missile_cooldown_timer = 0
-        if self.rockets_cooling_down:
-            self.rocket_cooldown_timer += dt
-            if self.rocket_cooldown_timer > self.rocket_cooldown:
-                self.rockets_cooling_down = False
-                self.rocket_cooldown_timer = 0
 
     def handle_shrink(self, dt):
         if self.speed < self.speed_cap / 4:

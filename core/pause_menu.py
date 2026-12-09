@@ -87,8 +87,7 @@ class PauseMenu:
                     (('toggle_sprint',), "HIGH SPEED MANEUVER"),
                 ]),
                 ("WEAPONS", [
-                    (('fire_missile',), "FIRE MISSILE"),
-                    (('fire_rocket',), 'FIRE_ROCKET'),
+                    (('fire_weapon',), "FIRE EQUIPPED WEAPON"),
                     (('decoy',), "DEPLOY DECOY"),
                     (('chaff',), "DROP CHAFF (HOLD)"),
                     (('cloak_down', 'cloak_up'), "CLOAK DOWN / UP"),

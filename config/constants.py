@@ -161,9 +161,10 @@ MINING_FUEL_YIELD = SHIP_MAX_FUEL / 2  # fuel from an icy rock
 MINING_MISSILE_YIELD = TOTAL_MISSILES // 2
 MINING_DECOY_YIELD = TOTAL_DECOYS // 2  # whole decoys only; was 1.5 and leaked a float into ship counts
 MINING_CHAFF_YIELD = TOTAL_CHAFF // 2
+MINING_YIELD_ROCKET = TOTAL_ROCKETS // 2
 
 # What each mine able material pays out. Anything not listed can't be mined.
-MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy'], 'semi-metallic': ['hull', 'chaff'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel', 'chaff']}
+MINING_YIELD = {'icy': ['fuel'], 'metallic': ['missile', 'decoy', 'rocket'], 'semi-metallic': ['hull', 'chaff'], 'advanced_composite_type_n': ['hull', 'missile', 'decoy', 'fuel', 'chaff']}
 
 # ---------------------------------------------------------------------------
 # World

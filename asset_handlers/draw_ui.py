@@ -278,6 +278,14 @@ class DrawUI:
         return pygame.Rect(m, px(ui.THIN_HEIGHT) + m, px(ui.PANEL_WIDTH) - 2 * m,
                            self.screen.get_height() - 2 * px(ui.THIN_HEIGHT) - 2 * m)
 
+    # The control column in two stacked halves: (top, bottom), with a gap between them.
+    def _left_column_halves(self):
+        left = self._left_column_rect()
+        top_h = (left.height - px(12)) // 2
+        top = pygame.Rect(left.left, left.top, left.width, top_h)
+        bottom = pygame.Rect(left.left, top.bottom + px(12), left.width, left.bottom - top.bottom - px(12))
+        return top, bottom
+
     # The four readout boxes across the bottom console, right of the telemetry:
     # (deep field scan, nav-com, cloaking, jammer), equal width, sharing the strip's height.
     def _readout_rects(self):
@@ -1228,11 +1236,15 @@ class DrawUI:
         if not show:
             return
         has_target = getattr(missile_target, 'net_id', None) is not None
-        can_fire = ship.can_fire_missile() > 0 and has_target
+        weapon = ship.equipped_weapon
+        # Only missiles need a beam target; rockets and bullets fire at the nose
+        needs_target = weapon.kind == 'missile'
+        can_fire = weapon.can_fire() and (has_target or not needs_target)
+        fire_sub = "LAUNCH AT BEAM TARGET" if needs_target else "FIRE EQUIPPED LAUNCHER"
         helm = [
-            (f"FIRE MSL {ship.total_missiles:02d}", 'fire_missile',
-             dict(key=self.binds.label('fire_missile'), lit=missile_target is not None, enabled=can_fire,
-                  lit_color=theme.AMBER_BRIGHT, states=("LOCK", "----"), sub="LAUNCH AT BEAM TARGET")),
+            (f"FIRE {weapon.kind.upper()} {weapon.ammo:02d}", 'fire_weapon',
+             dict(key=self.binds.label('fire_weapon'), lit=missile_target is not None, enabled=can_fire,
+                  lit_color=theme.AMBER_BRIGHT, states=("LOCK", "----"), sub=fire_sub)),
             ("DECOY", 'decoy', dict(key=self.binds.label('decoy'), sub="DEPLOY DUMMY DRONE")),
             (f"CHAFF {ship.total_chaff:03d}", 'chaff', dict(key=self.binds.label('chaff'), hold=True,
                                                             enabled=ship.can_deploy_chaff(),
@@ -1249,9 +1261,36 @@ class DrawUI:
         helm = [b for b in helm if b[1] not in hidden_buttons]
         displays = [b for b in displays if b[1] not in hidden_buttons]
 
-        left = self._left_column_rect()
-        top_half_h = (left.height - px(12)) // 2
-        self._bank(pygame.Rect(left.left, left.top, left.width, top_half_h), "CONTROLS", helm + displays, 2)
+        top, _ = self._left_column_halves()
+        self._bank(top, "CONTROLS", helm + displays, 2)
+
+    # The equipped launcher, its ammo and its state, in the lower half of the control column.
+    def draw_weapon_panel(self, ship, show=True):
+        if not show:
+            return
+        weapon = ship.equipped_weapon
+        _, space = self._left_column_halves()
+        rect = pygame.Rect(space.left, space.top, space.width, space.height // 4)
+        self._frame(rect, theme.AMBER_DIM, tick=8)
+        self._box_title(rect, "WEAPON", steady=True)
+
+        pad = px(22)
+        if weapon.ammo <= 0:
+            state, state_color = "EMPTY", theme.RED
+        elif weapon.cooling_down:
+            state, state_color = "RECHARGING", theme.AMBER_BRIGHT
+        else:
+            state, state_color = "READY", theme.GREEN
+
+        name = ui_font(28).render(weapon.kind.upper(), True, theme.AMBER_BRIGHT)
+        self.screen.blit(name, (rect.left + pad, rect.top + px(34)))
+        status = ui_font(18).render(state, True, state_color)
+        self.screen.blit(status, (rect.left + pad, rect.top + px(34) + name.get_height() + px(4)))
+
+        label = ui_font(16).render("AMMO", True, theme.AMBER_DIM)
+        self.screen.blit(label, label.get_rect(topright=(rect.right - pad, rect.top + px(30))))
+        ammo_text = ui_font(56).render(f"{weapon.ammo:03d}", True, state_color)
+        self.screen.blit(ammo_text, ammo_text.get_rect(topright=(rect.right - pad, rect.top + px(48))))
 
     # A framed bank of buttons in a grid. specs: (label, action, kwargs) per button.
     def _bank(self, rect, title, specs, cols):
@@ -1564,14 +1603,15 @@ class DrawUI:
         ]
 
         # Column 2: tactical
-        if ship.missile_cooling_down:
-            msl = (f"MSL  {ship.total_missiles:02d}/{ship.max_missiles:02d}  RCHG {ship.missile_cooldown_timer:.1f}S", CAUTION)
-        else:
-            msl = (f"MSL  {ship.total_missiles:02d}/{ship.max_missiles:02d}  READY", LIVE)
-        if ship.rockets_cooling_down:
-            rkt = (f"RKT  {ship.total_rockets:02d}/{ship.max_rockets:02d}  RCHG {ship.rocket_cooldown_timer:.1f}S", CAUTION)
-        else:
-            rkt = (f"RKT  {ship.total_rockets:02d}/{ship.max_rockets:02d}  READY", LIVE)
+        launcher_names = {'missile': 'MSL', 'rocket': 'RKT'}
+        launcher_lines = []
+        for weapon in ship.available_weapons:
+            if weapon.kind in launcher_names:
+                ammo = f"{launcher_names[weapon.kind]}  {weapon.ammo:02d}/{weapon.max_ammo:02d}"
+                if weapon.cooling_down:
+                    launcher_lines.append((f"{ammo}  RCHG {weapon.timer:.1f}S", CAUTION))
+                else:
+                    launcher_lines.append((f"{ammo}  READY", LIVE))
         health = int(ship.health)
         hull_col = THREAT if health < 20 else (CAUTION if health < 40 else LIVE)
         if ship.painted or ship.locked_on_by_missile:
@@ -1582,7 +1622,7 @@ class DrawUI:
             threat = ("THREAT  NONE", LABEL)
         dcy_chf = (f"DCY {ship.total_decoys:02d}/{ship.max_decoys:02d}  CHF {ship.total_chaff:02d}/{ship.max_chaff:02d}",
                    on(ship.total_decoys > 0 or ship.total_chaff > 0))
-        tactical = [("TACTICAL", LABEL), threat, msl, rkt, dcy_chf, (f"HULL  {health:03d}/{int(ship.max_health):03d}", hull_col)]
+        tactical = [("TACTICAL", LABEL), threat, *launcher_lines, dcy_chf, (f"HULL  {health:03d}/{int(ship.max_health):03d}", hull_col)]
 
         columns = [subsystems, tactical]
         rendered = [[font.render(t, True, c) for t, c in col] for col in columns]
@@ -2870,7 +2910,6 @@ class DrawUI:
     def _draw_rocket_mark(self, centre, size=4):
         cx, cy, s = int(centre[0]), int(centre[1]), px(size)
         pygame.draw.polygon(self.screen, theme.YELLOW, [(cx, cy - s), (cx + s, cy + s), (cx - s, cy + s)])
-
 
     def _draw_blink_mark(self, centre, color, size=7):
         cx, cy = int(centre[0]), int(centre[1])

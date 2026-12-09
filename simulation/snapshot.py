@@ -26,8 +26,7 @@ MOTION_FIELDS = {'pos_x', 'pos_y', 'dir_x', 'dir_y', 'vel_x', 'vel_y', 'speed', 
 
 SHIP_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('dir_x', 3), ('dir_y', 3), ('speed', 1), ('heading', 1),
-    ('thrusting', BOOL), ('health', 1), ('health_low', BOOL), ('total_missiles', INT), ('total_decoys', INT),
-    ('missile_cooling_down', BOOL), ('missile_cooldown_timer', 2), ('rockets_cooling_down', BOOL), ('total_rockets', INT),
+    ('thrusting', BOOL), ('health', 1), ('health_low', BOOL), ('total_decoys', INT),
     ('alive', BOOL), ('wreckage_alive', BOOL),
     ('painted', BOOL), ('locked_on_by_missile', BOOL), ('catastrophic_warning', BOOL),
     ('jammed', BOOL), ('took_damage', BOOL), ('mining_vessel_sees_you', BOOL), ('blinking', BOOL),
@@ -67,7 +66,8 @@ PIRATE_FIELDS = (('pos_x', 1), ('pos_y', 1), ('heading', 1), ('resting', BOOL))
 
 def make_snapshot(world):
     return {
-        'ships': [_pack(ship, SHIP_FIELDS, ship.player_id) for ship in world.ships],
+        # Each ship's weapons go on the end, see _weapons_state
+        'ships': [_pack(ship, SHIP_FIELDS, ship.player_id) + [_weapons_state(ship)] for ship in world.ships],
         # The missile's target id goes on the end
         'missiles': [
             _pack(m, MISSILE_FIELDS, m.net_id) + [getattr(m.target, 'net_id', None)]
@@ -90,6 +90,11 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
 
     for ship in world.ships:
         ship.update_rect()
+
+    for data in ships:
+        ship = world.get_ship(data['id'])
+        if ship is not None:
+            _apply_weapons(ship, data['extra'][0], is_mine=(data['id'] == my_id))
 
     chaff = [_unpack(row, CHAFF_FIELDS) for row in snapshot['chaff_list']]
 
@@ -119,6 +124,25 @@ def apply_snapshot(world, snapshot, age=0.0, my_id=None):
     _sync_npcs(world.drones, snapshot.get('drones', []), DRONE_FIELDS, lambda d: Drone(d['pos_x'], d['pos_y']))
     _sync_npcs(world.pirates, snapshot.get('pirates', []), PIRATE_FIELDS,
                lambda d: MiningVessel(d['pos_x'], d['pos_y'], speed=40))
+
+
+def _weapons_state(ship):
+    """[index of the equipped launcher, [ammo, cooling_down, timer] for each launcher in order]"""
+    launchers = [[weapon.ammo, 1 if weapon.cooling_down else 0, round(weapon.timer, 2)]
+                 for weapon in ship.available_weapons]
+    return [ship.weapon_index, launchers]
+
+
+def _apply_weapons(ship, state, is_mine):
+    index, launchers = state
+    # Our own selection is ours: the wheel changes it at once, and the server catches up
+    if not is_mine and ship.available_weapons:
+        ship.weapon_index = index
+        ship.equipped_weapon = ship.available_weapons[index]
+    for weapon, (ammo, cooling_down, timer) in zip(ship.available_weapons, launchers):
+        weapon.ammo = ammo
+        weapon.cooling_down = bool(cooling_down)
+        weapon.timer = timer
 
 
 def _sync_npcs(grid, rows, fields, create):

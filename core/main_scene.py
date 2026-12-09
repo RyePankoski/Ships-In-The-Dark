@@ -6,6 +6,9 @@ from core.pause_menu import PauseMenu
 from core.replay import ReplayState
 from core.tactical_map_state import TacticalMapState
 from instruments.jammer import Jammer
+from objects.deployables.weapons.launchers.bullet_launcher import BulletLauncher
+from objects.deployables.weapons.launchers.missile_launcher import MissileLauncher
+from objects.deployables.weapons.launchers.rocket_launcher import RocketLauncher
 from objects.world_objects.explosion import Explosion
 from instruments.blink_drive import BlinkDrive
 from instruments.close_range_scan import CloseRangeScan
@@ -108,6 +111,7 @@ class MainScene:
         buttons = self.draw_ui.buttons
         clicks = buttons.clicked_actions(events)
         held = buttons.held_action()
+        keys = pygame.key.get_pressed()
 
         self.draw_ui.set_hull_damage(self.player_ship.health, self.player_ship.max_health)
         self._update_explosions(dt)
@@ -124,7 +128,7 @@ class MainScene:
         if self.pause.is_open:
             self.handle_pause(events, clicks)
         else:
-            self.handle_inputs(events, dt, clicks, held)
+            self.handle_inputs(events, dt, clicks, held, keys=keys)
             self.laser_assessor.aim_at_mouse(self.draw_ui)
             self.jammer.aim_at_mouse(self.draw_ui)
 
@@ -133,7 +137,7 @@ class MainScene:
 
         self._update_ship_power_use()
         self.player_ship.laser_heading = self.laser_assessor.direction
-        self.handle_general_sound_effects()
+        self.handle_general_sound_effects(keys)
 
         # Players can't turn or use instruments while sprinting.
         if self.player_ship.sprinting:
@@ -152,8 +156,8 @@ class MainScene:
             self.outcome = 'menu'
         return ()
 
-    def handle_inputs(self, events, dt, clicks=(), held=None):
-        keys = pygame.key.get_pressed()
+    def handle_inputs(self, events, dt, clicks=(), held=None, keys=None):
+
         if self.lock_inputs:
             return
         if key_pressed(events, self.binds.cloak_up) and self.player_ship.has_cloaking:
@@ -164,8 +168,6 @@ class MainScene:
             self._set_to_silent()
         if key_pressed(events, self.binds.decoy) and self.player_ship.has_decoys:
             self._decoy()
-        if key_pressed(events, self.binds.fire_missile) and self.player_ship.has_missiles:
-            self._fire_missile()
         if key_pressed(events, self.binds.debug_missile):
             self._debug_enemy_fire()
         if key_pressed(events, self.binds.debug_enemy_cloak):
@@ -201,10 +203,18 @@ class MainScene:
         if key_pressed(events, self.binds.toggle_sprint):
             self._toggle_sprint()
 
-        if keys[self.binds.fire_rocket]:
-            self._fire_rocket()
+        if keys[self.binds.fire_weapon]:
+            self._fire_weapon()
+            self.handle_weapon_sfx(self.player_ship.equipped_weapon)
 
-        self.audio_manager.play_while('minigun', keys[pygame.K_x] and self.player_ship.ship_class == 'lurker')
+        for event in events:
+            if event.type == pygame.MOUSEWHEEL:
+                length = len(self.player_ship.available_weapons)
+                index = (self.player_ship.weapon_index + event.y) % length
+                self.player_ship.weapon_index = index
+                self.player_ship.equipped_weapon = self.player_ship.available_weapons[index]
+                # The server switches its copy too, so what it fires is what we show
+                self._outbox.append({'type': 'select_weapon', 'index': index})
 
         if keys[self.binds.brake]:
             self.player_ship.braking = True
@@ -245,8 +255,10 @@ class MainScene:
             self.blink.press()
 
         # Ship
-        elif action == 'fire_missile':
-            self._fire_missile()
+
+        elif action == 'fire_weapon':
+            self._fire_weapon()
+            self.handle_weapon_sfx(self.player_ship.equipped_weapon)
         elif action == 'decoy':
             self._decoy()
         elif action == 'toggle_jammer':
@@ -282,7 +294,7 @@ class MainScene:
         command = empty_command()
         command['move'] = held_movement()
         command['laser_target'] = self.laser_assessor.hit_id
-        command['laser_heading'] = self.laser_assessor.direction
+        command['laser_heading'] = self.laser_assessor.direction  # noqa
         command['actions'] = self._drain_outbox()
         command['jammer'] = {'on': self.jammer.on, 'angle': self.jammer.angle}
         command['power'] = {
@@ -324,7 +336,8 @@ class MainScene:
             self.end_message = ("TARGET DESTROYED", "HOSTILE SIGNAL TERMINATED", 'retro_beep')
             self.start_end_replay()
 
-    def handle_general_sound_effects(self):
+    def handle_general_sound_effects(self, keys):
+
         ship = self.player_ship
         audio = self.audio_manager
 
@@ -351,6 +364,8 @@ class MainScene:
         audio.play_while('enemy_on_laser', self.laser_assessor.see_enemy)
         audio.play_while('friendly_on_laser', self.laser_assessor.see_friendly)
         audio.play_while('jammer', self.jammer.on)
+
+        audio.play_while('minigun', keys[pygame.K_SPACE] and self.player_ship.equipped_weapon.kind == 'bullet' and self.player_ship.equipped_weapon.ammo > 0)
 
         # Not stopped when it turns false, so the warning finishes
         if ship.low_fuel and not ship.fuel_acknowledge:
@@ -603,6 +618,7 @@ class MainScene:
                                             sensor_buttons=[b for i in self.instruments
                                                             if not self.instrument_hidden(i)
                                                             for b in i.console_buttons()])
+        self.draw_ui.draw_weapon_panel(self.player_ship)
         self.draw_ui.draw_missile_lock_warning(self.player_ship.locked_on_by_missile)
         self.draw_ui.draw_team_compass(self.player_ship, world.ships, world.callsigns)
 
@@ -632,8 +648,6 @@ class MainScene:
     def draw_world(self, camera_x, camera_y):
         """Everything in space, seen from the camera (no cockpit overlays)."""
         world = self.world
-
-        self.draw_game.draw_laser(world.lasers, (camera_x, camera_y))
 
         if self.ftl_traveling:
             self.draw_game.draw_ftl_jump_tunnel(self.ftl_traveling)
@@ -763,21 +777,21 @@ class MainScene:
             if self.player_ship.can_deploy_chaff():
                 self._outbox.append({'type': 'chaff'})
 
-    def _fire_missile(self):
-        target_id = getattr(self.laser_assessor.missile_target, 'net_id', None)
-        if self.player_ship.can_fire_missile() and target_id is not None and self.laser_assessor.on:
-            self._outbox.append({'type': 'fire_missile', 'target': target_id})
+    def _fire_weapon(self):
+        if self.player_ship.equipped_weapon.can_fire():
+            if type(self.player_ship.equipped_weapon) == MissileLauncher:
+                target_id = getattr(self.laser_assessor.missile_target, 'net_id', None)
+            else:
+                target_id = None
+
+            self._outbox.append({'type': 'fire_weapon', 'owner': self.player_ship.player_id, 'target': target_id})
+
+    def handle_weapon_sfx(self, weapon):
+        if type(weapon) == MissileLauncher and self.laser_assessor.missile_target:
             self.audio_manager.play_sfx('fire_missile')
             self.audio_manager.play_sfx('missile_en_route')
-
-    def _fire_rocket(self):
-        if self.player_ship.can_fire_rocket():
-            self._outbox.append({'type': 'fire_rocket', 'owner': self.player_ship.player_id})
-            if self.player_ship.ship_class == 'lurker':
-                # self.audio_manager.play_overlapping('fire_bullet')
-                pass
-            else:
-                self.audio_manager.play_overlapping('launch_rocket')
+        if type(weapon) == RocketLauncher:
+            self.audio_manager.play_overlapping('launch_rocket')
 
     # DEBUG
 
@@ -785,8 +799,10 @@ class MainScene:
         # The debug "enemy fires at me" key only exists in single-player
         if self.local and self.enemy_ships:
             enemy = self.enemy_ships[0]
-            self.world.fire_missile(enemy, self.player_ship)
-            enemy.total_missiles -= 1
+            missiles = enemy.launcher_of_kind('missile')
+            if missiles is not None:
+                self.world.fire_missile(enemy, self.player_ship)
+                missiles.ammo -= 1
 
     def _debug_enemy_visibility(self):
         if self.local and self.enemy_ships:

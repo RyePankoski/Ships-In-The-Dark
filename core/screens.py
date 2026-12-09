@@ -23,20 +23,30 @@ def _stat_text(value):
     return str(value)
 
 
+# (ammo, cooldown) of the launcher of this kind on a ship type, or (0, 0) if it has none
+def _launcher_spec(ship_type, kind):
+    for launcher_class, ammo, cooldown in ship_type.launchers:
+        if launcher_class.kind == kind:
+            return ammo, cooldown
+    return 0, 0
+
+
 # The class variables of a ship type, as (label, number) pairs in the order the ship select screen shows them
 def ship_stat_values(ship_type):
+    missile_ammo, missile_cooldown = _launcher_spec(ship_type, 'missile')
+    rocket_ammo, rocket_cooldown = _launcher_spec(ship_type, 'rocket')
     return [
         ("MAX HULL", ship_type.max_health),
         ("MAX FUEL", ship_type.max_fuel),
         ("DECOYS", ship_type.max_decoys),
-        ("MISSILES", ship_type.max_missiles),
-        ("ROCKETS", ship_type.max_rockets),
+        ("MISSILES", missile_ammo),
+        ("ROCKETS", rocket_ammo),
         ("CHAFF", ship_type.max_chaff),
         ("TOP SPEED", ship_type.max_speed),
         ("THRUST", ship_type.thrust),
         ("RADAR X-SECTION", ship_type.radar_cross_section),
-        ("MISSILE COOLDOWN", ship_type.missile_cooldown),
-        ("ROCKET COOLDOWN", ship_type.rocket_cooldown),
+        ("MISSILE COOLDOWN", missile_cooldown),
+        ("ROCKET COOLDOWN", rocket_cooldown),
         ("THROTTLED SPEED", ship_type.throttled_speed),
         ("FUEL REGEN", ship_type.fuel_regen),
         ("TURN RATE", ship_type.ship_rotate_rate),

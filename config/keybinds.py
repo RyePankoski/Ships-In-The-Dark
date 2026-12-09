@@ -8,10 +8,10 @@ class Keybinds:
     # Actions the player can change from the controls screen. Escape is left out:
     # the console's own Esc handling is fixed.
     REBINDABLE = (
-        'cloak_down', 'cloak_up', 'silent', 'decoy', 'fire_missile', 'open_map',
+        'cloak_down', 'cloak_up', 'silent', 'decoy', 'fire_weapon', 'open_map',
         'toggle_dampening', 'toggle_vectors', 'toggle_laser', 'lock_laser', 'radar_sweep',
         'blink', 'toggle_crs', 'toggle_bands', 'toggle_dfs', 'toggle_jammer', 'chaff',
-        'brake', 'material_assessor', 'mining_laser', 'toggle_crt', 'toggle_sprint', 'fire_rocket'
+        'brake', 'material_assessor', 'mining_laser', 'toggle_crt', 'toggle_sprint'
     )
 
     # Default key for each rebindable action. Every key here must be different.
@@ -20,7 +20,7 @@ class Keybinds:
         ('cloak_up', pygame.K_EQUALS),
         ('silent', pygame.K_b),
         ('decoy', pygame.K_z),
-        ('fire_missile', pygame.K_SPACE),
+        ('fire_weapon', pygame.K_SPACE),
         ('open_map', pygame.K_m),
         ('toggle_dampening', pygame.K_q),
         ('toggle_vectors', pygame.K_v),
@@ -38,7 +38,6 @@ class Keybinds:
         ('mining_laser', pygame.K_1),
         ('toggle_crt', pygame.K_BACKQUOTE),
         ('toggle_sprint', pygame.K_5),
-        ('fire_rocket', pygame.K_x)
     ]
 
     SHORT_LABELS = {

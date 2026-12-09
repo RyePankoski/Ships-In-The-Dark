@@ -3,7 +3,7 @@
   "cloak_up": "=",
   "silent": "b",
   "decoy": "z",
-  "fire_missile": "space",
+  "fire_weapon": "space",
   "open_map": "m",
   "toggle_dampening": "q",
   "toggle_vectors": "v",
@@ -20,6 +20,5 @@
   "material_assessor": "2",
   "mining_laser": "1",
   "toggle_crt": "`",
-  "toggle_sprint": "5",
-  "fire_rocket": "x"
+  "toggle_sprint": "5"
 }

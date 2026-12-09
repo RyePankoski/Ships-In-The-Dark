@@ -4,6 +4,9 @@ import string
 from typing import TypedDict
 
 from asset_handlers.audio_manager import AudioManager
+from objects.deployables.weapons.launchers.bullet_launcher import BulletLauncher
+from objects.deployables.weapons.launchers.missile_launcher import MissileLauncher
+from objects.deployables.weapons.launchers.rocket_launcher import RocketLauncher
 from objects.deployables.weapons.rockets.bullet import Bullet
 from objects.deployables.weapons.rockets.rocket import Rocket
 from objects.ships.dirge import Dirge
@@ -134,19 +137,30 @@ class World:
 
     def do_action(self, ship, action):
         kind = action.get('type')
-        if kind == 'fire_missile':
-            target = self.find_object_by_id(action.get('target'))
-            if target is not None and target is not ship and ship.can_fire_missile() > 0:
-                self.fire_missile(ship, target)
-                if not ship.missile_cooling_down:
-                    ship.missile_cooling_down = True
-                    ship.total_missiles -= 1
 
-        elif kind == 'fire_rocket':
-            if not ship.rockets_cooling_down and ship.can_fire_rocket():
-                self.fire_rocket(ship)
-                ship.rockets_cooling_down = True
-                ship.total_rockets -= 1
+        if kind == 'fire_weapon':
+            e_wep = ship.equipped_weapon
+            w_type = type(e_wep)
+            if e_wep.can_fire():
+                if w_type == RocketLauncher:
+                    self.fire_rocket(ship)
+                    e_wep.fire()
+                if w_type == MissileLauncher:
+                    target = self.find_object_by_id(action.get('target'))
+                    if target is not None and target is not ship:
+                        self.fire_missile(ship, target)
+                        e_wep.fire()
+                if w_type == BulletLauncher:
+                    self.fire_bullet(ship)
+                    e_wep.fire()
+
+
+
+        elif kind == 'select_weapon':
+            index = action.get('index')
+            if isinstance(index, int) and 0 <= index < len(ship.available_weapons):
+                ship.weapon_index = index
+                ship.equipped_weapon = ship.available_weapons[index]
 
         elif kind == 'decoy':
             if ship.can_deploy_decoy():
@@ -727,7 +741,7 @@ class World:
                     break
 
         # DEBUG ONLY
-        ship_type = 'lurker'
+        # ship_type = 'lurker'
 
         if ship_type == 'prowler':
             ship = Prowler(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
@@ -747,7 +761,7 @@ class World:
             ship = Ship(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
 
         if is_ai:
-            ship = Dirge(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
+            ship = Ledger(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
             ai = AI(ship, self.width, self.height)
             self.ai_list.append(ai)
 
@@ -775,11 +789,18 @@ class World:
         else:
             heading = (-ship.laser_heading - 90) % 360
 
-        if ship.ship_class == 'lurker':
-            rocket = Bullet(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
-        else:
-            rocket = Rocket(ship.rect.center[0], ship.rect.center[1], 0, 0, heading, player_id=ship.player_id)
+        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], 0, 0, heading, player_id=ship.player_id)
+        rocket.net_id = self.new_id()
+        self.rockets.add_to_grid(rocket)
+        return rocket
 
+    def fire_bullet(self, ship):
+        if ship.laser_heading is None:
+            heading = ship.heading
+        else:
+            heading = (-ship.laser_heading - 90) % 360
+
+        rocket = Bullet(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
         rocket.net_id = self.new_id()
         self.rockets.add_to_grid(rocket)
         return rocket
@@ -893,8 +914,9 @@ def _can_mine(ship, mineable_object):
 def _has_room_for(ship, resource):
     if resource == 'fuel':
         return ship.fuel < ship.max_fuel
-    if resource == 'missile':
-        return ship.total_missiles < ship.max_missiles
+    if resource == 'missile' or resource == 'rocket':
+        launcher = _launcher_for_yield(ship, resource)
+        return launcher is not None and launcher.ammo < launcher.max_ammo
     if resource == 'hull':
         return ship.health < ship.max_health
     if resource == 'decoy':
@@ -906,7 +928,8 @@ def _has_room_for(ship, resource):
 
 def _refill_entirely(ship):
     ship.fuel = ship.max_fuel
-    ship.total_missiles = ship.max_missiles
+    for weapon in ship.available_weapons:
+        weapon.ammo = weapon.max_ammo
     ship.total_decoys = ship.max_decoys
     ship.health = ship.max_health
     ship.total_chaff = ship.max_chaff
@@ -916,13 +939,32 @@ def _give_yield(ship, resource):
     if resource == 'fuel':
         ship.fuel = min(ship.max_fuel, ship.fuel + MINING_FUEL_YIELD)
     if resource == 'missile':
-        ship.total_missiles = min(ship.max_missiles, ship.total_missiles + MINING_MISSILE_YIELD)
+        _give_ammo(ship, 'missile', MINING_MISSILE_YIELD)
+    if resource == 'rocket':
+        _give_ammo(ship, 'rocket', MINING_YIELD_ROCKET)
     if resource == 'decoy':
         ship.total_decoys = min(ship.max_decoys, ship.total_decoys + MINING_DECOY_YIELD)
     if resource == 'hull':
         ship.health = ship.max_health
     if resource == 'chaff':
         ship.total_chaff = min(ship.max_chaff, ship.total_chaff + MINING_CHAFF_YIELD)
+
+
+def _give_ammo(ship, kind, amount):
+    launcher = _launcher_for_yield(ship, kind)
+    if launcher is not None:
+        launcher.ammo = min(launcher.max_ammo, launcher.ammo + amount)
+
+
+# A rocket yield refills rockets, and bullets are rounds of the same kind, so a ship
+# with no rocket launcher (the Lurker) takes it into its bullet launcher.
+def _launcher_for_yield(ship, resource):
+    if resource == 'rocket':
+        rockets = ship.launcher_of_kind('rocket')
+        if rockets is not None:
+            return rockets
+        return ship.launcher_of_kind('bullet')
+    return ship.launcher_of_kind(resource)
 
 
 def _drop_mining(ship):
