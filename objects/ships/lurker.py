@@ -19,6 +19,8 @@ class Lurker(Ship):
     max_rockets = 1000
     ship_rotate_rate = SHIP_ROTATE_RATE * 2
 
+    close_range_scan_range = CLOSE_RANGE_SCAN_RANGE * 4
+
     has_radar = True
     has_dfs = True
     has_range_bands = False

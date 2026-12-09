@@ -35,7 +35,7 @@ SHIP_FIELDS = (
     ('mining_on', BOOL), ('mining_target', INT), ('mining_progress', 2),
     ('drop_lock', BOOL), ('visibility', INT), ('cloaking_value', 1), ('shrink', INT),
     ('in_interference_zone', BOOL), ('callsign', STR), ('sprinting', BOOL),
-    ('oob', BOOL), ('time_oob', 1), ('ship_class', STR), ('laser_heading', INT)
+    ('oob', BOOL), ('time_oob', 1), ('ship_class', STR), ('laser_heading', INT), ('close_range_scan_range', INT)
 )
 
 # Client-side ship class for each class name the server sends

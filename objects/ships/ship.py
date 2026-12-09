@@ -26,6 +26,8 @@ class Ship(DirectionSteered):
     max_rockets = TOTAL_ROCKETS
     ship_rotate_rate = SHIP_ROTATE_RATE
 
+    close_range_scan_range = CLOSE_RANGE_SCAN_RANGE
+
     has_radar = True
     has_dfs = True
     has_range_bands = True

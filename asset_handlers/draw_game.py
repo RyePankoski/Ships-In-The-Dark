@@ -276,7 +276,7 @@ class DrawGame:
             screen_x, screen_y = world_to_view(rocket.pos_x, rocket.pos_y, camera_x, camera_y)
 
             if rocket.kind == 'bullet':
-                pygame.draw.circle(self.screen, theme.YELLOW, (screen_x, screen_y), 4)
+                pygame.draw.circle(self.screen, theme.YELLOW, (screen_x, screen_y), 6)
                 continue
 
             if rocket.fuel > 0:

@@ -55,6 +55,7 @@ class MainScene:
         self.material_assessor = MaterialAssessor(self.shared_references, self.laser_assessor)
         self.mining_laser = MiningLaser(self.shared_references)
         self.close_range_scan = CloseRangeScan(self.shared_references)
+        self.close_range_scan.scan_range = self.player_ship.close_range_scan_range
         self.radar_system.prox_scan = self.close_range_scan
         self.blink = BlinkDrive(self.shared_references)
         self.jammer = Jammer(self.shared_references)
@@ -631,6 +632,9 @@ class MainScene:
     def draw_world(self, camera_x, camera_y):
         """Everything in space, seen from the camera (no cockpit overlays)."""
         world = self.world
+
+        self.draw_game.draw_laser(world.lasers, (camera_x, camera_y))
+
         if self.ftl_traveling:
             self.draw_game.draw_ftl_jump_tunnel(self.ftl_traveling)
         else:
@@ -645,8 +649,6 @@ class MainScene:
             self.draw_game.draw_missiles(world.missiles, camera_x, camera_y)
             self.draw_game.draw_rockets(world.rockets, camera_x, camera_y)
             self.draw_game.draw_explosions(self.explosions, camera_x, camera_y)
-
-        self.draw_game.draw_laser(world.lasers, (camera_x, camera_y))
 
     def draw_oob(self):
         if self.player_ship.oob:

@@ -113,6 +113,9 @@ class LaserAssessor(Instrument):
 
                 out_min = 25
 
+                if contact.kind == 'bullet':
+                    continue
+
                 if isinstance(contact, Ship):
                     if contact.ship_class == 'lacuna':
                         out_min = 65
@@ -123,6 +126,8 @@ class LaserAssessor(Instrument):
                     if contact.ship_class == 'ledger':
                         out_min = 25
                     if contact.ship_class == 'hex':
+                        out_min = 30
+                    if contact.ship_class == "lurker":
                         out_min = 30
 
                     distance = squared_distance(self.ship.center, contact.center)

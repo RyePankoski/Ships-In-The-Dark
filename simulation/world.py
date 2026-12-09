@@ -727,7 +727,7 @@ class World:
                     break
 
         # DEBUG ONLY
-        # ship_type = 'lurker'
+        ship_type = 'lurker'
 
         if ship_type == 'prowler':
             ship = Prowler(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
