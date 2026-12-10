@@ -202,19 +202,16 @@ class MainScene:
             self._toggle_jammer()
         if key_pressed(events, self.binds.toggle_sprint):
             self._toggle_sprint()
+        if key_pressed(events, self.binds.switch_weapon):
+            length = len(self.player_ship.available_weapons)
+            index = (self.player_ship.weapon_index + 1) % length
+            self.player_ship.weapon_index = index
+            self.player_ship.equipped_weapon = self.player_ship.available_weapons[index]
+            self._outbox.append({'type': 'select_weapon', 'index': index})
 
         if keys[self.binds.fire_weapon]:
             self._fire_weapon()
             self.handle_weapon_sfx(self.player_ship.equipped_weapon)
-
-        for event in events:
-            if event.type == pygame.MOUSEWHEEL:
-                length = len(self.player_ship.available_weapons)
-                index = (self.player_ship.weapon_index + event.y) % length
-                self.player_ship.weapon_index = index
-                self.player_ship.equipped_weapon = self.player_ship.available_weapons[index]
-                # The server switches its copy too, so what it fires is what we show
-                self._outbox.append({'type': 'select_weapon', 'index': index})
 
         if keys[self.binds.brake]:
             self.player_ship.braking = True
@@ -292,7 +289,7 @@ class MainScene:
     def make_command(self):
         ship = self.player_ship
         command = empty_command()
-        command['move'] = held_movement()
+        command['move'] = held_movement(self.binds.brake)
         command['laser_target'] = self.laser_assessor.hit_id
         command['laser_heading'] = self.laser_assessor.direction  # noqa
         command['actions'] = self._drain_outbox()
@@ -619,6 +616,7 @@ class MainScene:
                                                             if not self.instrument_hidden(i)
                                                             for b in i.console_buttons()])
         self.draw_ui.draw_weapon_panel(self.player_ship)
+        self.draw_ui.draw_hull_panel(self.player_ship)
         self.draw_ui.draw_missile_lock_warning(self.player_ship.locked_on_by_missile)
         self.draw_ui.draw_team_compass(self.player_ship, world.ships, world.callsigns)
 
@@ -787,6 +785,8 @@ class MainScene:
             self._outbox.append({'type': 'fire_weapon', 'owner': self.player_ship.player_id, 'target': target_id})
 
     def handle_weapon_sfx(self, weapon):
+        if self.player_ship.equipped_weapon.cooling_down:
+            return
         if type(weapon) == MissileLauncher and self.laser_assessor.missile_target:
             self.audio_manager.play_sfx('fire_missile')
             self.audio_manager.play_sfx('missile_en_route')

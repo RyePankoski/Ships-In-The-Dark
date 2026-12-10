@@ -11,7 +11,7 @@ class Keybinds:
         'cloak_down', 'cloak_up', 'silent', 'decoy', 'fire_weapon', 'open_map',
         'toggle_dampening', 'toggle_vectors', 'toggle_laser', 'lock_laser', 'radar_sweep',
         'blink', 'toggle_crs', 'toggle_bands', 'toggle_dfs', 'toggle_jammer', 'chaff',
-        'brake', 'material_assessor', 'mining_laser', 'toggle_crt', 'toggle_sprint'
+        'switch_weapon', 'material_assessor', 'mining_laser', 'toggle_crt', 'toggle_sprint'
     )
 
     # Default key for each rebindable action. Every key here must be different.
@@ -33,11 +33,13 @@ class Keybinds:
         ('toggle_dfs', pygame.K_4),
         ('toggle_jammer', pygame.K_LALT),
         ('chaff', pygame.K_LCTRL),
-        ('brake', pygame.K_TAB),
+        ('switch_weapon', pygame.K_TAB),
         ('material_assessor', pygame.K_2),
         ('mining_laser', pygame.K_1),
         ('toggle_crt', pygame.K_BACKQUOTE),
         ('toggle_sprint', pygame.K_5),
+        ('brake', pygame.K_x),
+
     ]
 
     SHORT_LABELS = {

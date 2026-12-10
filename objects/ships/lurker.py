@@ -11,13 +11,13 @@ class Lurker(Ship):
     max_chaff = int(TOTAL_CHAFF * 1.5)
     max_speed = SHIP_MAX_SPEED * 1.5
     thrust = max_speed / 3
-    radar_cross_section = RADAR_CROSS_SECTION / 3.5
+    radar_cross_section = RADAR_CROSS_SECTION * 1.3
 
     throttled_speed = THROTTLED_SPEED
     fuel_regen = FUEL_REGEN_RATE
     ship_rotate_rate = SHIP_ROTATE_RATE * 1.5
 
-    close_range_scan_range = CLOSE_RANGE_SCAN_RANGE * 5
+    close_range_scan_range = CLOSE_RANGE_SCAN_RANGE * 3.5
     has_radar = True
     has_dfs = True
     has_range_bands = False
@@ -31,5 +31,5 @@ class Lurker(Ship):
     has_missiles = True
 
     launchers = (
-        (BulletLauncher, 1000, 0.05),
+        (BulletLauncher, 600, 0.05),
     )

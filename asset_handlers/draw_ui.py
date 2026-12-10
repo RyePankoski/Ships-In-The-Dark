@@ -1292,6 +1292,33 @@ class DrawUI:
         ammo_text = ui_font(56).render(f"{weapon.ammo:03d}", True, state_color)
         self.screen.blit(ammo_text, ammo_text.get_rect(topright=(rect.right - pad, rect.top + px(48))))
 
+    # The hull panel, directly beneath the weapon panel: same size and layout, hull points on the right.
+    def draw_hull_panel(self, ship):
+        _, space = self._left_column_halves()
+        weapon_rect = pygame.Rect(space.left, space.top, space.width, space.height // 4)
+        rect = pygame.Rect(weapon_rect.left, weapon_rect.bottom + px(12), weapon_rect.width, weapon_rect.height)
+        self._frame(rect, theme.AMBER_DIM, tick=8)
+        self._box_title(rect, "HULL", steady=True)
+
+        pad = px(22)
+        health = max(0, int(ship.health))
+        if health < 20:
+            state, state_color = "CRITICAL", theme.RED
+        elif health < 40:
+            state, state_color = "DAMAGED", theme.AMBER_BRIGHT
+        else:
+            state, state_color = "NOMINAL", theme.GREEN
+
+        name = ui_font(28).render("HULL", True, theme.AMBER_BRIGHT)
+        self.screen.blit(name, (rect.left + pad, rect.top + px(34)))
+        status = ui_font(18).render(state, True, state_color)
+        self.screen.blit(status, (rect.left + pad, rect.top + px(34) + name.get_height() + px(4)))
+
+        label = ui_font(16).render("POINTS", True, theme.AMBER_DIM)
+        self.screen.blit(label, label.get_rect(topright=(rect.right - pad, rect.top + px(30))))
+        value = ui_font(56).render(f"{health:03d}/{int(ship.max_health):03d}", True, state_color)
+        self.screen.blit(value, value.get_rect(topright=(rect.right - pad, rect.top + px(48))))
+
     # A framed bank of buttons in a grid. specs: (label, action, kwargs) per button.
     def _bank(self, rect, title, specs, cols):
         rect = pygame.Rect(rect)
@@ -1612,8 +1639,6 @@ class DrawUI:
                     launcher_lines.append((f"{ammo}  RCHG {weapon.timer:.1f}S", CAUTION))
                 else:
                     launcher_lines.append((f"{ammo}  READY", LIVE))
-        health = int(ship.health)
-        hull_col = THREAT if health < 20 else (CAUTION if health < 40 else LIVE)
         if ship.painted or ship.locked_on_by_missile:
             threat = ("THREAT  LOCK ON YOU" if ship.locked_on_by_missile else "THREAT  RADAR PAINTED", THREAT)
         elif missile_target is not None:
@@ -1622,7 +1647,7 @@ class DrawUI:
             threat = ("THREAT  NONE", LABEL)
         dcy_chf = (f"DCY {ship.total_decoys:02d}/{ship.max_decoys:02d}  CHF {ship.total_chaff:02d}/{ship.max_chaff:02d}",
                    on(ship.total_decoys > 0 or ship.total_chaff > 0))
-        tactical = [("TACTICAL", LABEL), threat, *launcher_lines, dcy_chf, (f"HULL  {health:03d}/{int(ship.max_health):03d}", hull_col)]
+        tactical = [("TACTICAL", LABEL), threat, *launcher_lines, dcy_chf]
 
         columns = [subsystems, tactical]
         rendered = [[font.render(t, True, c) for t, c in col] for col in columns]

@@ -1,3 +1,4 @@
+from objects.deployables.weapons.launchers.bullet_launcher import BulletLauncher
 from objects.deployables.weapons.launchers.missile_launcher import MissileLauncher
 from objects.deployables.weapons.launchers.rocket_launcher import RocketLauncher
 from objects.ships.ship import Ship
@@ -21,11 +22,11 @@ class Sparrow(Ship):
     throttled_speed = max_speed / 3
     ship_rotate_rate = SHIP_ROTATE_RATE * 2.5
 
-    has_dfs =  False
+    has_dfs = False
     has_blink = False
     has_cloaking = False
 
     launchers = (
         (MissileLauncher, int(TOTAL_MISSILES - 7), MISSILE_COOLDOWN - 3),
-        (RocketLauncher, int(TOTAL_ROCKETS - 6), 0.5),
+        (BulletLauncher, 200, 0.04)
     )

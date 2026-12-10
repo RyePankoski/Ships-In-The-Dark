@@ -800,7 +800,11 @@ class World:
         else:
             heading = (-ship.laser_heading - 90) % 360
 
-        rocket = Bullet(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
+        half_angle = 3.5
+        nudge = self.rng.uniform(-half_angle, half_angle)
+
+        rocket = Bullet(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading + nudge, player_id=ship.player_id)
+
         rocket.net_id = self.new_id()
         self.rockets.add_to_grid(rocket)
         return rocket
