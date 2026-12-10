@@ -129,7 +129,7 @@ class DrawGame:
         self.missile_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile.png"))
         self.missile_no_fuel_sprite = load_sprite(os.path.join(asset_path, "pngs/base_missile/missile_no_fuel.png"))
 
-        self.rocket = load_sprite(os.path.join(asset_path, "pngs/base_rocket/rocket.png"))
+        self.rocket_sprite = load_sprite(os.path.join(asset_path, "pngs/base_rocket/rocket.png"))
         self.rocket_no_fuel = load_sprite(os.path.join(asset_path, "pngs/base_rocket/rocket_no_fuel.png"))
 
         self.drone_sprite = load_sprite(os.path.join(asset_path, "pngs/world/drone.png"))
@@ -137,6 +137,7 @@ class DrawGame:
         self.decoy_sprite = load_sprite(os.path.join(asset_path, "pngs/world/decoy.png"))
         self.pirate_sprite = load_sprite(os.path.join(asset_path, "pngs/world/pirate.png"))
         self.pirate_ambushing_sprite = load_sprite(os.path.join(asset_path, "pngs/world/pirate_ambushing.png"))
+        self.bullet_sprite = load_sprite(os.path.join(asset_path, "pngs/bullet.png"))
 
         # One ready-to-blit image per derelict, in the same order as world.derelicts. Derelicts never move or turn.
         self.derelict_images = [derelict.image.convert_alpha() for derelict in derelicts]
@@ -150,6 +151,20 @@ class DrawGame:
         for star in self.stars:
             key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
             self.star_buckets.setdefault(key, []).append(star)
+
+    def draw_fog(self, fog_level):
+        level = max(0, min(100, fog_level))
+        alpha = round(level / 100 * 255)
+        fog_surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        fog_surface.fill((180, 190, 200, alpha))
+        self.screen.blit(fog_surface, (0, 0))
+        if level > 5:
+            warning_surf = fonts.font(32).render("[DANGER! DUST CLOUD DETECTED]", True, theme.RED)
+            window_top = px(ui.THIN_HEIGHT)
+            warning_rect = warning_surf.get_rect(center=(self.screen.get_width() // 2, window_top + px(30)))
+            background_rect = warning_rect.inflate(px(24), px(12))
+            pygame.draw.rect(self.screen, (0, 0, 0), background_rect)
+            self.screen.blit(warning_surf, warning_rect)
 
     def class_sprites(self, ship):
         """The sprite set for a ship's class, falling back to the ledger's."""
@@ -272,15 +287,13 @@ class DrawGame:
         if not show:
             return
         for rocket in rockets:
-
             screen_x, screen_y = world_to_view(rocket.pos_x, rocket.pos_y, camera_x, camera_y)
-
             if rocket.kind == 'bullet':
-                pygame.draw.circle(self.screen, theme.YELLOW, (screen_x, screen_y), 6)
-                continue
-
-            if rocket.fuel > 0:
-                rotated_sprite = pygame.transform.rotate(self.rocket, rocket.heading)
+                rotated_sprite = pygame.transform.rotate(self.bullet_sprite, rocket.heading)
+                rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
+                self.screen.blit(rotated_sprite, rotated_rect)
+            elif rocket.fuel > 0:
+                rotated_sprite = pygame.transform.rotate(self.rocket_sprite, rocket.heading)
                 rotated_rect = rotated_sprite.get_rect(center=(screen_x, screen_y))
                 self.screen.blit(rotated_sprite, rotated_rect)
             else:

@@ -20,6 +20,7 @@ from objects.world_objects.asteroid import Asteroid
 from objects.deployables.chaff import Chaff
 from objects.deployables.decoy import Decoy
 from objects.world_objects.drone import Drone
+from objects.world_objects.fog import Fog
 from objects.world_objects.interference_zone import InterferenceZone
 from objects.world_objects.mining_vessel import MiningVessel
 from objects.deployables.weapons.missiles.missile import Missile
@@ -30,7 +31,7 @@ from simulation.flight_record import FlightRecord
 from simulation.grid import Grid
 from simulation.settings import WorldSettings
 from ai.ai import AI
-from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance, is_empty_space_derelict
+from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance, is_empty_space_derelict, map_to_range_linear, map_to_range_exp
 from config.constants import *
 from utility.timer import Timer
 
@@ -64,6 +65,7 @@ class World:
         self.lasers = []
         self.chaff_list = []
         self.interference_zones = []
+        self.fogs = []
 
         self.decoys = Grid()
         self.asteroids = Grid()
@@ -116,6 +118,7 @@ class World:
         self._update_jammed(commands)
 
         self._step_ships(dt)
+        self._step_fog(dt)
         self._step_missiles(dt)
         self._step_rockets(dt)
         self._update_missile_threats()
@@ -349,8 +352,14 @@ class World:
             ship.run_ship(dt)
             self._die_on_asteroids(ship, announce=True)
             self.handle_interference(ship)
+            self.handle_fog(ship)
             self.handle_derelict(ship)
             self.handle_oob(ship, dt)
+
+    def _step_fog(self, dt):
+        for fog in self.fogs:
+            fog.run(dt, self.width, self.height)
+            print(f"{int(fog.pos_x)}, {int(fog.pos_y)}")
 
     def _step_missiles(self, dt):
         for missile in list(self.missiles):
@@ -517,6 +526,12 @@ class World:
             else:
                 ship.in_interference_zone = False
 
+    def handle_fog(self, ship):
+        for fog in self.fogs:
+            d = squared_distance((fog.pos_x, fog.pos_y), ship.rect.center)
+            fog_level = map_to_range_linear(d, 0, 2800 ** 2, 100, 0)
+            ship.fog_level = fog_level
+
     def handle_oob(self, ship, dt):
         if not (ship.rect.center[0] < 0
                 or ship.rect.center[1] < 0
@@ -668,6 +683,9 @@ class World:
         for _ in range(self.settings.derelicts):
             self.setup_derelict(rng)
 
+        for _ in range(3):
+            self._add_fog(rng)
+
         if not self.with_npcs:
             return
 
@@ -731,6 +749,16 @@ class World:
         self.dead_asteroid_ids.add(rock.net_id)
         self.dead_asteroid_log.append(rock.net_id)
 
+    def _add_fog(self, rng):
+        x = rng.randint(200, self.width - 200)
+        y = rng.randint(200, self.height - 200)
+        dx = rng.uniform(-1, 1)
+        dy = rng.uniform(-1, 1)
+        speed = rng.randint(10, 20)
+
+        fog = Fog(x, y, dx, dy, speed)
+        self.fogs.append(fog)
+
     def spawn_ship(self, player_id, is_ai=False, x=None, y=None, callsign=None, ship_type='ship'):
         attempts = 50
 
@@ -741,7 +769,7 @@ class World:
                     break
 
         # DEBUG ONLY
-        ship_type = 'sparrow'
+        # ship_type = 'sparrow'
 
         if ship_type == 'prowler':
             ship = Prowler(x, y, player_id=player_id, is_ai=is_ai, callsign=callsign)
@@ -789,7 +817,7 @@ class World:
         else:
             heading = (-ship.laser_heading - 90) % 360
 
-        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], 0, 0, heading, player_id=ship.player_id)
+        rocket = Rocket(ship.rect.center[0], ship.rect.center[1], ship.vel_x, ship.vel_y, heading, player_id=ship.player_id)
         rocket.net_id = self.new_id()
         self.rockets.add_to_grid(rocket)
         return rocket
@@ -819,7 +847,7 @@ def empty_command() -> Command:
                   (inputs locked during FTL).
     actions:      one-off requests, e.g. {'type': 'fire', 'target': 1004}.
     laser_target: net_id of whatever this player's laser is touching, or None.
-    power:        the ship's power switches (POWER_FLAGS), or None to leave them alone.
+    power:        the ship's power switches (POWER_FLAGS), or None to leave_ them alone.
     jammer:       {'on': bool, 'angle': degrees} for this player's jammer, or None.
     """
     return {'move': None, 'actions': [], 'laser_target': None, 'laser_heading': None, 'power': None, 'jammer': None}

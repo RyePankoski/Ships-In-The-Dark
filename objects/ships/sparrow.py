@@ -28,5 +28,5 @@ class Sparrow(Ship):
 
     launchers = (
         (MissileLauncher, int(TOTAL_MISSILES - 6), MISSILE_COOLDOWN - 3),
-        (BulletLauncher, 150, 0.04)
+        (BulletLauncher, 150, 0.02)
     )

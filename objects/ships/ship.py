@@ -44,7 +44,7 @@ class Ship(DirectionSteered):
 
     def __init__(self, x=None, y=None, player_id=None, is_ai=False, callsign=None):
         self.available_weapons = [launcher_class(ammo, cooldown, launcher_class.kind)
-                                 for launcher_class, ammo, cooldown in self.launchers]
+                                  for launcher_class, ammo, cooldown in self.launchers]
         self.weapon_index = 0
         self.equipped_weapon = self.available_weapons[0] if self.available_weapons else None
         self.speed_cap = self.max_speed
@@ -135,6 +135,7 @@ class Ship(DirectionSteered):
         self.catastrophic_warning = False  # that missile is close enough to be dangerous
         self.jammed = False
         self.took_damage = False
+        self.fog_level = 0
 
         self.in_interference_zone = False
 

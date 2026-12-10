@@ -78,7 +78,6 @@ class AI:
         if not self.dfs_scan_lifetime.is_running():
             self.dfs_scan_lifetime.start(15)
         if self.dfs_scan_lifetime.update(dt):
-            print("picking new point")
             self.dfs_scan_result = cardinal_direction(self.ship.rect.center, self.player_ship.rect.center)
             self._get_cardinal_point(asteroids)
 

@@ -37,8 +37,13 @@ class LaserAssessor(Instrument):
         self.target_distance = 0
         self.dwell_time = LASER_DWELL_TIME
 
+        self.show = True
+
     # --- Instrument ---------------------------------------------------------
     def update(self, dt, held_button):
+        if not self.show:
+            return
+
         self.contacts.clear_painted(exclude=self.ship)
 
         self.drop_lock()
@@ -232,4 +237,5 @@ class LaserAssessor(Instrument):
         ui.draw_laser_targeting_info(self.target_type, self, self.on, jammed=self.ship.jammed)
 
     def draw_overlay(self, ui, camera_x, camera_y):
-        ui.draw_laser(self, self.endpoint, camera_x, camera_y, self.on)
+
+        ui.draw_laser(self, self.endpoint, camera_x, camera_y, self.on, self.show)

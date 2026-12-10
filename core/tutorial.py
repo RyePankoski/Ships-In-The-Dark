@@ -67,7 +67,6 @@ class Tutorial:
                 self.index += 1
                 self.audio.play_sfx('tutorial_proceed')
                 self.satisfied_inputs = {}
-                print(self.index)
 
     def timed_messages(self, dt):
         if self.text_timer.is_running() is False:

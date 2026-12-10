@@ -213,6 +213,11 @@ class MainScene:
             self._fire_weapon()
             self.handle_weapon_sfx(self.player_ship.equipped_weapon)
 
+            if self.player_ship.equipped_weapon.kind == 'bullet':
+                self.laser_assessor.show = False
+        else:
+            self.laser_assessor.show = True
+
         if keys[self.binds.brake]:
             self.player_ship.braking = True
         else:
@@ -524,7 +529,6 @@ class MainScene:
         self.draw_ui.buttons.end_frame()
 
     def draw(self):
-
         if self.view == 'play':
             self.draw_scene()
         elif self.view == 'spectate':
@@ -641,6 +645,7 @@ class MainScene:
         self.draw_ui.draw_pause_console(self.pause)
 
         self.draw_ui.buttons.end_frame()
+
         self.draw_oob()
 
     def draw_world(self, camera_x, camera_y):
@@ -661,6 +666,9 @@ class MainScene:
             self.draw_game.draw_missiles(world.missiles, camera_x, camera_y)
             self.draw_game.draw_rockets(world.rockets, camera_x, camera_y)
             self.draw_game.draw_explosions(self.explosions, camera_x, camera_y)
+            self.draw_game.draw_fog(self.player_ship.fog_level)
+
+
 
     def draw_oob(self):
         if self.player_ship.oob:
