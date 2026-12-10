@@ -21,6 +21,6 @@ class Hex(Ship):
     ship_rotate_rate = int(SHIP_ROTATE_RATE * 1.5)
 
     launchers = (
-        (MissileLauncher, int(TOTAL_MISSILES / 2), int(MISSILE_COOLDOWN - 2)),
+        (MissileLauncher, int(TOTAL_MISSILES -4 ), int(MISSILE_COOLDOWN - 2)),
         (RocketLauncher, int(TOTAL_ROCKETS / 2), 0.3),
     )

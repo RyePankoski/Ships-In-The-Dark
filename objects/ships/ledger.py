@@ -15,5 +15,5 @@ class Ledger(Ship):
 
     launchers = (
         (MissileLauncher, 10, 2),
-        (RocketLauncher, 10, 1),
+        (RocketLauncher, 10, 0.5),
     )

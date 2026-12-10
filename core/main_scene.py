@@ -787,6 +787,9 @@ class MainScene:
     def handle_weapon_sfx(self, weapon):
         if self.player_ship.equipped_weapon.cooling_down:
             return
+        if self.player_ship.equipped_weapon.ammo <= 0:
+            return
+
         if type(weapon) == MissileLauncher and self.laser_assessor.missile_target:
             self.audio_manager.play_sfx('fire_missile')
             self.audio_manager.play_sfx('missile_en_route')

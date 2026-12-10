@@ -27,6 +27,6 @@ class Sparrow(Ship):
     has_cloaking = False
 
     launchers = (
-        (MissileLauncher, int(TOTAL_MISSILES - 7), MISSILE_COOLDOWN - 3),
-        (BulletLauncher, 200, 0.04)
+        (MissileLauncher, int(TOTAL_MISSILES - 6), MISSILE_COOLDOWN - 3),
+        (BulletLauncher, 150, 0.04)
     )
