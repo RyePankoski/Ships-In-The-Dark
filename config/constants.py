@@ -13,7 +13,7 @@ SPECTATE_MIN_ZOOM = 0.5  # the free camera can zoom out to half the flight windo
 # Ship handling
 # ---------------------------------------------------------------------------
 SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at its top-left, and collisions use its centre
-SHIP_MAX_SPEED = 200
+SHIP_MAX_SPEED = 200 / 1.7
 SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
 THROTTLED_SPEED = SHIP_MAX_SPEED / 2
 RETRO_THRUST_FRACTION = 0.5
@@ -41,7 +41,7 @@ FUEL_REGEN_RATE = 2
 # After-action replay
 # ---------------------------------------------------------------------------
 # How often each ship records its position for the after-action replay
-POSITION_RECORD_SECONDS = 2
+POSITION_RECORD_SECONDS = 1.2
 # A ship that moves farther than this between two frames has blinked. Same size as SNAP_DISTANCE,
 # the gap the netcode treats as a teleport; SHIP_MAX_SPEED moves far less than this in a frame.
 BLINK_JUMP_DISTANCE = 400
@@ -80,7 +80,7 @@ HIGH_USE = 8  # total draw at or above this shows the "WARNING, HIGH DRAW!" read
 # Be careful with these values, can cause major lag.
 RADAR_PULSE_RANGE = 4000
 RADAR_PULSE_SPEED = 40
-CLOSE_RANGE_SCAN_RANGE = 800
+CLOSE_RANGE_SCAN_RANGE = 1000
 
 CORRIDOR_DEPTH = 8000  # deep field scan configuration
 CORRIDOR_WIDTH = 2000
@@ -147,7 +147,7 @@ SHAKE_CHANCE = 20
 # Enemy AI
 # ---------------------------------------------------------------------------
 LOOKAHEAD = 200  # how far the AI's feeler reaches for rocks
-AI_ROCK_DAMAGE = 5  # health an AI ship loses each step it touches a rock; it bounces off instead of dying
+AI_ROCK_DAMAGE = 0  # health an AI ship loses each step it touches a rock; it bounces off instead of dying
 AVOID_FRONT_ANGLE = 165  # half-width of the cone in front of the AI; a rock stays "in front" until it's nearly behind
 AI_SIDEWAYS_DRAG = 3.0  # per second bleed of the AI's sideways drift, stronger than the player's dampener
 AVOID_MARGIN = 40  # extra clearance a rock needs before the AI stops avoiding it, so it doesn't re-detect on the next frame

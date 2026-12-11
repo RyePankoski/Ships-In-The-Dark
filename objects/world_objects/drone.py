@@ -25,6 +25,7 @@ class Drone(WorldObject):
         self.painted = False
 
         self.alive = True
+        self.health = 20
 
     @property
     def moving(self):

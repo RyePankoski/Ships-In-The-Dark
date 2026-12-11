@@ -55,6 +55,7 @@ class Ship(DirectionSteered):
         self.ally = False
         self.player_id = player_id
         self.alive = True
+        self.killed_by = None
         self.wreckage_alive = True
         self.getting_token = False
         self.callsign = callsign
@@ -365,8 +366,6 @@ class Ship(DirectionSteered):
         if inputs['tab']:
             self.brake_ship(dt)
 
-        # Brakes: a hard, frame-rate independent bleed of velocity
-
     def brake_ship(self, dt):
         factor = math.exp(-RETRO_THRUST_FRACTION * dt)
         self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.speed_cap, self.speed))
@@ -377,7 +376,6 @@ class Ship(DirectionSteered):
         self.set_velocity(self.vel_x * factor, self.vel_y * factor, max(self.speed_cap, self.speed))
 
     def set_velocity(self, vx, vy, max_speed=SHIP_MAX_SPEED):
-        """Store a velocity vector as (dir, speed), clamped to max_speed."""
         s = math.hypot(vx, vy)
         if s > max_speed:
             vx *= max_speed / s

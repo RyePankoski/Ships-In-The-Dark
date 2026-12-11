@@ -16,6 +16,7 @@ class Decoy(DirectionSteered):
         self.owner = owner  # player_id of whoever launched it
 
         self.alive = True
+        self.health = 10
         self.painted = False
         self.radar_cross_section = 100
 

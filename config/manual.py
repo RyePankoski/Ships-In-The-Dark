@@ -29,10 +29,8 @@ DEEP_FIELD_SCANNER_MANUAL = ("The deep field scanner is an instrument used to de
                              "[PWR] button in it's panel, or hit 'k' on the keyboard. Once it is on it sweeps through the eight directions by itself. "
                              "The dial in its panel shows the direction it is currently pointing. ")
 TACTICAL_MAP_MANUAL = ("The tactical map is a map of the entire engagement space. It is useful for determining where to deploy drones and other instruments. To use the tactical map, hit 'm' "
-                      "on your keyboard. It will only add objects to the map if the proximity scanner is running. Note: bjects slowly decay and fade on the "
-                       "map. This is due to memory limitations that will be addressed in build 1.6.7.5b. Last, you can add markers to the map to help you remember details, like the location of "
-                       "specific special asteroids, or "
-                       "the general area of an enemy.")
+                      "on your keyboard. Asteroids are always shown on the map as dim green triangles. Other objects are only added to the map while the proximity scanner is running. "
+                       "Note: objects slowly decay and fade on the map. This is due to memory limitations that will be addressed in build 1.6.7.5b.")
 FUEL_MANUAL = ("Fuel is your ships power source. All instruments and actions use some amount of power. Using many instruments at the same time will cause considerable draw on the remaining fuel. Draw "
                "is simply the amount of power that you are using at that moment. If you run out of fuel, you will still be able to move and perform certain actions, but they will be considerably "
                "degraded. For example, you will not be able to move very fast, you will not be able to blink, and you will not be able to use more than one instrument at a time. To refuel, find a "

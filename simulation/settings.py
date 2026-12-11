@@ -14,7 +14,8 @@ OPTIONS = {
     'layout': ('scattered', 'clustered', 'belt'),  # scattered: spread evenly; clustered: in belts
     'drones': (0, 1, 2, 5, 10, 20, 40, 100),  # mining drones
     'pirates': (0, 1, 2, 3, 4, 5),
-    'derelicts': (0, 1, 2, 3, 4, 5),  # mining vessels that shoot at pilots
+    'derelicts': (0, 1, 2, 3, 4, 5),
+    'fog': (0, 1, 2, 3, 4, 5, 6),
 }
 
 LAYOUT_NAMES = {'scattered': 'SCATTERED', 'clustered': 'CLUSTERED', 'belt': 'BELT'}
@@ -22,12 +23,13 @@ LAYOUT_NAMES = {'scattered': 'SCATTERED', 'clustered': 'CLUSTERED', 'belt': 'BEL
 
 @dataclass(frozen=True)
 class WorldSettings:
-    size: int = OPTIONS['size'][5]
+    size: int = OPTIONS['size'][4]
     asteroids: int = OPTIONS['asteroids'][2]
     layout: str = OPTIONS['layout'][2]
     drones: int = OPTIONS['drones'][1]
     pirates: int = OPTIONS['pirates'][0]
     derelicts: int = OPTIONS['derelicts'][1]
+    fog: int = OPTIONS['fog'][1]
 
     def cycled(self, name):
         """The same settings with one of them moved to the next option (wrapping round)."""
@@ -51,4 +53,4 @@ class WorldSettings:
 
     def summary(self):
         return (f"WORLD {self.size} X {self.size}  //  {self.asteroids} ROCKS ({LAYOUT_NAMES[self.layout]})"
-                f"  //  {self.drones} DRONES  //  {self.pirates} PIRATES  //  {self.derelicts} DERELICTS")
+                f"  //  {self.drones} DRONES  //  {self.pirates} PIRATES  //  {self.derelicts}  DERELICTS  //  {self.fog}  DUST CLOUDS")

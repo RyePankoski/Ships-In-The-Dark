@@ -31,7 +31,6 @@ class ButtonLayer:
     def __init__(self):
         self._building = []   # registered while this frame draws
         self.active = []      # last finished frame: what clicks are tested against
-        self.last_click_pos = None  # screen position of the latest click that hit a button
 
     # --- Drawing side -----------------------------------------------------
     def begin_frame(self):
@@ -82,7 +81,6 @@ class ButtonLayer:
                 button = self._top_at(event.pos)
                 if button and button.enabled and not button.hold:
                     actions.append(button.action)
-                    self.last_click_pos = event.pos
         return actions
 
     def held_action(self):

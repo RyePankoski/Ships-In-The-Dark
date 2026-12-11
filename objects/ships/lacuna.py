@@ -14,7 +14,7 @@ class Lacuna(Ship):
     max_chaff = int(TOTAL_CHAFF / 2)
 
     max_speed = SHIP_MAX_SPEED / 1.5
-    thrust = max_speed / 3
+    thrust = max_speed / 2.2
 
     radar_cross_section = RADAR_CROSS_SECTION / 5
     throttled_speed = max_speed / 2

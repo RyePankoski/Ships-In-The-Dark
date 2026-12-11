@@ -14,7 +14,7 @@ from objects.ships.sparrow import Sparrow
 from simulation.settings import LAYOUT_NAMES
 from utility.text_input import blink_cursor, edit_text
 
-SHIP_TYPES = {'dirge': Dirge, 'prowler': Prowler, 'sparrow': Sparrow, 'hex': Hex, 'lacuna': Lacuna, 'ledger': Ledger, 'lurker' : Lurker}
+SHIP_TYPES = {'dirge': Dirge, 'prowler': Prowler, 'sparrow': Sparrow, 'hex': Hex, 'lacuna': Lacuna, 'ledger': Ledger, 'lurker': Lurker}
 
 
 def _stat_text(value):
@@ -265,7 +265,8 @@ class WorldSettingsScreen(Screen):
                         (f"ASTEROID LAYOUT   {LAYOUT_NAMES[s.layout]}", "F3", 'layout'),
                         (f"DRONES        {s.drones}", "F4", 'drones'),
                         (f"PIRATES       {s.pirates}", "F5", 'pirates'),
-                        (f"DERELICTS     {s.derelicts}", "F6", 'derelicts')
+                        (f"DERELICTS     {s.derelicts}", "F6", 'derelicts'),
+                        (f"DUST CLOUDS {s.fog}", "F7", 'fog')
                         ],
 
             back=("BACK", "ESC", 'back'),

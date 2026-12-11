@@ -32,6 +32,7 @@ class AudioManager:
 
     def stop_all(self):
         """Immediately cut all audio -- every SFX channel and ambience."""
+        pygame.mixer.stop()  # every channel: SFX, overlap pool and ambience
         pygame.mixer.music.stop()
         self.current_ambience = None
 

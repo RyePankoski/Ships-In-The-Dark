@@ -55,7 +55,11 @@ def _shifted(entries, start):
 
 class ReplayState:
     def __init__(self, world):
-        self.asteroids = list(world.asteroids)
+        # Asteroids destroyed during the match are no longer in world.asteroids, so add them back
+        # from the death log, in the order they died. Ids this world never held have no rock to draw.
+        dead = [world.dead_asteroid_rocks[net_id] for net_id in world.dead_asteroid_log
+                if net_id in world.dead_asteroid_rocks]
+        self.asteroids = list(world.asteroids) + dead
         self.derelicts = list(world.derelicts)
         self.width = world.width
         self.height = world.height

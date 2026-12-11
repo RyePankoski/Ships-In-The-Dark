@@ -1,3 +1,5 @@
+import math
+
 import pygame
 
 from asset_handlers.draw_game import DrawGame
@@ -87,6 +89,7 @@ class MainScene:
         self.ftl_traveling = None
 
         self.ship_destroyed_name = ""
+        self.ship_destroyed_cause = None
         self.view = 'play'
 
         self.is_host = config.is_host
@@ -122,6 +125,8 @@ class MainScene:
             return None
 
         if self.world.outcome != 'playing':
+            print("stopping audio")
+            self.audio_manager.stop_all()
             self.handle_outcome(dt, clicks, events)
             return None
 
@@ -168,8 +173,7 @@ class MainScene:
             self._set_to_silent()
         if key_pressed(events, self.binds.decoy) and self.player_ship.has_decoys:
             self._decoy()
-        if key_pressed(events, self.binds.debug_missile):
-            self._debug_enemy_fire()
+
         if key_pressed(events, self.binds.debug_enemy_cloak):
             self._debug_enemy_visibility()
         if key_pressed(events, self.binds.open_map):
@@ -208,6 +212,9 @@ class MainScene:
             self.player_ship.weapon_index = index
             self.player_ship.equipped_weapon = self.player_ship.available_weapons[index]
             self._outbox.append({'type': 'select_weapon', 'index': index})
+
+        if keys[self.binds.debug_missile]:
+            self._debug_enemy_fire(dt)
 
         if keys[self.binds.fire_weapon]:
             self._fire_weapon()
@@ -277,19 +284,6 @@ class MainScene:
             self._fuel_acknowledge()
         elif action == 'toggle_vectors':
             self._toggle_vectors()
-
-        # Map markers
-        elif action == 'marker_add':
-            self._handle_markers('marker_add')
-        elif action == 'marker_place':
-            self._handle_markers(action)
-        elif action == 'marker_cancel':
-            self._handle_markers(action)
-        elif action == 'marker_clear':
-            self._handle_markers(action)
-        elif action.startswith('marker_shape_'):
-            self.map.choose_shape(action[len('marker_shape_'):])
-            self.audio_manager.play_sfx('map_marker')
 
     def make_command(self):
         ship = self.player_ship
@@ -395,10 +389,11 @@ class MainScene:
                 self.missile_contact.start()
             elif kind == 'ship_destroyed':
                 self.audio_manager.play_sfx('enemy_ship_destroyed')
-                player_id = data[0]
+                player_id, cause = data
                 # Our own loss gets the debrief screen instead
                 if player_id != self.my_id:
                     self.ship_destroyed_name = self.world.callsigns.get(player_id, f"PILOT-{player_id}")
+                    self.ship_destroyed_cause = cause
                     self.ship_destroyed.start()
             elif kind == 'missile_exploded':
                 x, y, hit_type, on_player = data
@@ -544,7 +539,7 @@ class MainScene:
         self.draw_ui.draw_spectate_hud(self.world.callsigns.get(self.my_id), self.spectate_zoom,
                                        self.end_options(key_hints=False), contacts, self.world.width,
                                        self.spectate_x, self.spectate_y)
-        self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)
+        self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name, self.ship_destroyed_cause)
 
         self.draw_ui.buttons.end_frame()
 
@@ -627,7 +622,7 @@ class MainScene:
         self.draw_ui.draw_catastrophe_warning(self.player_ship.catastrophic_warning)
 
         self.draw_ui.draw_missile_contact(self.missile_contact.remaining, self.missile_contact.duration)
-        self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name)
+        self.draw_ui.draw_ship_destroyed(self.ship_destroyed.remaining, self.ship_destroyed.duration, self.ship_destroyed_name, self.ship_destroyed_cause)
 
         for instrument in self.instruments:
             if self.instrument_hidden(instrument):
@@ -638,7 +633,7 @@ class MainScene:
 
         self.draw_ui.draw_tactical_map(self.map.is_open, self.player_ship, self.world.ships,
                                        self.close_range_scan.get_contacts(),
-                                       markers=self.map.markers, marker_mode=self.map.marker_mode)
+                                       asteroids=self.world.asteroids)
         self.draw_ui.draw_corpo_miner_fire_warning(self.player_ship.mining_vessel_sees_you)
         self.draw_ui.draw_bullet_damage_glitch(self.player_ship.took_damage)
 
@@ -656,6 +651,7 @@ class MainScene:
             self.draw_game.draw_ftl_jump_tunnel(self.ftl_traveling)
         else:
             self.draw_game.draw_stars(camera_x, camera_y)
+            # self.draw_game.draw_lower_stars(camera_x, camera_y)
             self.draw_game.draw_asteroids(world.asteroids, camera_x, camera_y)
             self.draw_game.draw_ships(world.ships, camera_x, camera_y, self.player_ship, self.close_range_scan.on, spectating=self.spectating)
             self.draw_game.draw_derelicts(world.derelicts, camera_x, camera_y)
@@ -667,8 +663,6 @@ class MainScene:
             self.draw_game.draw_rockets(world.rockets, camera_x, camera_y)
             self.draw_game.draw_explosions(self.explosions, camera_x, camera_y)
             self.draw_game.draw_fog(self.player_ship.fog_level)
-
-
 
     def draw_oob(self):
         if self.player_ship.oob:
@@ -806,14 +800,31 @@ class MainScene:
 
     # DEBUG
 
-    def _debug_enemy_fire(self):
+    def _debug_enemy_fire(self, dt):
         # The debug "enemy fires at me" key only exists in single-player
+        # if self.local and self.enemy_ships:
+        #     enemy = self.enemy_ships[0]
+        #     missiles = enemy.launcher_of_kind('missile')
+        #     if missiles is not None:
+        #         self.world.fire_missile(enemy, self.player_ship)
+        #         missiles.ammo -= 1
+
         if self.local and self.enemy_ships:
+
             enemy = self.enemy_ships[0]
-            missiles = enemy.launcher_of_kind('missile')
-            if missiles is not None:
-                self.world.fire_missile(enemy, self.player_ship)
-                missiles.ammo -= 1
+            bullets = enemy.launcher_of_kind('bullet')
+            bullets.run(dt)
+            if bullets is not None:
+                dx = enemy.rect.center[0] - self.player_ship.rect.center[0]
+                dy = enemy.rect.center[1] - self.player_ship.rect.center[1]
+
+                heading = math.degrees(math.atan2(dx, dy))
+                heading = (heading + 360) % 360
+
+                if bullets.can_fire():
+                    self.world.fire_bullet(enemy, heading)
+                    bullets.fire()
+
 
     def _debug_enemy_visibility(self):
         if self.local and self.enemy_ships:
@@ -824,24 +835,8 @@ class MainScene:
 
     # UI
 
-    def _handle_markers(self, intent):
-        if intent == 'marker_add':
-            self.map.start_marker()
-            self.audio_manager.play_sfx('map_marker')
-        if intent == 'marker_clear':
-            self.map.clear_markers()
-            self.audio_manager.play_sfx('map_marker_delete')
-        if intent == 'marker_cancel':
-            self.map.cancel_marker()
-            self.audio_manager.play_sfx('cancel')
-        if intent == 'marker_place':
-            if self.map.place(self.draw_ui.marker_from_click(self.map.marker_mode)):
-                self.audio_manager.play_sfx('map_marker_place')
-
     def _escape(self):
-        if self.map.placing:
-            self.map.cancel_marker()
-        elif self.map.is_open:
+        if self.map.is_open:
             self.map.close()
         else:
             self.pause.open()

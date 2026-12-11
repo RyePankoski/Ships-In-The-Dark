@@ -92,7 +92,6 @@ class DrawUI:
         self._panel_cache_key = None
         self._panel_cache = None
         self._band_layer = None
-        self._map_view = None  # (center, scale, player_x, player_y) of the last tactical map
 
         if getattr(sys, "frozen", False):
             base_path = Path(sys._MEIPASS)  # noqa
@@ -1191,7 +1190,7 @@ class DrawUI:
         line_h = font.get_height() + px(3)
         columns = [
             [("NAV-COM", ERR_DIM), ("POS  X ------  Y ------", ERR), ("GRID --", ERR),
-             ("VEL  X ----  Y ----", ERR), (f"SPD  --- / {SHIP_MAX_SPEED:03d} U", ERR), ("HDG  --- DEG", ERR)],
+             ("VEL  X ----  Y ----", ERR), (f"SPD  --- / {SHIP_MAX_SPEED:03.0f} U", ERR), ("HDG  --- DEG", ERR)],
             [("SUBSYSTEMS", ERR_DIM), ("INERT DAMP  [--]", ERR), ("BRAKE       [--]", ERR), ("LINK DOWN", ERR)],
             [("TACTICAL", ERR_DIM), ("THREAT  NO DATA", ERR), ("MSL  --/--  NO FEED", ERR), ("HULL  000/100", ERR)],
         ]
@@ -1959,7 +1958,8 @@ class DrawUI:
 
     # Banner across the top of the flight window when another pilot's ship goes down.
     # Flickers in and out, like the missile contact banner.
-    def draw_ship_destroyed(self, time_left, duration, callsign, show=True):
+    # cause: what killed the ship ('Missile', 'rocket', 'bullet'), or None if unknown.
+    def draw_ship_destroyed(self, time_left, duration, callsign, cause=None, show=True):
         if not show or time_left <= 0:
             return
         world_left, world_right, world_top, world_bottom = self._get_world_bounds()
@@ -1969,7 +1969,10 @@ class DrawUI:
         if time_left < duration / 4 and int(time_left * 12) % 2:
             return
 
-        text = ui_legacy_font(k.FONT_SIZE_SCAN_HEADER).render(f"SHIP DESTRUCTION DETECTED: {callsign}", True, theme.RED)
+        message = f"SHIP DESTRUCTION DETECTED: {callsign}"
+        if cause is not None:
+            message += f"  //  KILLED BY {cause.upper()}"
+        text = ui_legacy_font(k.FONT_SIZE_SCAN_HEADER).render(message, True, theme.RED)
         pad_x, pad_y = px(18), px(8)
         box = pygame.Rect(0, 0, text.get_width() + pad_x * 2, text.get_height() + pad_y * 2)
         box.midtop = ((world_left + world_right) // 2, world_top + px(16))
@@ -2532,10 +2535,8 @@ class DrawUI:
 
     # The full-screen tactical map, centred on the ship.
     # confirmed_contacts: [(x, y, type, (vx, vy), confidence), ...].
-    # marker_mode: None, 'PICK' (choosing a shape) or a shape name (waiting for a click on the map).
-    def draw_tactical_map(self, active, player_ship, ships, confirmed_contacts, scan_active=False, scan_range=1000,
-                          laser_active=False, laser_direction=0, laser_locked=False, locked_object=None,
-                          markers=(), marker_mode=None, show=True):
+    def draw_tactical_map(self, active, player_ship, ships, confirmed_contacts, asteroids, scan_active=False, scan_range=1000,
+                          laser_active=False, laser_direction=0, laser_locked=False, locked_object=None, show=True):
         if not show or not active:
             return
 
@@ -2560,13 +2561,6 @@ class DrawUI:
         # World coords (relative to player) to map panel pixels.
         def world_to_screen(wx, wy):
             return map_center[0] + wx * scale, map_center[1] + wy * scale
-
-        self._map_view = (map_center, scale, player_x, player_y)
-
-        # Placing a marker: the whole map is the click target. Registered before
-        # the other map buttons so they stay on top of it.
-        if marker_mode in k.MARKER_SHAPES:
-            self.buttons.register(map_rect, 'marker_place')
 
         # World grid, dimmed
         view_margin = max_display_range * 1.5
@@ -2627,6 +2621,24 @@ class DrawUI:
                 lock_screen = world_to_screen(obj_x - player_x, obj_y - player_y)
                 pygame.draw.circle(self.screen, theme.AMBER_BRIGHT, lock_screen, px(12), px(2))
 
+        # Every asteroid in the world, dim. Scan contacts below draw over these when in range.
+        for asteroid in asteroids:
+            screen_x, screen_y = world_to_screen(asteroid.pos_x - player_x, asteroid.pos_y - player_y)
+            size = px(7)
+            if asteroid.material == 'icy':
+                color = (9, 95, 146)
+            elif asteroid.material == 'metallic':
+                color = (113, 121, 126)
+            elif asteroid.material == 'semi-metallic':
+                color = (210, 180, 140)
+            else:
+                color = theme.GREEN_DIM
+
+            pygame.draw.polygon(self.screen, color,
+                                [(screen_x, screen_y - size),
+                                 (screen_x - size, screen_y + size),
+                                 (screen_x + size, screen_y + size)], px(1))
+
         # Confirmed contacts, fading with confidence
         for pos_x, pos_y, contact_type, velocity, confidence in confirmed_contacts:
             screen_x, screen_y = world_to_screen(pos_x - player_x, pos_y - player_y)
@@ -2672,13 +2684,6 @@ class DrawUI:
                     head = (int(screen_x + dir_x * vector_length), int(screen_y + dir_y * vector_length))
                     pygame.draw.line(self.screen, (*color, alpha), pos, head, px(1))
 
-        # Player markers (local only)
-        for i, (shape, mx, my) in enumerate(markers, 1):
-            mpos = world_to_screen(mx - player_x, my - player_y)
-            self._draw_marker_shape(self.screen, shape, mpos, px(9), theme.AMBER_BRIGHT)
-            tag = ui_legacy_font(k.FONT_SIZE_TINY).render(str(i), True, theme.AMBER_BRIGHT)
-            self.screen.blit(tag, (mpos[0] + px(12), mpos[1] - tag.get_height() // 2))
-
         # Player centre
         pygame.draw.circle(self.screen, theme.WHITE, map_center, px(5))
 
@@ -2716,52 +2721,16 @@ class DrawUI:
         close.topright = (map_rect.right - px(14), map_rect.top + px(14))
         self._button(close, "CLOSE", 'toggle_map', key=self.binds.label('open_map'))
 
-        # Marker controls, bottom right
-        if marker_mode in k.MARKER_SHAPES:
-            prompt = ui_legacy_font(k.FONT_SIZE_SCAN_BODY).render(f"CLICK THE MAP TO PLACE {marker_mode}", True, k.SCOPE_HEADER)
-            self.screen.blit(prompt, prompt.get_rect(midbottom=(map_rect.centerx, map_rect.bottom - px(14))))
-        if marker_mode == 'PICK':
-            specs = [(1, shape, f'marker_shape_{shape.lower()}', {}) for shape in k.MARKER_SHAPES]
-            specs.append((1, "CANCEL", 'marker_cancel', {}))
-        elif marker_mode in k.MARKER_SHAPES:
-            specs = [(1, "CANCEL", 'marker_cancel', {})]
-        else:
-            specs = [(2, "ADD MARKER", 'marker_add', {}),
-                     (2, "CLEAR MARKERS", 'marker_clear', dict(enabled=bool(markers)))]
-        n = len(specs)
-        row = pygame.Rect(0, 0, px(130 * n + 8 * (n - 1) + (40 if marker_mode is None else 0)), px(34))
-        row.bottomright = (map_rect.right - px(14), map_rect.bottom - px(14))
-        self._button_row(row, specs)
-
-    @staticmethod
-    def _draw_marker_shape(surface, shape, center, size, color):
-        cx, cy = int(center[0]), int(center[1])
-        if shape == "CIRCLE":
-            pygame.draw.circle(surface, color, (cx, cy), size, px(2))
-        elif shape == "SQUARE":
-            pygame.draw.rect(surface, color, (cx - size, cy - size, size * 2, size * 2), px(2))
-        elif shape == "TRIANGLE":
-            pygame.draw.polygon(surface, color, [(cx, cy - size), (cx - size, cy + size), (cx + size, cy + size)], px(2))
-        elif shape == "DIAMOND":
-            pygame.draw.polygon(surface, color, [(cx, cy - size), (cx + size, cy), (cx, cy + size), (cx - size, cy)], px(2))
-        else:  # CROSS
-            pygame.draw.line(surface, color, (cx - size, cy), (cx + size, cy), px(2))
-            pygame.draw.line(surface, color, (cx, cy - size), (cx, cy + size), px(2))
-
-    # World position under a screen point on the tactical map (from the last drawn frame).
-    def map_screen_to_world(self, pos):
-        center, scale, player_x, player_y = self._map_view
-        return (player_x + (pos[0] - center[0]) / scale,
-                player_y + (pos[1] - center[1]) / scale)
-
-    # (shape, world_x, world_y) for the latest map click, placed with marker_mode.
-    # None when marker_mode is not a shape or no button-hit click has happened yet.
-    def marker_from_click(self, marker_mode):
-        click = self.buttons.last_click_pos
-        if marker_mode not in k.MARKER_SHAPES or click is None:
-            return None
-        wx, wy = self.map_screen_to_world(click)
-        return (marker_mode, wx, wy)
+        # Key, bottom right: what the asteroid symbol looks like on this map
+        key_label = ui_legacy_font(k.FONT_SIZE_TINY).render("ASTEROID", True, theme.GREEN_DIM)
+        key_right = map_rect.right - px(14)
+        key_mid_y = map_rect.bottom - px(14) - key_label.get_height() // 2
+        self.screen.blit(key_label, (key_right - key_label.get_width(), key_mid_y - key_label.get_height() // 2))
+        key_size = px(4)
+        key_x = key_right - key_label.get_width() - px(16)
+        pygame.draw.polygon(self.screen, theme.GREEN_DIM,
+                            [(key_x, key_mid_y - key_size), (key_x - key_size, key_mid_y + key_size),
+                             (key_x + key_size, key_mid_y + key_size)], px(1))
 
     # After-action replay: the whole world with every asteroid as a circle, and each
     # pilot's recorded flight drawn up to `progress` (in samples, see ReplayState), and each

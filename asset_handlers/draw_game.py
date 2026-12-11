@@ -103,7 +103,6 @@ class DrawGame:
     def __init__(self, screen, world_width, world_height, derelicts):
         self.font_ftl = None
         self.ftl_particles = None
-        # World-space centres of the player's ship over the last few frames, oldest first
         self.player_trail = []
 
         self.screen = screen
@@ -146,11 +145,17 @@ class DrawGame:
 
         # Generate starfield, then sort it into square world-space buckets so draw_stars
         # only visits the buckets the camera can see
-        self.stars = generate_stars(world_width, 10000, world_width, world_height)
+        self.stars = generate_stars(world_width, 5000, world_width, world_height)
+        self.stars_lower = generate_stars(world_width, 5000, world_width, world_height)
+
         self.star_buckets = {}
+        self.star_lower_bucket = {}
         for star in self.stars:
             key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
             self.star_buckets.setdefault(key, []).append(star)
+        for star in self.stars_lower:
+            key = (star[0] // self.STAR_BUCKET_SIZE, star[1] // self.STAR_BUCKET_SIZE)
+            self.star_lower_bucket.setdefault(key, []).append(star)
 
     def draw_fog(self, fog_level):
         level = max(0, min(100, fog_level))
@@ -225,6 +230,19 @@ class DrawGame:
         for bucket_x in range(first_bucket_x, last_bucket_x + 1):
             for bucket_y in range(first_bucket_y, last_bucket_y + 1):
                 for star_x, star_y, brightness, size in self.star_buckets.get((bucket_x, bucket_y), []):
+                    screen_x, screen_y = world_to_view(star_x, star_y, camera_x, camera_y)
+
+                    # Only draw if on screen
+                    if -10 < screen_x < screen_width + 10 and -10 < screen_y < screen_height + 10:
+                        color = (brightness * tint[0] // 255, brightness * tint[1] // 255, brightness * tint[2] // 255)
+                        pygame.draw.circle(self.screen, color, (screen_x, screen_y), size)
+
+        camera_y *= 1.2
+        camera_x *= 1.2
+
+        for bucket_x in range(first_bucket_x, last_bucket_x + 1):
+            for bucket_y in range(first_bucket_y, last_bucket_y + 1):
+                for star_x, star_y, brightness, size in self.star_lower_bucket.get((bucket_x, bucket_y), []):
                     screen_x, screen_y = world_to_view(star_x, star_y, camera_x, camera_y)
 
                     # Only draw if on screen

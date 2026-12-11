@@ -37,7 +37,7 @@ class CloseRangeScan(Instrument):
 
         known = {c[6] for c in self.confirmed_contacts}
         for obj in detections:
-            if obj not in known:
+            if obj not in known and obj.kind != 'asteroid':
                 cx, cy = obj.center
                 self.confirmed_contacts.append([cx, cy, obj.kind.upper(), (obj.vel_x, obj.vel_y), 1.0, 0, obj])
 

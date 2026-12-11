@@ -31,7 +31,7 @@ from simulation.flight_record import FlightRecord
 from simulation.grid import Grid
 from simulation.settings import WorldSettings
 from ai.ai import AI
-from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance, is_empty_space_derelict, map_to_range_linear, map_to_range_exp
+from utility.geometry import in_front, is_clear_ship_spot, is_empty_space, squared_distance, is_empty_space_derelict, map_to_range_linear, map_to_range_exp, map_to_range_log
 from config.constants import *
 from utility.timer import Timer
 
@@ -58,6 +58,9 @@ class World:
         self.rng = random.Random(None if seed is None else f"{seed}:gameplay")
 
         self.ships = []
+
+        self.visible_ships = []
+
         self.ai_list = []
         self.derelicts = []
 
@@ -76,6 +79,7 @@ class World:
 
         self.dead_asteroid_ids = set()
         self.dead_asteroid_log = []
+        self.dead_asteroid_rocks = {}
 
         self.callsigns = {}
         self.flight_records = {}
@@ -134,7 +138,7 @@ class World:
         # Whatever did it (missile, bullet, collision), every pilot hears that a ship went down
         for ship in self.ships:
             if alive_before.get(ship.player_id) and not ship.alive:
-                self.events.append(('ship_destroyed', ship.player_id))
+                self.events.append(('ship_destroyed', ship.player_id, ship.killed_by))
 
     # ACTIONS
 
@@ -359,7 +363,6 @@ class World:
     def _step_fog(self, dt):
         for fog in self.fogs:
             fog.run(dt, self.width, self.height)
-            print(f"{int(fog.pos_x)}, {int(fog.pos_y)}")
 
     def _step_missiles(self, dt):
         for missile in list(self.missiles):
@@ -375,15 +378,17 @@ class World:
                 missile.alive = False
                 missile.reached_target = True
 
-                if hasattr(missile.target, 'alive'):
-                    print(type(missile.target), missile.target.alive)
+                print(type(missile.target), missile.target.alive)
 
-                    if isinstance(missile.target, Ship):
-                        missile.target.health -= MISSILE_DAMAGE
-                    else:
-                        missile.target.alive = False
+                if isinstance(missile.target, Ship):
+                    missile.target.health -= MISSILE_DAMAGE
+                else:
+                    missile.target.alive = False
 
-                    missile.exploded_on_type = type(missile.target)
+                missile.exploded_on_type = type(missile.target)
+
+                if missile.target.health < 0:
+                    missile.target.killed_by = 'Missile'
 
             for asteroid in self.asteroids.near(missile.pos_x, missile.pos_y):
                 if squared_distance(missile.center, asteroid.center) < (asteroid.size + 10) ** 2:
@@ -410,6 +415,7 @@ class World:
 
     def _step_rockets(self, dt):
         for rocket in list(self.rockets):
+            ex_range = 40
             rocket.run(dt)
 
             if rocket.pos_x > self.width or rocket.pos_y > self.height:
@@ -418,10 +424,6 @@ class World:
                 rocket.alive = False
 
             for ship in self.ships:
-                if rocket.kind == "bullet":
-                    ex_range = 80
-                else:
-                    ex_range = 40
 
                 if ship.player_id == rocket.player_id:
                     continue
@@ -433,6 +435,9 @@ class World:
                     ship.health -= rocket.damage
                     rocket.alive = False
 
+                    if ship.health < 0:
+                        ship.killed_by = rocket.kind
+
             for asteroid in self.asteroids.near(rocket.pos_x, rocket.pos_y):
                 if squared_distance((asteroid.pos_x, asteroid.pos_y), (rocket.pos_x, rocket.pos_y)) < asteroid.size ** 2:
                     asteroid.health -= rocket.damage
@@ -442,8 +447,17 @@ class World:
 
             for drone in self.drones.near(rocket.pos_x, rocket.pos_y):
                 if squared_distance((drone.pos_x, drone.pos_y), (rocket.pos_x, rocket.pos_y)) < 50 ** 2:
-                    rocket.alive = False
+                    drone.health -= rocket.damage
                     drone.alive = False
+                    if drone.health <= 0:
+                        drone.alive = False
+
+            for decoy in self.decoys.near(rocket.pos_x, rocket.pos_y):
+                if squared_distance((decoy.pos_x, decoy.pos_y), (rocket.pos_x, rocket.pos_y)) < (ex_range / 2) ** 2:
+                    decoy.health -= rocket.damage
+                    rocket.alive = False
+                    if decoy.health <= 0:
+                        decoy.alive = False
 
             if not rocket.alive:
                 self.rockets.remove(rocket)
@@ -529,7 +543,8 @@ class World:
     def handle_fog(self, ship):
         for fog in self.fogs:
             d = squared_distance((fog.pos_x, fog.pos_y), ship.rect.center)
-            fog_level = map_to_range_linear(d, 0, 2800 ** 2, 100, 0)
+            fog_level = map_to_range_linear(d, 0, 3000 ** 2, 100, 0)
+
             ship.fog_level = fog_level
 
     def handle_oob(self, ship, dt):
@@ -683,7 +698,7 @@ class World:
         for _ in range(self.settings.derelicts):
             self.setup_derelict(rng)
 
-        for _ in range(3):
+        for _ in range(self.settings.fog):
             self._add_fog(rng)
 
         if not self.with_npcs:
@@ -748,15 +763,18 @@ class World:
         self.asteroids.remove(rock)
         self.dead_asteroid_ids.add(rock.net_id)
         self.dead_asteroid_log.append(rock.net_id)
+        self.dead_asteroid_rocks[rock.net_id] = rock
 
     def _add_fog(self, rng):
         x = rng.randint(200, self.width - 200)
         y = rng.randint(200, self.height - 200)
         dx = rng.uniform(-1, 1)
         dy = rng.uniform(-1, 1)
-        speed = rng.randint(10, 20)
+        speed = rng.randint(5, 10)
 
         fog = Fog(x, y, dx, dy, speed)
+        fog.net_id = self.new_id()
+
         self.fogs.append(fog)
 
     def spawn_ship(self, player_id, is_ai=False, x=None, y=None, callsign=None, ship_type='ship'):
@@ -797,9 +815,6 @@ class World:
 
         return ship
 
-    def spawn_asteroid(self):
-        pass
-
     def remove_ship(self, player_id):
         """A player left: their ship and callsign go with them."""
         self.ships = [ship for ship in self.ships if ship.player_id != player_id]
@@ -822,10 +837,10 @@ class World:
         self.rockets.add_to_grid(rocket)
         return rocket
 
-    def fire_bullet(self, ship):
-        if ship.laser_heading is None:
+    def fire_bullet(self, ship, heading=None):
+        if ship.laser_heading is None and heading is None:
             heading = ship.heading
-        else:
+        elif heading is None:
             heading = (-ship.laser_heading - 90) % 360
 
         half_angle = 3.5
@@ -837,19 +852,10 @@ class World:
         self.rockets.add_to_grid(rocket)
         return rocket
 
-    # PRIVATE GETTERS
+    # PRIVATE
 
 
 def empty_command() -> Command:
-    """What a player sends the world each tick.
-
-    move:         held movement keys, or None to leave the ship's steering alone
-                  (inputs locked during FTL).
-    actions:      one-off requests, e.g. {'type': 'fire', 'target': 1004}.
-    laser_target: net_id of whatever this player's laser is touching, or None.
-    power:        the ship's power switches (POWER_FLAGS), or None to leave_ them alone.
-    jammer:       {'on': bool, 'angle': degrees} for this player's jammer, or None.
-    """
     return {'move': None, 'actions': [], 'laser_target': None, 'laser_heading': None, 'power': None, 'jammer': None}
 
 

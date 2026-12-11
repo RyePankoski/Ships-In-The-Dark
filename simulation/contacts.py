@@ -9,7 +9,7 @@ class Contacts:
         return self.world.ships, self.world.derelicts
 
     def _grids(self):
-        return self.world.asteroids, self.world.drones, self.world.pirates, self.world.decoys, self.world.missiles, self.world.rockets
+        return self.world.drones, self.world.pirates, self.world.decoys, self.world.missiles, self.world.rockets, self.world.asteroids
 
     def all(self, exclude=None):
         """Every contact. `exclude` is usually your own ship."""

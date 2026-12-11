@@ -15,10 +15,10 @@ class Sparrow(Ship):
     max_decoys = TOTAL_DECOYS - 2
     max_chaff = int(TOTAL_CHAFF / 3)
 
-    max_speed = SHIP_MAX_SPEED * 2.8
+    max_speed = SHIP_MAX_SPEED * 2.5
     thrust = max_speed / 1.2
 
-    radar_cross_section = RADAR_CROSS_SECTION * 1.5
+    radar_cross_section = RADAR_CROSS_SECTION * 2.1
     throttled_speed = max_speed / 3
     ship_rotate_rate = SHIP_ROTATE_RATE * 2.5
 
@@ -28,5 +28,5 @@ class Sparrow(Ship):
 
     launchers = (
         (MissileLauncher, int(TOTAL_MISSILES - 6), MISSILE_COOLDOWN - 3),
-        (BulletLauncher, 150, 0.02)
+        (BulletLauncher, 80, 0.02)
     )
