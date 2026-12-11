@@ -93,6 +93,7 @@ class World:
         self.oob_timer = Timer()
 
         self._generate(random.Random(seed))
+        self._add_special_asteroids()
 
     def step_world(self, commands, dt):
         """Advance the world by dt. commands = {player_id: command dict}."""
@@ -541,11 +542,13 @@ class World:
                 ship.in_interference_zone = False
 
     def handle_fog(self, ship):
+        ship.fog_level = 0
         for fog in self.fogs:
-            d = squared_distance((fog.pos_x, fog.pos_y), ship.rect.center)
-            fog_level = map_to_range_linear(d, 0, 3000 ** 2, 100, 0)
+            distance = math.sqrt(squared_distance((fog.pos_x, fog.pos_y), ship.rect.center))
+            centre_fraction = map_to_range_linear(distance, 0, FOG_SIZE, 1, 0)
+            fog_level = 100 * centre_fraction ** FOG_RAMP_POWER
 
-            ship.fog_level = fog_level
+            ship.fog_level = max(ship.fog_level, fog_level)
 
     def handle_oob(self, ship, dt):
         if not (ship.rect.center[0] < 0
@@ -581,7 +584,7 @@ class World:
                     self.events.append(('asteroid_damage', ship.player_id))
 
     def _die_on_asteroids(self, ship, announce=False):
-        for asteroid in self.asteroids.near(ship.rect.center[0], ship.rect.center[1]):
+        for asteroid in self.asteroids.near(ship.rect.center[0], ship.rect.center[1], 1):
             if squared_distance(ship.rect.center, (asteroid.pos_x, asteroid.pos_y)) < asteroid.size ** 2:
                 if ship.speed > 70 and not ship.is_ai:
                     ship.alive = False
@@ -744,6 +747,28 @@ class World:
         asteroid.id_for_ui = _generate_asteroid_names(rng)
         self.asteroids.add_to_grid(asteroid)
 
+    def _add_special_asteroids(self):
+        icy_chance = 0.1
+        metallic_chance = 0.05
+        semi_metallic_chance = 0.07
+        no_icy = math.ceil(len(self.asteroids) * icy_chance)
+        no_metal = math.ceil(len(self.asteroids) * metallic_chance)
+        no_semi = math.ceil(len(self.asteroids) * semi_metallic_chance)
+        flat_asteroids = self.asteroids.flatten_to_list()
+
+        for _ in range(no_icy):
+            asteroid = self.rng.choice(flat_asteroids)
+            asteroid.material = 'icy'
+            flat_asteroids.remove(asteroid)
+        for _ in range(no_metal):
+            asteroid = self.rng.choice(flat_asteroids)
+            asteroid.material = 'metallic'
+            flat_asteroids.remove(asteroid)
+        for _ in range(no_semi):
+            asteroid = self.rng.choice(flat_asteroids)
+            asteroid.material = 'semi-metallic'
+            flat_asteroids.remove(asteroid)
+
     def remove_asteroids(self, asteroid_ids):
         """Destroy asteroids by id (a client catching up with the server's world)."""
         gone = {i for i in asteroid_ids if i not in self.dead_asteroid_ids}
@@ -770,7 +795,7 @@ class World:
         y = rng.randint(200, self.height - 200)
         dx = rng.uniform(-1, 1)
         dy = rng.uniform(-1, 1)
-        speed = rng.randint(5, 10)
+        speed = rng.randint(80, 100)
 
         fog = Fog(x, y, dx, dy, speed)
         fog.net_id = self.new_id()

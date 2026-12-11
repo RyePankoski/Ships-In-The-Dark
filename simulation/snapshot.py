@@ -51,7 +51,7 @@ SHIP_CLASSES = {
 }
 MISSILE_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1), ('speed', 1),
-    ('fuel', 1), ('owner', INT), ('alive', BOOL),
+    ('fuel', 1), ('owner', INT), ('alive', BOOL), ('health', INT),
 )
 ROCKET_FIELDS = (
     ('pos_x', 1), ('pos_y', 1), ('vel_x', 3), ('vel_y', 3), ('heading', 1),

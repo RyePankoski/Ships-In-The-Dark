@@ -15,9 +15,12 @@ SPECTATE_MIN_ZOOM = 0.5  # the free camera can zoom out to half the flight windo
 SHIP_CENTRE_OFFSET = 100  # the ship's rect is 200 square with (pos_x, pos_y) at its top-left, and collisions use its centre
 SHIP_MAX_SPEED = 200 / 1.7
 SPRINT_MAX_SPEED = SHIP_MAX_SPEED * 1.5
-THROTTLED_SPEED = SHIP_MAX_SPEED / 2
+THROTTLED_SPEED = SHIP_MAX_SPEED / 1.5
 RETRO_THRUST_FRACTION = 0.5
 RADAR_CROSS_SECTION = 100
+
+FOG_SIZE = 3000
+FOG_RAMP_POWER = 2  # fog density is (1 - distance/FOG_SIZE) ** power; higher keeps the edge of a cloud lighter
 
 SHIP_ROTATE_RATE = 150  # top turn rate, degrees per second
 SHIP_TURN_ACCEL = 600  # how quickly the turn rate eases toward its target, degrees per second squared

@@ -27,6 +27,7 @@ class Rocket(WorldObject):
         self.player_id = player_id
         self.painted = False
         self.speed = None
+        self.health = 10
 
 
         self.wait = Timer()

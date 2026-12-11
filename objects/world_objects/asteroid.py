@@ -37,21 +37,22 @@ class Asteroid(WorldObject):
 
         self.alive = True
         self.health = 100
+        self.material = 'rocky'
 
         # rng is the world's seeded generator, so every client rolls the same material
-        chance = rng.uniform(0, 1)
-
-        metallic_chance = 0.1
-        semi_metallic_chance = 0.15
-        icy_chance = 0.20
-
-        if chance < metallic_chance:
-            self.material = 'metallic'
-        elif metallic_chance < chance < semi_metallic_chance:
-            self.material = 'semi-metallic'
-        elif semi_metallic_chance < chance < icy_chance:
-            self.material = 'icy'
-        else:
-            self.material = 'rocky'
-
-        self.kind = 'asteroid'
+        # chance = rng.uniform(0, 1)
+        #
+        # metallic_chance = 0.1
+        # semi_metallic_chance = 0.15
+        # icy_chance = 0.20
+        #
+        # if chance < metallic_chance:
+        #     self.material = 'metallic'
+        # elif metallic_chance < chance < semi_metallic_chance:
+        #     self.material = 'semi-metallic'
+        # elif semi_metallic_chance < chance < icy_chance:
+        #     self.material = 'icy'
+        # else:
+        #     self.material = 'rocky'
+        #
+        # self.kind = 'asteroid'

@@ -34,6 +34,7 @@ class Missile(WorldObject):
         # snapping, so on/off transitions glide rather than jerk).
         self.avoid_x = 0.0
         self.avoid_y = 0.0
+        self.health = 2
 
         self.fuse_timer = 0
         self.just_spawned = True

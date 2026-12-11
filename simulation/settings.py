@@ -23,7 +23,7 @@ LAYOUT_NAMES = {'scattered': 'SCATTERED', 'clustered': 'CLUSTERED', 'belt': 'BEL
 
 @dataclass(frozen=True)
 class WorldSettings:
-    size: int = OPTIONS['size'][4]
+    size: int = OPTIONS['size'][3]
     asteroids: int = OPTIONS['asteroids'][2]
     layout: str = OPTIONS['layout'][2]
     drones: int = OPTIONS['drones'][1]

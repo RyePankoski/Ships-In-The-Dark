@@ -15,7 +15,7 @@ from config import theme
 from config import ui_constants as ui
 from config import draw_ui_constants as k
 from config.constants import (BLINK_FUEL_THRESHOLD, GRID_SIZE, LASER_RANGE,
-                              SHIP_MAX_SPEED, VIEW_ZOOM)
+                              SHIP_MAX_SPEED, VIEW_ZOOM, FOG_SIZE)
 from asset_handlers.buttons import ButtonLayer, draw_button, draw_frame
 from asset_handlers.crt import crt
 from asset_handlers.grime import build_panel
@@ -2535,7 +2535,7 @@ class DrawUI:
 
     # The full-screen tactical map, centred on the ship.
     # confirmed_contacts: [(x, y, type, (vx, vy), confidence), ...].
-    def draw_tactical_map(self, active, player_ship, ships, confirmed_contacts, asteroids, scan_active=False, scan_range=1000,
+    def draw_tactical_map(self, active, player_ship, ships, confirmed_contacts, asteroids, fogs, scan_active=False, scan_range=1000,
                           laser_active=False, laser_direction=0, laser_locked=False, locked_object=None, show=True):
         if not show or not active:
             return
@@ -2620,6 +2620,15 @@ class DrawUI:
                 obj_y = getattr(locked_object, 'pos_y', None) or locked_object.rect.center[1]
                 lock_screen = world_to_screen(obj_x - player_x, obj_y - player_y)
                 pygame.draw.circle(self.screen, theme.AMBER_BRIGHT, lock_screen, px(12), px(2))
+
+        # Fog is drawn on a transparent layer: pygame.draw ignores alpha on the screen surface
+        fog_layer = pygame.Surface(map_rect.size, pygame.SRCALPHA)
+        fog_radius = int(FOG_SIZE * scale)
+        for fog in fogs:
+            screen_x, screen_y = world_to_screen(fog.pos_x - player_x, fog.pos_y - player_y)
+            layer_pos = (int(screen_x - map_rect.left), int(screen_y - map_rect.top))
+            pygame.draw.circle(fog_layer, (255, 255, 255, 10), layer_pos, fog_radius)
+        self.screen.blit(fog_layer, map_rect.topleft)
 
         # Every asteroid in the world, dim. Scan contacts below draw over these when in range.
         for asteroid in asteroids:

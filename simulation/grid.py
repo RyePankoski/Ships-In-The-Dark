@@ -15,11 +15,11 @@ from config.constants import GRID_SIZE
 class Grid:
     def __init__(self, cell_size=GRID_SIZE):
         self.cell_size = cell_size
-        self._cells = {}   # (gx, gy) -> [objects in that cell]
-        self._where = {}   # object -> the cell it is filed under
+        self._cells = {}  # (gx, gy) -> [objects in that cell]
+        self._where = {}  # object -> the cell it is filed under
 
     def cell_of(self, x, y):
-        return (int(x // self.cell_size), int(y // self.cell_size))
+        return int(x // self.cell_size), int(y // self.cell_size)
 
     def add_to_grid(self, obj):
         cell = self.cell_of(obj.pos_x, obj.pos_y)
@@ -60,6 +60,13 @@ class Grid:
     def reach_for(self, distance):
         """How many cells a search of `distance` has to look past its own cell."""
         return math.ceil(distance / self.cell_size)
+
+    def flatten_to_list(self):
+        item_list = []
+        for cell in self._cells.values():
+            for thing in cell:
+                item_list.append(thing)
+        return item_list
 
     def __contains__(self, obj):
         return obj in self._where

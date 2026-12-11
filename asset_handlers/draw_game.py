@@ -163,7 +163,7 @@ class DrawGame:
         fog_surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
         fog_surface.fill((180, 190, 200, alpha))
         self.screen.blit(fog_surface, (0, 0))
-        if level > 5:
+        if level > 0:
             warning_surf = fonts.font(32).render("[DANGER! DUST CLOUD DETECTED]", True, theme.RED)
             window_top = px(ui.THIN_HEIGHT)
             warning_rect = warning_surf.get_rect(center=(self.screen.get_width() // 2, window_top + px(30)))

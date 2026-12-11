@@ -14,6 +14,7 @@ class Bullet(Rocket):
         self.launch_speed = 2000
         self.vel_x = self.dir_x * self.launch_speed
         self.vel_y = self.dir_y * self.launch_speed
+        self.health = 1
 
     def run(self, dt):
         self.move(dt)

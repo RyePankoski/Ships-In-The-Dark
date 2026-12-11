@@ -633,7 +633,7 @@ class MainScene:
 
         self.draw_ui.draw_tactical_map(self.map.is_open, self.player_ship, self.world.ships,
                                        self.close_range_scan.get_contacts(),
-                                       asteroids=self.world.asteroids)
+                                       asteroids=self.world.asteroids, fogs=self.world.fogs)
         self.draw_ui.draw_corpo_miner_fire_warning(self.player_ship.mining_vessel_sees_you)
         self.draw_ui.draw_bullet_damage_glitch(self.player_ship.took_damage)
 
@@ -824,7 +824,6 @@ class MainScene:
                 if bullets.can_fire():
                     self.world.fire_bullet(enemy, heading)
                     bullets.fire()
-
 
     def _debug_enemy_visibility(self):
         if self.local and self.enemy_ships:
